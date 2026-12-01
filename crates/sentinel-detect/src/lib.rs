@@ -49,19 +49,38 @@ impl Detector {
         self.sources.len()
     }
 
+    /// Stateless exploit-signature checks: no per-source state is read or
+    /// written, so they apply before the allowlist and capacity gates.
+    fn stateless_checks(&self, event: &Event) -> Finding {
+        let mut finding = Finding::default();
+        if let Some(http) = &event.http {
+            let path = http.path.as_str().split('?').next().unwrap_or_default();
+            if self.exploit.is_match(path) {
+                add(&mut finding, "http_exploit_path", 100);
+            }
+        }
+        finding
+    }
+
     /// `now_secs` must come from a monotonic clock, never the untrusted event timestamp.
     pub fn evaluate(&mut self, event: &Event, now_secs: u64) -> Finding {
         let Some(src) = event.src.map(canonical_ip) else {
             return Finding::default();
         };
-        if self.config.is_allowlisted(src) {
-            return Finding::default();
-        }
+        // An outbound indicator is a signal about the local host, so it is
+        // reported before the allowlist: a compromised allowlisted host must
+        // still produce a notification.
         if event.kind == EventKind::OutboundHit {
             return Finding {
                 score: 60,
                 rules: vec!["outbound_ioc".to_owned()],
             };
+        }
+        let stateless = self.stateless_checks(event);
+        if self.config.is_allowlisted(src) {
+            // Allowlisted sources are never blocked, but exploit signatures
+            // from them still surface so a compromised host gets investigated.
+            return stateless;
         }
         // Unverified observations cannot poison a victim's counters for later TCP sessions.
         if !event.verified_src {
@@ -74,6 +93,11 @@ impl Detector {
         }
         if !self.sources.contains_key(&src) && self.sources.len() >= self.config.policy.max_sources
         {
+            // A signature hit must not be diluted: `detection_capacity` would
+            // downgrade the decision to Notify.
+            if !stateless.rules.is_empty() {
+                return stateless;
+            }
             return Finding {
                 score: 40,
                 rules: vec!["detection_capacity".to_owned()],
@@ -81,7 +105,7 @@ impl Detector {
         }
         let state = self.sources.entry(src).or_default();
         state.last_seen = now_secs;
-        let mut finding = Finding::default();
+        let mut finding = stateless;
         if event.kind == EventKind::HoneypotTouch {
             // One curious connection is evidence, not grounds to block.
             add(&mut finding, "honeypot_touch", 60);
@@ -92,7 +116,8 @@ impl Detector {
                 Service::Db => (self.config.policy.ssh_failures, 60, 100, "db_auth_fail"),
                 Service::Synapcores => (self.config.policy.ssh_failures, 60, 100, "aidb_auth_fail"),
                 Service::Smtp => (10, 300, 80, "smtp_auth_fail"),
-                Service::Http | Service::Honeypot => (
+                Service::Http => (self.config.policy.ssh_failures, 60, 100, "http_auth_fail"),
+                Service::Honeypot => (
                     self.config.policy.ssh_failures,
                     60,
                     100,
@@ -131,10 +156,6 @@ impl Detector {
                 if state.http_errors.len() >= self.config.policy.http_scan_requests {
                     add(&mut finding, "http_scan", 80);
                 }
-            }
-            let path = http.path.as_str().split('?').next().unwrap_or_default();
-            if self.exploit.is_match(path) {
-                add(&mut finding, "http_exploit_path", 100);
             }
         }
         if matches!(event.kind, EventKind::Scan) {
@@ -348,15 +369,24 @@ impl Policy {
         let Some(ip) = target else {
             return decision(ActionKind::Ignore, 0, "no source address");
         };
-        if is_allowlisted(ip, &self.allowlist) {
-            return decision(ActionKind::Ignore, 0, "allowlisted source");
-        }
+        // Outbound indicators concern the local host itself, so they outrank
+        // the allowlist: an allowlisted host beaconing to an IOC still notifies.
         if event.kind == EventKind::OutboundHit {
             return decision(
                 ActionKind::Notify,
                 0,
                 "outbound indicator: investigate host; never auto-block",
             );
+        }
+        if is_allowlisted(ip, &self.allowlist) {
+            if finding.score >= self.config.triage_score {
+                return decision(
+                    ActionKind::Notify,
+                    0,
+                    "allowlisted source: never blocked; investigate",
+                );
+            }
+            return decision(ActionKind::Ignore, 0, "allowlisted source");
         }
         if finding
             .rules
@@ -499,14 +529,20 @@ mod tests {
         for i in 1..=255 {
             let ev = event(&format!("192.0.2.{i}"));
             assert_eq!(detector.evaluate(&ev, 0).score, 0);
-            assert_eq!(policy.decide(&ev, &malicious, 0).action, ActionKind::Ignore);
+            // High-scoring findings from allowlisted sources notify (never block).
+            assert_eq!(policy.decide(&ev, &malicious, 0).action, ActionKind::Notify);
         }
         for ip in ["127.1.2.3", "::1", "::ffff:127.0.0.1"] {
             assert_eq!(
                 policy.decide(&event(ip), &malicious, 0).action,
-                ActionKind::Ignore
+                ActionKind::Notify
             );
         }
+        let benign = Finding::default();
+        assert_eq!(
+            policy.decide(&event("192.0.2.1"), &benign, 0).action,
+            ActionKind::Ignore
+        );
         let mut ev = event("198.51.100.2");
         ev.verified_src = false;
         for _ in 0..100 {
@@ -656,6 +692,100 @@ mod tests {
             assert!(detector.source_count() <= cfg.policy.max_sources);
             assert!(policy.offender_count() <= cfg.policy.max_sources);
         }
+    }
+
+    fn http_event(ip: &str, path: &str, status: u16) -> Event {
+        let mut ev = event(ip);
+        ev.kind = EventKind::Request;
+        ev.service = Service::Http;
+        ev.http = Some(HttpMeta {
+            path: BoundedStr::new(path),
+            status,
+            ..Default::default()
+        });
+        ev
+    }
+
+    #[test]
+    fn signature_hit_beats_full_source_table() {
+        let mut cfg = Config::default();
+        cfg.policy.max_sources = 4;
+        let mut detector = Detector::new(&cfg);
+        let mut policy = Policy::new(&cfg);
+        for i in 1..=4 {
+            detector.evaluate(&event(&format!("198.51.100.{i}")), 0);
+        }
+        assert_eq!(detector.source_count(), 4);
+        let probe = http_event("203.0.113.9", "/.env", 404);
+        let finding = detector.evaluate(&probe, 1);
+        assert_eq!(finding.score, 100);
+        assert!(finding.rules.iter().any(|r| r == "http_exploit_path"));
+        assert!(!finding.rules.iter().any(|r| r == "detection_capacity"));
+        assert!(matches!(
+            policy.decide(&probe, &finding, 1).action,
+            ActionKind::Block | ActionKind::WouldBlock
+        ));
+        // Without a signature hit the capacity refusal is still reported.
+        let plain = http_event("203.0.113.10", "/index.html", 200);
+        let capacity = detector.evaluate(&plain, 1);
+        assert!(capacity.rules.iter().any(|r| r == "detection_capacity"));
+    }
+
+    #[test]
+    fn allowlisted_exploit_notifies_and_is_never_blocked() {
+        let cfg = Config {
+            allowlist: vec!["192.0.2.0/24".parse().unwrap()],
+            ..Default::default()
+        };
+        let mut detector = Detector::new(&cfg);
+        let mut policy = Policy::new(&cfg);
+        let probe = http_event("192.0.2.14", "/.env", 200);
+        let finding = detector.evaluate(&probe, 0);
+        assert!(finding.rules.iter().any(|r| r == "http_exploit_path"));
+        assert_eq!(
+            detector.source_count(),
+            0,
+            "allowlisted sources stay stateless"
+        );
+        assert_eq!(
+            policy.decide(&probe, &finding, 0).action,
+            ActionKind::Notify
+        );
+    }
+
+    #[test]
+    fn outbound_hit_notifies_even_from_loopback() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        let mut policy = Policy::new(&cfg);
+        let mut ev = event("127.0.0.1");
+        ev.kind = EventKind::OutboundHit;
+        let finding = detector.evaluate(&ev, 0);
+        assert!(finding.rules.iter().any(|r| r == "outbound_ioc"));
+        assert_eq!(policy.decide(&ev, &finding, 0).action, ActionKind::Notify);
+    }
+
+    #[test]
+    fn http_auth_failures_use_http_rule_name() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        let mut ev = event("198.51.100.30");
+        ev.service = Service::Http;
+        for t in 0..4 {
+            assert_eq!(detector.evaluate(&ev, t).score, 0);
+        }
+        let finding = detector.evaluate(&ev, 4);
+        assert!(finding.rules.iter().any(|r| r == "http_auth_fail"));
+        let mut hp = event("198.51.100.31");
+        hp.service = Service::Honeypot;
+        for t in 0..4 {
+            detector.evaluate(&hp, t);
+        }
+        assert!(detector
+            .evaluate(&hp, 4)
+            .rules
+            .iter()
+            .any(|r| r == "honeypot_auth_fail"));
     }
 
     #[test]

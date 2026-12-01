@@ -210,25 +210,7 @@ impl Config {
         if !(60..=604800).contains(&self.discovery.rescan_secs) {
             bail!("discovery rescan interval must be 60..604800 seconds");
         }
-        let p = &self.policy;
-        if p.triage_score == 0 || p.block_score < p.triage_score {
-            bail!("policy requires 0 < triage_score <= block_score");
-        }
-        if p.base_ttl_secs == 0 || p.max_ttl_secs < p.base_ttl_secs || p.max_ttl_secs > 86_400 {
-            bail!("policy TTLs require 0 < base <= max <= 86400");
-        }
-        if p.max_blocks_per_minute == 0 || p.max_blocks_per_minute > 10_000 {
-            bail!("max_blocks_per_minute must be between 1 and 10000");
-        }
-        if p.max_sources == 0 || p.max_sources > 1_000_000 {
-            bail!("max_sources must be between 1 and 1000000");
-        }
-        if !(1..=256).contains(&p.ssh_failures)
-            || !(1..=256).contains(&p.http_scan_requests)
-            || !(1..=128).contains(&p.stuffing_users)
-        {
-            bail!("failure/scan thresholds must be 1..256 and stuffing_users 1..128");
-        }
+        self.policy.validate()?;
         if self.max_spool_bytes < 4096 || self.max_spool_bytes > 1024 * 1024 * 1024 {
             bail!("max_spool_bytes must be between 4096 and 1GiB");
         }
@@ -354,6 +336,25 @@ pub fn contains_ip(net: &IpNet, ip: IpAddr) -> bool {
         }
 }
 
+/// A rejected configuration value. Always names the offending field.
+#[derive(Debug)]
+pub struct ConfigError {
+    pub field: &'static str,
+    pub requirement: &'static str,
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "invalid policy field {}: {}",
+            self.field, self.requirement
+        )
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PolicyConfig {
@@ -381,6 +382,42 @@ impl Default for PolicyConfig {
             http_scan_requests: 30,
             stuffing_users: 10,
         }
+    }
+}
+
+impl PolicyConfig {
+    pub fn validate(&self) -> std::result::Result<(), ConfigError> {
+        let reject = |field: &'static str, requirement: &'static str| {
+            Err(ConfigError { field, requirement })
+        };
+        if self.triage_score == 0 {
+            return reject("triage_score", "must be at least 1");
+        }
+        if self.block_score < self.triage_score {
+            return reject("block_score", "must be at least triage_score");
+        }
+        if self.base_ttl_secs == 0 {
+            return reject("base_ttl_secs", "must be at least 1");
+        }
+        if self.max_ttl_secs < self.base_ttl_secs || self.max_ttl_secs > 86_400 {
+            return reject("max_ttl_secs", "must be base_ttl_secs..=86400");
+        }
+        if self.max_blocks_per_minute == 0 || self.max_blocks_per_minute > 10_000 {
+            return reject("max_blocks_per_minute", "must be 1..=10000");
+        }
+        if self.max_sources == 0 || self.max_sources > 1_000_000 {
+            return reject("max_sources", "must be 1..=1000000");
+        }
+        if !(1..=256).contains(&self.ssh_failures) {
+            return reject("ssh_failures", "must be 1..=256");
+        }
+        if !(1..=256).contains(&self.http_scan_requests) {
+            return reject("http_scan_requests", "must be 1..=256");
+        }
+        if !(1..=128).contains(&self.stuffing_users) {
+            return reject("stuffing_users", "must be 1..=128");
+        }
+        Ok(())
     }
 }
 
@@ -587,6 +624,81 @@ mod tests {
         assert!(cfg.is_allowlisted("127.0.0.2".parse().unwrap()));
         assert!(cfg.is_allowlisted("::ffff:127.0.0.1".parse().unwrap()));
         assert!(cfg.is_allowlisted("::1".parse().unwrap()));
+    }
+
+    #[test]
+    fn policy_validation_names_the_offending_field() {
+        assert!(PolicyConfig::default().validate().is_ok());
+        let cases: Vec<(PolicyConfig, &str)> = vec![
+            (
+                PolicyConfig {
+                    triage_score: 0,
+                    ..Default::default()
+                },
+                "triage_score",
+            ),
+            (
+                PolicyConfig {
+                    block_score: 10,
+                    triage_score: 40,
+                    ..Default::default()
+                },
+                "block_score",
+            ),
+            (
+                PolicyConfig {
+                    base_ttl_secs: 0,
+                    ..Default::default()
+                },
+                "base_ttl_secs",
+            ),
+            (
+                PolicyConfig {
+                    max_ttl_secs: 86_401,
+                    ..Default::default()
+                },
+                "max_ttl_secs",
+            ),
+            (
+                PolicyConfig {
+                    max_blocks_per_minute: 0,
+                    ..Default::default()
+                },
+                "max_blocks_per_minute",
+            ),
+            (
+                PolicyConfig {
+                    max_sources: 0,
+                    ..Default::default()
+                },
+                "max_sources",
+            ),
+            (
+                PolicyConfig {
+                    ssh_failures: 0,
+                    ..Default::default()
+                },
+                "ssh_failures",
+            ),
+            (
+                PolicyConfig {
+                    http_scan_requests: 257,
+                    ..Default::default()
+                },
+                "http_scan_requests",
+            ),
+            (
+                PolicyConfig {
+                    stuffing_users: 0,
+                    ..Default::default()
+                },
+                "stuffing_users",
+            ),
+        ];
+        for (policy, field) in cases {
+            let err = policy.validate().expect_err(field);
+            assert!(err.to_string().contains(field), "{err}");
+        }
     }
 
     #[test]
