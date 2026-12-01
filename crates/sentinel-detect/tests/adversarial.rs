@@ -17,6 +17,7 @@ fn finding() -> Finding {
     Finding {
         score: 100,
         rules: vec!["fixture".into()],
+        risk: 0,
     }
 }
 

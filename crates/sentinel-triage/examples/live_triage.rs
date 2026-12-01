@@ -29,6 +29,7 @@ async fn main() -> Result<()> {
         Finding {
             score: 80,
             rules: vec!["http_scan".into()],
+            risk: 0,
         },
     );
     let (verdict, method) = triage_with_method(&client, &config.triage, &incident).await?;

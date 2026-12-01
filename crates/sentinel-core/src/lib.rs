@@ -367,6 +367,8 @@ pub struct PolicyConfig {
     pub ssh_failures: usize,
     pub http_scan_requests: usize,
     pub stuffing_users: usize,
+    pub risk_half_life_secs: u64,
+    pub risk_cap: u32,
 }
 
 impl Default for PolicyConfig {
@@ -381,6 +383,8 @@ impl Default for PolicyConfig {
             ssh_failures: 5,
             http_scan_requests: 30,
             stuffing_users: 10,
+            risk_half_life_secs: 900,
+            risk_cap: 1000,
         }
     }
 }
@@ -416,6 +420,12 @@ impl PolicyConfig {
         }
         if !(1..=128).contains(&self.stuffing_users) {
             return reject("stuffing_users", "must be 1..=128");
+        }
+        if self.risk_half_life_secs < 60 {
+            return reject("risk_half_life_secs", "must be at least 60");
+        }
+        if self.risk_cap < self.block_score {
+            return reject("risk_cap", "must be at least block_score");
         }
         Ok(())
     }
@@ -519,6 +529,10 @@ impl Default for SynapcoresConfig {
 pub struct Finding {
     pub score: u32,
     pub rules: Vec<String>,
+    /// Decayed cumulative per-source risk at the time of the event; 0 unless
+    /// the event fired at least one rule. `score` keeps its per-event meaning.
+    #[serde(default)]
+    pub risk: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -693,6 +707,20 @@ mod tests {
                     ..Default::default()
                 },
                 "stuffing_users",
+            ),
+            (
+                PolicyConfig {
+                    risk_half_life_secs: 59,
+                    ..Default::default()
+                },
+                "risk_half_life_secs",
+            ),
+            (
+                PolicyConfig {
+                    risk_cap: 99,
+                    ..Default::default()
+                },
+                "risk_cap",
             ),
         ];
         for (policy, field) in cases {

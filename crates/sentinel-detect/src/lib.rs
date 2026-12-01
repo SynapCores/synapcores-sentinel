@@ -10,14 +10,69 @@ use std::{
     net::IpAddr,
 };
 
+/// Rules that can contribute to cumulative per-source risk. Each has its own
+/// contribution window so a rule that fires on every event cannot compound.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RiskRule {
+    HoneypotTouch,
+    AuthShort,
+    SmtpAuthFail,
+    CredStuffing,
+    HttpScan,
+    PortScan,
+    Signature,
+}
+
+const RISK_RULES: usize = 7;
+
+impl RiskRule {
+    fn contribution_window_secs(self, policy: &PolicyConfig) -> u64 {
+        let _ = policy;
+        match self {
+            RiskRule::HoneypotTouch | RiskRule::AuthShort => 60,
+            RiskRule::SmtpAuthFail | RiskRule::CredStuffing => 300,
+            RiskRule::HttpScan => 30,
+            RiskRule::PortScan => 10,
+            RiskRule::Signature => 0,
+        }
+    }
+}
+
 /// Per-address state is bounded independently of the number/length of attacker strings.
 #[derive(Default)]
 struct SourceWindow {
     last_seen: u64,
+    /// Exponentially decayed cumulative risk; see `decay_risk`.
+    risk: f32,
+    risk_at: u64,
+    /// Monotonic second each rule last contributed to `risk`. Fixed size (I3).
+    last_contributed: [Option<u64>; RISK_RULES],
     auth: HashMap<Service, VecDeque<u64>>,
     users: HashMap<String, u64>,
     http_errors: VecDeque<u64>,
     ports: HashMap<u16, u64>,
+}
+
+impl SourceWindow {
+    /// Halve `risk` once per configured half-life of silence. Time comes only
+    /// from the caller's monotonic clock (I4).
+    fn decay_risk(&mut self, now: u64, half_life_secs: u64) {
+        let elapsed = now.saturating_sub(self.risk_at);
+        if elapsed > 0 && self.risk > 0.0 {
+            self.risk *= 0.5f32.powf(elapsed as f32 / half_life_secs.max(1) as f32);
+        }
+        self.risk_at = now;
+    }
+
+    fn contribute(&mut self, rule: RiskRule, weight: u32, now: u64, policy: &PolicyConfig) {
+        let window = rule.contribution_window_secs(policy);
+        let within = self.last_contributed[rule as usize]
+            .is_some_and(|last| now.saturating_sub(last) < window);
+        if !within {
+            self.risk = (self.risk + weight as f32).min(policy.risk_cap as f32);
+            self.last_contributed[rule as usize] = Some(now);
+        }
+    }
 }
 
 pub struct Detector {
@@ -74,6 +129,7 @@ impl Detector {
             return Finding {
                 score: 60,
                 rules: vec!["outbound_ioc".to_owned()],
+                risk: 0,
             };
         }
         let stateless = self.stateless_checks(event);
@@ -101,34 +157,73 @@ impl Detector {
             return Finding {
                 score: 40,
                 rules: vec!["detection_capacity".to_owned()],
+                risk: 0,
             };
         }
         let state = self.sources.entry(src).or_default();
         state.last_seen = now_secs;
+        // Decay first, on every event that reaches per-source state (R2.2).
+        state.decay_risk(now_secs, self.config.policy.risk_half_life_secs);
         let mut finding = stateless;
+        if !finding.rules.is_empty() {
+            state.contribute(RiskRule::Signature, 100, now_secs, &self.config.policy);
+        }
         if event.kind == EventKind::HoneypotTouch {
             // One curious connection is evidence, not grounds to block.
             add(&mut finding, "honeypot_touch", 60);
+            state.contribute(RiskRule::HoneypotTouch, 60, now_secs, &self.config.policy);
         }
         if event.kind == EventKind::AuthFail {
-            let (threshold, window, weight, rule) = match event.service {
-                Service::Ssh => (self.config.policy.ssh_failures, 60, 100, "ssh_bruteforce"),
-                Service::Db => (self.config.policy.ssh_failures, 60, 100, "db_auth_fail"),
-                Service::Synapcores => (self.config.policy.ssh_failures, 60, 100, "aidb_auth_fail"),
-                Service::Smtp => (10, 300, 80, "smtp_auth_fail"),
-                Service::Http => (self.config.policy.ssh_failures, 60, 100, "http_auth_fail"),
+            let (threshold, window, weight, rule, risk_rule) = match event.service {
+                Service::Ssh => (
+                    self.config.policy.ssh_failures,
+                    60,
+                    100,
+                    "ssh_bruteforce",
+                    RiskRule::AuthShort,
+                ),
+                Service::Db => (
+                    self.config.policy.ssh_failures,
+                    60,
+                    100,
+                    "db_auth_fail",
+                    RiskRule::AuthShort,
+                ),
+                Service::Synapcores => (
+                    self.config.policy.ssh_failures,
+                    60,
+                    100,
+                    "aidb_auth_fail",
+                    RiskRule::AuthShort,
+                ),
+                Service::Smtp => (10, 300, 80, "smtp_auth_fail", RiskRule::SmtpAuthFail),
+                Service::Http => (
+                    self.config.policy.ssh_failures,
+                    60,
+                    100,
+                    "http_auth_fail",
+                    RiskRule::AuthShort,
+                ),
                 Service::Honeypot => (
                     self.config.policy.ssh_failures,
                     60,
                     100,
                     "honeypot_auth_fail",
+                    RiskRule::AuthShort,
                 ),
-                _ => (self.config.policy.ssh_failures, 60, 100, "auth_fail"),
+                _ => (
+                    self.config.policy.ssh_failures,
+                    60,
+                    100,
+                    "auth_fail",
+                    RiskRule::AuthShort,
+                ),
             };
             let failures = state.auth.entry(event.service).or_default();
             push_window(failures, now_secs, window, threshold);
             if failures.len() >= threshold {
                 add(&mut finding, rule, weight);
+                state.contribute(risk_rule, weight, now_secs, &self.config.policy);
             }
             state
                 .users
@@ -142,6 +237,7 @@ impl Detector {
                 }
                 if state.users.len() >= self.config.policy.stuffing_users {
                     add(&mut finding, "cred_stuffing", 100);
+                    state.contribute(RiskRule::CredStuffing, 100, now_secs, &self.config.policy);
                 }
             }
         }
@@ -155,6 +251,7 @@ impl Detector {
                 );
                 if state.http_errors.len() >= self.config.policy.http_scan_requests {
                     add(&mut finding, "http_scan", 80);
+                    state.contribute(RiskRule::HttpScan, 80, now_secs, &self.config.policy);
                 }
             }
         }
@@ -168,8 +265,14 @@ impl Detector {
                 }
                 if state.ports.len() >= 20 {
                     add(&mut finding, "port_scan", 60);
+                    state.contribute(RiskRule::PortScan, 60, now_secs, &self.config.policy);
                 }
             }
+        }
+        // A benign event from a source with residual risk must not trigger
+        // action, so `risk` is surfaced only alongside at least one fired rule.
+        if !finding.rules.is_empty() {
+            finding.risk = state.risk.max(0.0).floor() as u32;
         }
         finding
     }
@@ -334,6 +437,7 @@ impl Policy {
         let finding = Finding {
             score: self.config.block_score,
             rules: vec!["external_verdict".into()],
+            risk: 0,
         };
         let mut result = self.decide(event, &finding, now_secs);
         if matches!(result.action, ActionKind::Block | ActionKind::WouldBlock) {
@@ -358,6 +462,9 @@ impl Policy {
     }
 
     pub fn decide(&mut self, event: &Event, finding: &Finding, now_secs: u64) -> Decision {
+        // Slow, multi-signal campaigns act through accumulated risk; a single
+        // event's score keeps its per-event meaning (R2.6).
+        let effective_score = finding.score.max(finding.risk);
         let target = event.src.map(canonical_ip);
         let decision = |action, ttl_secs, reason: &str| Decision {
             action,
@@ -379,7 +486,7 @@ impl Policy {
             );
         }
         if is_allowlisted(ip, &self.allowlist) {
-            if finding.score >= self.config.triage_score {
+            if effective_score >= self.config.triage_score {
                 return decision(
                     ActionKind::Notify,
                     0,
@@ -395,7 +502,7 @@ impl Policy {
         {
             return decision(ActionKind::Notify, 0, "detector capacity reached");
         }
-        if finding.score < self.config.triage_score {
+        if effective_score < self.config.triage_score {
             return decision(ActionKind::Ignore, 0, "below action threshold");
         }
         if !event.verified_src {
@@ -412,7 +519,7 @@ impl Policy {
                 "shared source: rate limiting recommended (advisory only); never block",
             );
         }
-        if finding.score < self.config.block_score {
+        if effective_score < self.config.block_score {
             return decision(
                 ActionKind::RateLimit,
                 0,
@@ -525,6 +632,7 @@ mod tests {
         let malicious = Finding {
             score: u32::MAX,
             rules: vec!["test".into()],
+            risk: 0,
         };
         for i in 1..=255 {
             let ev = event(&format!("192.0.2.{i}"));
@@ -566,6 +674,7 @@ mod tests {
         let malicious = Finding {
             score: 100,
             rules: vec![],
+            risk: 0,
         };
         for i in 1..=250 {
             let ev = event(&format!("198.51.100.{i}"));
@@ -599,6 +708,7 @@ mod tests {
         let finding = Finding {
             score: 100,
             rules: vec![],
+            risk: 0,
         };
         let first = policy.decide(&ev, &finding, 0);
         assert_eq!(first.action, ActionKind::Block);
@@ -620,6 +730,7 @@ mod tests {
         let finding = Finding {
             score: 500,
             rules: vec![],
+            risk: 0,
         };
         let mut ev = event("198.51.100.7");
         assert_eq!(
@@ -680,6 +791,7 @@ mod tests {
             let finding = Finding {
                 score: seed % 1000,
                 rules: vec![],
+                risk: 0,
             };
             let action = policy.decide(&ev, &finding, now);
             if action.action == ActionKind::Block {
@@ -789,6 +901,102 @@ mod tests {
     }
 
     #[test]
+    fn multi_signal_risk_accumulates_to_a_block() {
+        // Honeypot touch (60) then a port scan (60) two minutes later from the
+        // same source crosses the block threshold through accumulated risk.
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        let mut policy = Policy::new(&cfg);
+        let mut touch = event("203.0.113.5");
+        touch.kind = EventKind::HoneypotTouch;
+        let first = detector.evaluate(&touch, 0);
+        assert_eq!(first.score, 60);
+        assert_eq!(first.risk, 60);
+        let mut scan = event("203.0.113.5");
+        scan.kind = EventKind::Scan;
+        let mut finding = Finding::default();
+        for port in 1..=20 {
+            scan.dst_port = Some(port);
+            finding = detector.evaluate(&scan, 120);
+        }
+        assert!(finding.rules.iter().any(|r| r == "port_scan"));
+        assert!(finding.risk >= 100, "risk was {}", finding.risk);
+        assert!(matches!(
+            policy.decide(&scan, &finding, 120).action,
+            ActionKind::Block | ActionKind::WouldBlock
+        ));
+    }
+
+    #[test]
+    fn sustained_http_scanning_blocks_on_the_second_firing() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        let mut policy = Policy::new(&cfg);
+        let mut first_firing = None;
+        let mut decisions = Vec::new();
+        for t in 0..60 {
+            let ev = http_event("203.0.113.6", "/missing", 404);
+            let finding = detector.evaluate(&ev, t);
+            if finding.rules.iter().any(|r| r == "http_scan") && first_firing.is_none() {
+                first_firing = Some(t);
+            }
+            decisions.push(policy.decide(&ev, &finding, t).action);
+        }
+        assert_eq!(first_firing, Some(29));
+        assert!(!matches!(
+            decisions[29],
+            ActionKind::Block | ActionKind::WouldBlock
+        ));
+        assert!(decisions[30..59]
+            .iter()
+            .all(|a| !matches!(a, ActionKind::Block | ActionKind::WouldBlock)));
+        assert!(matches!(
+            decisions[59],
+            ActionKind::Block | ActionKind::WouldBlock
+        ));
+    }
+
+    #[test]
+    fn benign_event_from_risky_source_is_ignored() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        let mut policy = Policy::new(&cfg);
+        let mut touch = event("203.0.113.7");
+        touch.kind = EventKind::HoneypotTouch;
+        detector.evaluate(&touch, 0);
+        let mut scan = event("203.0.113.7");
+        scan.kind = EventKind::Scan;
+        for port in 1..=20 {
+            scan.dst_port = Some(port);
+            detector.evaluate(&scan, 1);
+        }
+        let benign = http_event("203.0.113.7", "/index.html", 200);
+        let finding = detector.evaluate(&benign, 2);
+        assert_eq!(finding.score, 0);
+        assert_eq!(finding.risk, 0);
+        assert_eq!(
+            policy.decide(&benign, &finding, 2).action,
+            ActionKind::Ignore
+        );
+    }
+
+    #[test]
+    fn risk_decays_below_seven_percent_after_four_half_lives() {
+        let mut cfg = Config::default();
+        cfg.policy.risk_half_life_secs = 60;
+        let mut detector = Detector::new(&cfg);
+        let mut touch = event("203.0.113.8");
+        touch.kind = EventKind::HoneypotTouch;
+        let start = detector.evaluate(&touch, 0);
+        assert_eq!(start.risk, 60);
+        // The second touch contributes a fresh 60; the surplus above that is
+        // what remains of the original contribution after four half-lives.
+        let later = detector.evaluate(&touch, 240);
+        let residue = later.risk as f32 - 60.0;
+        assert!((0.0..60.0 * 0.07).contains(&residue), "residue {residue}");
+    }
+
+    #[test]
     fn failed_enforcement_is_retried_without_false_escalation() {
         let cfg = Config {
             mode: Mode::Enforce,
@@ -799,6 +1007,7 @@ mod tests {
         let finding = Finding {
             score: 100,
             rules: vec![],
+            risk: 0,
         };
         let first = policy.decide(&ev, &finding, 0);
         assert_eq!(first.ttl_secs, 600);

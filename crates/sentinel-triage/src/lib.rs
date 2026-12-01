@@ -634,6 +634,7 @@ mod tests {
             Finding {
                 score: 60,
                 rules: vec!["http_scan".into()],
+                risk: 0,
             },
         )
     }
