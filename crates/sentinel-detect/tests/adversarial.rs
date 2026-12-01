@@ -98,7 +98,11 @@ fn expired_capacity_recovers_without_evicting_live_counter_state() {
         ..Default::default()
     };
     let mut detector = Detector::new(&cfg);
-    detector.evaluate(&failure("192.0.2.43"), 0);
+    // The resident source carries real risk (a fired rule), so the detector's
+    // low-risk eviction cannot displace it and capacity is genuinely exhausted.
+    for t in 0..5 {
+        detector.evaluate(&failure("192.0.2.43"), t);
+    }
     let full = detector.evaluate(&failure("192.0.2.44"), 600);
     assert!(full.rules.iter().any(|r| r == "detection_capacity"));
     // Garbage collection has a bounded cadence; old state is safely removed on its next pass.

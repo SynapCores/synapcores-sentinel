@@ -6,7 +6,7 @@ use sentinel_core::{
     Finding, Mode, PolicyConfig, Service,
 };
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{BTreeSet, HashMap, VecDeque},
     net::IpAddr,
 };
 
@@ -64,6 +64,14 @@ impl SourceWindow {
         self.risk_at = now;
     }
 
+    fn decayed_risk(&self, now: u64, half_life_secs: u64) -> f32 {
+        let elapsed = now.saturating_sub(self.risk_at);
+        if elapsed == 0 || self.risk <= 0.0 {
+            return self.risk;
+        }
+        self.risk * 0.5f32.powf(elapsed as f32 / half_life_secs.max(1) as f32)
+    }
+
     fn contribute(&mut self, rule: RiskRule, weight: u32, now: u64, policy: &PolicyConfig) {
         let window = rule.contribution_window_secs(policy);
         let within = self.last_contributed[rule as usize]
@@ -79,6 +87,9 @@ pub struct Detector {
     config: Config,
     exploit: RegexSet,
     sources: HashMap<IpAddr, SourceWindow>,
+    /// Recency index over `sources`, so eviction and garbage collection never
+    /// scan the whole table (I8).
+    by_last_seen: BTreeSet<(u64, IpAddr)>,
     last_gc: u64,
 }
 
@@ -96,6 +107,7 @@ impl Detector {
             ])
             .expect("constant regexes"),
             sources: HashMap::new(),
+            by_last_seen: BTreeSet::new(),
             last_gc: 0,
         }
     }
@@ -115,6 +127,30 @@ impl Detector {
             }
         }
         finding
+    }
+
+    /// Among the 16 least-recently-seen sources, evict the one with the
+    /// lowest decayed risk, provided that risk is below `triage_score`.
+    /// Sources that already carry actionable evidence are never evicted.
+    fn try_evict(&mut self, now_secs: u64) -> bool {
+        let half_life = self.config.policy.risk_half_life_secs;
+        let triage = self.config.policy.triage_score as f32;
+        let mut candidate: Option<(u64, IpAddr, f32)> = None;
+        for &(seen, ip) in self.by_last_seen.iter().take(16) {
+            let Some(state) = self.sources.get(&ip) else {
+                continue;
+            };
+            let risk = state.decayed_risk(now_secs, half_life);
+            if risk < triage && candidate.is_none_or(|(_, _, best)| risk < best) {
+                candidate = Some((seen, ip, risk));
+            }
+        }
+        let Some((seen, ip, _)) = candidate else {
+            return false;
+        };
+        self.sources.remove(&ip);
+        self.by_last_seen.remove(&(seen, ip));
+        true
     }
 
     /// `now_secs` must come from a monotonic clock, never the untrusted event timestamp.
@@ -143,25 +179,59 @@ impl Detector {
             return Finding::default();
         }
         if now_secs.saturating_sub(self.last_gc) >= 60 {
-            self.sources
-                .retain(|_, state| now_secs.saturating_sub(state.last_seen) <= 600);
+            while let Some(&(seen, ip)) = self.by_last_seen.first() {
+                if now_secs.saturating_sub(seen) <= 600 {
+                    break;
+                }
+                self.by_last_seen.remove(&(seen, ip));
+                self.sources.remove(&ip);
+            }
             self.last_gc = now_secs;
         }
-        if !self.sources.contains_key(&src) && self.sources.len() >= self.config.policy.max_sources
-        {
-            // A signature hit must not be diluted: `detection_capacity` would
-            // downgrade the decision to Notify.
-            if !stateless.rules.is_empty() {
+        if let Some(state) = self.sources.get_mut(&src) {
+            // Existing entries stay fresh on any verified event.
+            if state.last_seen != now_secs {
+                self.by_last_seen.remove(&(state.last_seen, src));
+                self.by_last_seen.insert((now_secs, src));
+                state.last_seen = now_secs;
+            }
+        } else {
+            // Allocate only for events that can contribute evidence (R3.1):
+            // benign verified traffic must never fill the table.
+            let qualifies = matches!(
+                event.kind,
+                EventKind::AuthFail | EventKind::HoneypotTouch | EventKind::Scan
+            ) || event
+                .http
+                .as_ref()
+                .is_some_and(|http| (400..500).contains(&http.status))
+                || !stateless.rules.is_empty();
+            if !qualifies {
                 return stateless;
             }
-            return Finding {
-                score: 40,
-                rules: vec!["detection_capacity".to_owned()],
-                risk: 0,
-            };
+            if self.sources.len() >= self.config.policy.max_sources && !self.try_evict(now_secs) {
+                // A signature hit must not be diluted: `detection_capacity`
+                // would downgrade the decision to Notify.
+                if !stateless.rules.is_empty() {
+                    return stateless;
+                }
+                return Finding {
+                    score: 40,
+                    rules: vec!["detection_capacity".to_owned()],
+                    risk: 0,
+                };
+            }
+            self.sources.insert(
+                src,
+                SourceWindow {
+                    last_seen: now_secs,
+                    risk_at: now_secs,
+                    ..Default::default()
+                },
+            );
+            self.by_last_seen.insert((now_secs, src));
         }
-        let state = self.sources.entry(src).or_default();
-        state.last_seen = now_secs;
+        let state = self.sources.get_mut(&src).expect("inserted above");
         // Decay first, on every event that reaches per-source state (R2.2).
         state.decay_risk(now_secs, self.config.policy.risk_half_life_secs);
         let mut finding = stateless;
@@ -824,8 +894,12 @@ mod tests {
         cfg.policy.max_sources = 4;
         let mut detector = Detector::new(&cfg);
         let mut policy = Policy::new(&cfg);
+        // Residents each fired a rule, so none is evictable and the table is
+        // genuinely full.
         for i in 1..=4 {
-            detector.evaluate(&event(&format!("198.51.100.{i}")), 0);
+            let mut touch = event(&format!("198.51.100.{i}"));
+            touch.kind = EventKind::HoneypotTouch;
+            detector.evaluate(&touch, 0);
         }
         assert_eq!(detector.source_count(), 4);
         let probe = http_event("203.0.113.9", "/.env", 404);
@@ -838,7 +912,7 @@ mod tests {
             ActionKind::Block | ActionKind::WouldBlock
         ));
         // Without a signature hit the capacity refusal is still reported.
-        let plain = http_event("203.0.113.10", "/index.html", 200);
+        let plain = http_event("203.0.113.10", "/missing", 404);
         let capacity = detector.evaluate(&plain, 1);
         assert!(capacity.rules.iter().any(|r| r == "detection_capacity"));
     }
@@ -994,6 +1068,105 @@ mod tests {
         let later = detector.evaluate(&touch, 240);
         let residue = later.risk as f32 - 60.0;
         assert!((0.0..60.0 * 0.07).contains(&residue), "residue {residue}");
+    }
+
+    #[test]
+    fn benign_verified_traffic_allocates_no_state() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        for n in 0..10_000u32 {
+            let ip = IpAddr::V4((0xC000_0200u32 ^ n.wrapping_mul(2654435761)).into());
+            let mut ev = event(&ip.to_string());
+            ev.kind = EventKind::Request;
+            ev.service = Service::Http;
+            ev.http = Some(HttpMeta {
+                path: BoundedStr::new("/index.html"),
+                status: 200,
+                ..Default::default()
+            });
+            assert_eq!(detector.evaluate(&ev, (n / 100) as u64).score, 0);
+        }
+        assert_eq!(detector.source_count(), 0);
+    }
+
+    #[test]
+    fn idle_zero_risk_sources_are_evicted_for_new_evidence() {
+        let mut cfg = Config::default();
+        cfg.policy.max_sources = 8;
+        let mut detector = Detector::new(&cfg);
+        let mut policy = Policy::new(&cfg);
+        // Fill the table with sources that each failed once (no fired rule).
+        for i in 1..=8 {
+            detector.evaluate(&event(&format!("198.51.100.{i}")), 0);
+        }
+        assert_eq!(detector.source_count(), 8);
+        let attacker = event("203.0.113.77");
+        let mut finding = Finding::default();
+        for t in 10..15 {
+            finding = detector.evaluate(&attacker, t);
+        }
+        assert!(finding.rules.iter().any(|r| r == "ssh_bruteforce"));
+        assert!(matches!(
+            policy.decide(&attacker, &finding, 14).action,
+            ActionKind::Block | ActionKind::WouldBlock
+        ));
+        assert!(detector.source_count() <= 8);
+    }
+
+    #[test]
+    fn high_risk_sources_are_never_evicted() {
+        let mut cfg = Config::default();
+        cfg.policy.max_sources = 4;
+        let mut detector = Detector::new(&cfg);
+        // Every resident source fired a rule, so each holds risk >= triage.
+        for i in 1..=4 {
+            let mut touch = event(&format!("198.51.100.{i}"));
+            touch.kind = EventKind::HoneypotTouch;
+            let finding = detector.evaluate(&touch, 0);
+            assert_eq!(finding.risk, 60);
+        }
+        let newcomer = detector.evaluate(&event("203.0.113.88"), 1);
+        assert!(newcomer.rules.iter().any(|r| r == "detection_capacity"));
+        assert_eq!(detector.source_count(), 4);
+        for i in 1..=4 {
+            let mut touch = event(&format!("198.51.100.{i}"));
+            touch.kind = EventKind::HoneypotTouch;
+            // Residents are still tracked: the second touch sees prior risk.
+            assert!(detector.evaluate(&touch, 100).risk > 60);
+        }
+    }
+
+    #[test]
+    fn per_event_cost_does_not_scan_the_full_table() {
+        let mut cfg = Config::default();
+        cfg.policy.max_sources = 10_000;
+        let mut empty = Detector::new(&cfg);
+        let probe = event("203.0.113.99");
+        let started = std::time::Instant::now();
+        for _ in 0..2_000 {
+            empty.evaluate(&probe, 0);
+        }
+        let empty_elapsed = started.elapsed();
+
+        let mut full = Detector::new(&cfg);
+        for n in 0..10_000u32 {
+            let ip = IpAddr::V4((0xC600_0000u32 | n).into());
+            let mut touch = Event::new("t", Service::Honeypot, EventKind::HoneypotTouch, Some(ip));
+            touch.verified_src = true;
+            full.evaluate(&touch, 0);
+        }
+        assert_eq!(full.source_count(), 10_000);
+        let started = std::time::Instant::now();
+        for _ in 0..2_000 {
+            full.evaluate(&probe, 1);
+        }
+        let full_elapsed = started.elapsed();
+        println!("per-event cost: empty {empty_elapsed:?} full {full_elapsed:?} (2000 events)");
+        // Generous bound: a full-table scan per event would be >100x slower.
+        assert!(
+            full_elapsed < empty_elapsed.max(std::time::Duration::from_millis(1)) * 20,
+            "empty {empty_elapsed:?} full {full_elapsed:?}"
+        );
     }
 
     #[test]
