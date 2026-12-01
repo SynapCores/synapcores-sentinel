@@ -380,6 +380,13 @@ pub struct PolicyConfig {
     pub port_scan_ports: usize,
     pub port_scan_window_secs: u64,
     pub http_scan_window_secs: u64,
+    /// Prefix length that keys per-source state for IPv6 (R6.2).
+    pub ipv6_state_prefix: u8,
+    /// Cap on the prefix aggregation table; `None` falls back to `max_sources`.
+    pub max_prefixes: Option<usize>,
+    pub prefix_sources: usize,
+    pub max_tracked_users: usize,
+    pub spray_sources: usize,
 }
 
 impl Default for PolicyConfig {
@@ -406,6 +413,11 @@ impl Default for PolicyConfig {
             port_scan_ports: 20,
             port_scan_window_secs: 300,
             http_scan_window_secs: 30,
+            ipv6_state_prefix: 64,
+            max_prefixes: None,
+            prefix_sources: 10,
+            max_tracked_users: 4096,
+            spray_sources: 10,
         }
     }
 }
@@ -501,6 +513,24 @@ impl PolicyConfig {
         }
         if self.http_scan_window_secs < 10 {
             return reject("http_scan_window_secs", "must be at least 10");
+        }
+        if !(48..=128).contains(&self.ipv6_state_prefix) {
+            return reject("ipv6_state_prefix", "must be 48..=128");
+        }
+        if self
+            .max_prefixes
+            .is_some_and(|v| !(1..=1_000_000).contains(&v))
+        {
+            return reject("max_prefixes", "must be 1..=1000000 when set");
+        }
+        if !(2..=65_536).contains(&self.prefix_sources) {
+            return reject("prefix_sources", "must be 2..=65536");
+        }
+        if !(1..=1_000_000).contains(&self.max_tracked_users) {
+            return reject("max_tracked_users", "must be 1..=1000000");
+        }
+        if !(2..=65_536).contains(&self.spray_sources) {
+            return reject("spray_sources", "must be 2..=65536");
         }
         Ok(())
     }
@@ -845,6 +875,41 @@ mod tests {
                     ..Default::default()
                 },
                 "http_scan_window_secs",
+            ),
+            (
+                PolicyConfig {
+                    ipv6_state_prefix: 32,
+                    ..Default::default()
+                },
+                "ipv6_state_prefix",
+            ),
+            (
+                PolicyConfig {
+                    max_prefixes: Some(0),
+                    ..Default::default()
+                },
+                "max_prefixes",
+            ),
+            (
+                PolicyConfig {
+                    prefix_sources: 1,
+                    ..Default::default()
+                },
+                "prefix_sources",
+            ),
+            (
+                PolicyConfig {
+                    max_tracked_users: 0,
+                    ..Default::default()
+                },
+                "max_tracked_users",
+            ),
+            (
+                PolicyConfig {
+                    spray_sources: 1,
+                    ..Default::default()
+                },
+                "spray_sources",
             ),
         ];
         for (policy, field) in cases {

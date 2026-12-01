@@ -24,9 +24,11 @@ enum RiskRule {
     ScannerUserAgent,
     AuthSlowBruteforce,
     AuthSuccessAfterFailures,
+    PrefixBruteforce,
+    DistributedBruteforce,
 }
 
-const RISK_RULES: usize = 10;
+const RISK_RULES: usize = 12;
 
 impl RiskRule {
     fn contribution_window_secs(self, policy: &PolicyConfig) -> u64 {
@@ -39,6 +41,8 @@ impl RiskRule {
             RiskRule::PortScan => policy.port_scan_window_secs,
             RiskRule::Signature | RiskRule::ScannerUserAgent => 0,
             RiskRule::AuthSlowBruteforce => policy.auth_long_window_secs,
+            RiskRule::PrefixBruteforce => 300,
+            RiskRule::DistributedBruteforce => 600,
         }
     }
 }
@@ -191,9 +195,39 @@ fn normalize(input: &str) -> String {
 struct SignatureHits {
     exploit: bool,
     scanner: bool,
+    traversal: bool,
+    jndi: bool,
+    exploit_path: bool,
     /// 64-bit hash of the normalised path (without the query), for the
     /// distinct-path scan counter. The path text itself is never stored.
     path_hash: u64,
+}
+
+/// Read-only operational counters (R10). Totals only; no per-source data.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DetectorCounters {
+    pub evictions: u64,
+    pub capacity_refusals: u64,
+    pub traversal_signature_hits: u64,
+    pub jndi_signature_hits: u64,
+    pub exploit_path_signature_hits: u64,
+    pub scanner_user_agent_hits: u64,
+}
+
+/// The aggregation prefix for cross-source correlation: /24 for IPv4, /64 for
+/// IPv6.
+fn aggregation_prefix(ip: IpAddr) -> IpAddr {
+    match ip {
+        IpAddr::V4(v4) => IpAddr::V4((u32::from(v4) & 0xFFFF_FF00).into()),
+        IpAddr::V6(v6) => IpAddr::V6((u128::from_be_bytes(v6.octets()) & (u128::MAX << 64)).into()),
+    }
+}
+
+fn hash64(text: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    text.hash(&mut hasher);
+    hasher.finish()
 }
 
 pub struct Detector {
@@ -203,6 +237,14 @@ pub struct Detector {
     /// Recency index over `sources`, so eviction and garbage collection never
     /// scan the whole table (I8).
     by_last_seen: BTreeSet<(u64, IpAddr)>,
+    /// Distinct recently-failing addresses per /24 or /64 prefix (R6.3).
+    /// Outer map capped at `max_prefixes`, inner at `prefix_sources`.
+    prefixes: HashMap<IpAddr, HashMap<IpAddr, u64>>,
+    /// Distinct recently-failing prefixes per 64-bit username hash (R6.4).
+    /// Outer map capped at `max_tracked_users`, inner at `spray_sources`.
+    /// Only the hash is kept, never the username text.
+    spray_users: HashMap<u64, HashMap<IpAddr, u64>>,
+    counters: DetectorCounters,
     last_gc: u64,
 }
 
@@ -214,12 +256,79 @@ impl Detector {
                 .expect("constant regexes"),
             sources: HashMap::new(),
             by_last_seen: BTreeSet::new(),
+            prefixes: HashMap::new(),
+            spray_users: HashMap::new(),
+            counters: DetectorCounters::default(),
             last_gc: 0,
         }
     }
 
     pub fn source_count(&self) -> usize {
         self.sources.len()
+    }
+
+    pub fn prefix_count(&self) -> usize {
+        self.prefixes.len()
+    }
+
+    pub fn tracked_user_count(&self) -> usize {
+        self.spray_users.len()
+    }
+
+    pub fn counters(&self) -> DetectorCounters {
+        self.counters
+    }
+
+    /// The key that per-source state is stored under: IPv6 sources share a
+    /// configurable prefix so rotation inside one subscriber prefix shares
+    /// counters (R6.2). Decisions still target the event's own address.
+    fn state_key(&self, ip: IpAddr) -> IpAddr {
+        match ip {
+            IpAddr::V6(v6) => {
+                let prefix = u32::from(self.config.policy.ipv6_state_prefix.clamp(48, 128));
+                let mask = u128::MAX << (128 - prefix);
+                IpAddr::V6((u128::from_be_bytes(v6.octets()) & mask).into())
+            }
+            v4 => v4,
+        }
+    }
+
+    /// Update the cross-source tables for a verified auth failure and report
+    /// (prefix_bruteforce fired, distributed_bruteforce fired).
+    fn distributed_auth_signals(
+        &mut self,
+        src: IpAddr,
+        user: Option<&str>,
+        now_secs: u64,
+    ) -> (bool, bool) {
+        let policy = &self.config.policy;
+        let prefix_sources = policy.prefix_sources;
+        let spray_sources = policy.spray_sources;
+        let max_prefixes = policy.max_prefixes.unwrap_or(policy.max_sources);
+        let max_tracked_users = policy.max_tracked_users;
+        let prefix = aggregation_prefix(src);
+        let mut prefix_fired = false;
+        if self.prefixes.contains_key(&prefix) || self.prefixes.len() < max_prefixes {
+            let addrs = self.prefixes.entry(prefix).or_default();
+            addrs.retain(|_, last| now_secs.saturating_sub(*last) < 300);
+            if addrs.contains_key(&src) || addrs.len() < prefix_sources {
+                addrs.insert(src, now_secs);
+            }
+            prefix_fired = addrs.len() >= prefix_sources;
+        }
+        let mut spray_fired = false;
+        if let Some(user) = user {
+            let hash = hash64(user);
+            if self.spray_users.contains_key(&hash) || self.spray_users.len() < max_tracked_users {
+                let prefixes = self.spray_users.entry(hash).or_default();
+                prefixes.retain(|_, last| now_secs.saturating_sub(*last) < 600);
+                if prefixes.contains_key(&prefix) || prefixes.len() < spray_sources {
+                    prefixes.insert(prefix, now_secs);
+                }
+                spray_fired = prefixes.len() >= spray_sources;
+            }
+        }
+        (prefix_fired, spray_fired)
     }
 
     /// Test-only: whether any retained detector string contains `needle` (I5).
@@ -233,10 +342,18 @@ impl Detector {
     fn match_signatures(&self, normalized: &str, hits: &mut SignatureHits, user_agent: bool) {
         for index in self.exploit.matches(normalized) {
             match SIGNATURES[index].0 {
-                SignatureCategory::Traversal | SignatureCategory::ExploitPath if !user_agent => {
+                SignatureCategory::Traversal if !user_agent => {
                     hits.exploit = true;
+                    hits.traversal = true;
                 }
-                SignatureCategory::Jndi => hits.exploit = true,
+                SignatureCategory::ExploitPath if !user_agent => {
+                    hits.exploit = true;
+                    hits.exploit_path = true;
+                }
+                SignatureCategory::Jndi => {
+                    hits.exploit = true;
+                    hits.jndi = true;
+                }
                 SignatureCategory::ScannerUserAgent if user_agent => hits.scanner = true,
                 _ => {}
             }
@@ -305,6 +422,7 @@ impl Detector {
         };
         self.sources.remove(&ip);
         self.by_last_seen.remove(&(seen, ip));
+        self.counters.evictions += 1;
         true
     }
 
@@ -324,6 +442,10 @@ impl Detector {
             };
         }
         let (stateless, signature_hits) = self.stateless_checks(event);
+        self.counters.traversal_signature_hits += u64::from(signature_hits.traversal);
+        self.counters.jndi_signature_hits += u64::from(signature_hits.jndi);
+        self.counters.exploit_path_signature_hits += u64::from(signature_hits.exploit_path);
+        self.counters.scanner_user_agent_hits += u64::from(signature_hits.scanner);
         if self.config.is_allowlisted(src) {
             // Allowlisted sources are never blocked, but exploit signatures
             // from them still surface so a compromised host gets investigated.
@@ -341,13 +463,46 @@ impl Detector {
                 self.by_last_seen.remove(&(seen, ip));
                 self.sources.remove(&ip);
             }
+            self.prefixes.retain(|_, addrs| {
+                addrs.retain(|_, last| now_secs.saturating_sub(*last) < 300);
+                !addrs.is_empty()
+            });
+            self.spray_users.retain(|_, prefixes| {
+                prefixes.retain(|_, last| now_secs.saturating_sub(*last) < 600);
+                !prefixes.is_empty()
+            });
             self.last_gc = now_secs;
         }
-        if let Some(state) = self.sources.get_mut(&src) {
+        // Cross-source aggregation sees every verified auth failure, with or
+        // without a per-source slot: distributed campaigns coincide with
+        // table pressure (R6.3, R6.4). Both rules fire on the current event.
+        let mut aggregate: [Option<(&'static str, u32, RiskRule)>; 2] = [None, None];
+        if event.kind == EventKind::AuthFail {
+            let user = event
+                .user
+                .as_ref()
+                .map(|u| u.as_str())
+                .filter(|u| !u.is_empty());
+            let (prefix_fired, spray_fired) = self.distributed_auth_signals(src, user, now_secs);
+            if prefix_fired {
+                aggregate[0] = Some(("prefix_bruteforce", 60, RiskRule::PrefixBruteforce));
+            }
+            if spray_fired {
+                aggregate[1] = Some((
+                    "distributed_bruteforce",
+                    60,
+                    RiskRule::DistributedBruteforce,
+                ));
+            }
+        }
+        // Per-source state is keyed by the IPv6 state prefix; the decision
+        // target remains the event's own address (R6.2).
+        let key = self.state_key(src);
+        if let Some(state) = self.sources.get_mut(&key) {
             // Existing entries stay fresh on any verified event.
             if state.last_seen != now_secs {
-                self.by_last_seen.remove(&(state.last_seen, src));
-                self.by_last_seen.insert((now_secs, src));
+                self.by_last_seen.remove(&(state.last_seen, key));
+                self.by_last_seen.insert((now_secs, key));
                 state.last_seen = now_secs;
             }
         } else {
@@ -365,10 +520,16 @@ impl Detector {
                 return stateless;
             }
             if self.sources.len() >= self.config.policy.max_sources && !self.try_evict(now_secs) {
-                // A signature hit must not be diluted: `detection_capacity`
-                // would downgrade the decision to Notify.
-                if !stateless.rules.is_empty() {
-                    return stateless;
+                self.counters.capacity_refusals += 1;
+                // Evidence must not be diluted: `detection_capacity` would
+                // downgrade the decision to Notify, so it is reported only
+                // when there is no signature or aggregation hit at all.
+                let mut fallback = stateless;
+                for (rule, weight, _) in aggregate.into_iter().flatten() {
+                    add(&mut fallback, rule, weight);
+                }
+                if !fallback.rules.is_empty() {
+                    return fallback;
                 }
                 return Finding {
                     score: 40,
@@ -377,16 +538,16 @@ impl Detector {
                 };
             }
             self.sources.insert(
-                src,
+                key,
                 SourceWindow {
                     last_seen: now_secs,
                     risk_at: now_secs,
                     ..Default::default()
                 },
             );
-            self.by_last_seen.insert((now_secs, src));
+            self.by_last_seen.insert((now_secs, key));
         }
-        let state = self.sources.get_mut(&src).expect("inserted above");
+        let state = self.sources.get_mut(&key).expect("inserted above");
         // Decay first, on every event that reaches per-source state (R2.2).
         state.decay_risk(now_secs, self.config.policy.risk_half_life_secs);
         let mut finding = stateless;
@@ -400,6 +561,10 @@ impl Detector {
                 now_secs,
                 &self.config.policy,
             );
+        }
+        for (rule, weight, risk_rule) in aggregate.into_iter().flatten() {
+            add(&mut finding, rule, weight);
+            state.contribute(risk_rule, weight, now_secs, &self.config.policy);
         }
         if event.kind == EventKind::HoneypotTouch {
             // One curious connection is evidence, not grounds to block.
@@ -1067,30 +1232,106 @@ mod tests {
         };
         cfg.policy.max_sources = 128;
         cfg.policy.max_blocks_per_minute = 20;
+        cfg.policy.max_prefixes = Some(64);
+        cfg.policy.max_tracked_users = 32;
+        cfg.validate().unwrap();
         let mut detector = Detector::new(&cfg);
         let mut policy = Policy::new(&cfg);
+        let kinds = [
+            EventKind::AuthFail,
+            EventKind::AuthOk,
+            EventKind::Request,
+            EventKind::Scan,
+            EventKind::Probe,
+            EventKind::OutboundHit,
+            EventKind::HoneypotTouch,
+        ];
+        let services = [
+            Service::Ssh,
+            Service::Http,
+            Service::Smtp,
+            Service::Db,
+            Service::Synapcores,
+            Service::Honeypot,
+            Service::Host,
+        ];
+        let paths = [
+            "/",
+            "/index.html",
+            "/.env",
+            "/x/..%2f..%2fetc/passwd",
+            "/missing",
+            "/wp-config.php",
+            "/a?q=${jndi:ldap://evil}",
+        ];
+        let statuses = [200u16, 301, 400, 401, 403, 404, 405, 429, 500];
+        let shared_net: ipnet::IpNet = "198.51.100.0/24".parse().unwrap();
         let mut seed = 0x13a9_457bu32;
-        for n in 0..100_000u64 {
+        let mut step = move || {
             seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            let ip = IpAddr::V4(seed.into());
-            let mut ev = Event::new("campaign", Service::Ssh, EventKind::AuthFail, Some(ip));
-            ev.verified_src = seed & 1 == 1;
-            let now = n / 100;
-            detector.evaluate(&ev, now);
-            let finding = Finding {
-                score: seed % 1000,
-                rules: vec![],
-                risk: 0,
+            seed
+        };
+        for n in 0..100_000u64 {
+            let r = step();
+            let ip = match r % 8 {
+                0 => IpAddr::V4([192, 0, 2, (r >> 8) as u8].into()),
+                1 => IpAddr::V4([198, 51, 100, (r >> 8) as u8].into()),
+                2 | 3 => IpAddr::V6(std::net::Ipv6Addr::new(
+                    0x2001,
+                    0xdb8,
+                    0,
+                    ((r >> 4) % 8) as u16,
+                    0,
+                    0,
+                    0,
+                    ((r >> 8) % 512) as u16,
+                )),
+                _ => IpAddr::V4(step().into()),
             };
+            let kind = kinds[(r >> 3) as usize % kinds.len()];
+            let service = services[(r >> 6) as usize % services.len()];
+            let mut ev = Event::new("campaign", service, kind, Some(ip));
+            ev.verified_src = r & 1 == 1;
+            if kind == EventKind::AuthFail {
+                ev.user = Some(BoundedStr::new(format!("user{}", (r >> 9) % 50)));
+            }
+            if kind == EventKind::Scan {
+                ev.dst_port = Some((r >> 9) as u16);
+            }
+            if kind == EventKind::Request {
+                ev.http = Some(HttpMeta {
+                    path: BoundedStr::new(paths[(r >> 11) as usize % paths.len()]),
+                    status: statuses[(r >> 14) as usize % statuses.len()],
+                    ..Default::default()
+                });
+            }
+            let now = n / 100;
+            let sources_before = detector.source_count();
+            let finding = detector.evaluate(&ev, now);
+            if !ev.verified_src {
+                // I2: unverified events never create per-source state.
+                assert_eq!(detector.source_count(), sources_before);
+            }
             let action = policy.decide(&ev, &finding, now);
-            if action.action == ActionKind::Block {
-                assert!(ev.verified_src);
+            if matches!(
+                action.action,
+                ActionKind::Block | ActionKind::WouldBlock | ActionKind::RateLimit
+            ) {
+                // I1: allowlisted sources are never targeted.
                 assert!(!cfg.is_allowlisted(ip));
-                assert!(!cfg.shared_sources.iter().any(|net| contains_ip(net, ip)));
-                assert!(finding.score >= cfg.policy.block_score);
+            }
+            if matches!(action.action, ActionKind::Block | ActionKind::WouldBlock) {
+                assert!(ev.verified_src);
+                // I7: shared sources are never blocked; OutboundHit never auto-blocks.
+                assert!(!contains_ip(&shared_net, ip));
+                assert!(ev.kind != EventKind::OutboundHit);
+                assert!(finding.score.max(finding.risk) >= cfg.policy.block_score);
                 assert!(action.ttl_secs <= cfg.policy.max_ttl_secs);
             }
+            // I3: every table is bounded by its configured cap.
             assert!(detector.source_count() <= cfg.policy.max_sources);
+            assert!(detector.prefix_count() <= 64);
+            assert!(detector.tracked_user_count() <= 32);
             assert!(policy.offender_count() <= cfg.policy.max_sources);
         }
     }
@@ -1642,6 +1883,135 @@ mod tests {
             );
             assert_eq!(detector.evaluate(&ev, t).score, 0);
         }
+    }
+
+    #[test]
+    fn prefix_bruteforce_fires_on_distributed_failures_in_one_subnet() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        let mut last = Finding::default();
+        for i in 1..=10u64 {
+            last = detector.evaluate(&event(&format!("203.0.113.{i}")), i);
+            if i < 10 {
+                assert!(!last.rules.iter().any(|r| r == "prefix_bruteforce"));
+            }
+        }
+        assert!(last.rules.iter().any(|r| r == "prefix_bruteforce"));
+        assert_eq!(last.score, 60);
+    }
+
+    #[test]
+    fn distributed_bruteforce_fires_on_username_spray_across_prefixes() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        let mut last = Finding::default();
+        for i in 1..=10u64 {
+            let mut ev = event(&format!("10.{i}.0.1"));
+            ev.user = Some(BoundedStr::new("root"));
+            last = detector.evaluate(&ev, i);
+            if i < 10 {
+                assert!(!last.rules.iter().any(|r| r == "distributed_bruteforce"));
+            }
+        }
+        assert!(last.rules.iter().any(|r| r == "distributed_bruteforce"));
+        // Distinct usernames across prefixes are not a spray.
+        let mut detector = Detector::new(&cfg);
+        for i in 1..=10u64 {
+            let mut ev = event(&format!("10.{i}.0.1"));
+            ev.user = Some(BoundedStr::new(format!("user{i}")));
+            let finding = detector.evaluate(&ev, i);
+            assert!(!finding.rules.iter().any(|r| r == "distributed_bruteforce"));
+        }
+    }
+
+    #[test]
+    fn ipv6_rotation_within_a_prefix_shares_counters() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        let mut policy = Policy::new(&cfg);
+        for i in 1..=4u64 {
+            let finding = detector.evaluate(&event(&format!("2001:db8::{i}")), i);
+            assert_eq!(finding.score, 0);
+        }
+        let fifth = event("2001:db8::5");
+        let finding = detector.evaluate(&fifth, 5);
+        assert!(finding.rules.iter().any(|r| r == "ssh_bruteforce"));
+        assert_eq!(detector.source_count(), 1, "one shared /64 entry");
+        // The decision targets the event's own address, not the prefix.
+        let decision = policy.decide(&fifth, &finding, 5);
+        assert_eq!(decision.action, ActionKind::WouldBlock);
+        assert_eq!(decision.target, Some("2001:db8::5".parse().unwrap()));
+        // A different /64 is tracked separately.
+        assert_eq!(detector.evaluate(&event("2001:db8:0:1::1"), 6).score, 0);
+        assert_eq!(detector.source_count(), 2);
+    }
+
+    #[test]
+    fn unverified_events_of_every_kind_leave_no_state() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        let kinds = [
+            EventKind::AuthFail,
+            EventKind::AuthOk,
+            EventKind::Request,
+            EventKind::Scan,
+            EventKind::Probe,
+            EventKind::HoneypotTouch,
+            EventKind::OutboundHit,
+        ];
+        let mut seed = 0x5eed_1234u32;
+        for n in 0..100_000u64 {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let mut ev = Event::new(
+                "unverified",
+                Service::Ssh,
+                kinds[(seed as usize >> 4) % kinds.len()],
+                Some(IpAddr::V4(seed.into())),
+            );
+            ev.verified_src = false;
+            ev.user = Some(BoundedStr::new("root"));
+            ev.dst_port = Some((seed >> 8) as u16);
+            if seed & 2 == 0 {
+                ev.http = Some(HttpMeta {
+                    path: BoundedStr::new(format!("/p{n}")),
+                    status: 404,
+                    ..Default::default()
+                });
+            }
+            detector.evaluate(&ev, n / 100);
+        }
+        assert_eq!(detector.source_count(), 0);
+        assert_eq!(detector.prefix_count(), 0);
+        assert_eq!(detector.tracked_user_count(), 0);
+    }
+
+    #[test]
+    fn counters_track_evictions_capacity_and_signature_categories() {
+        let mut cfg = Config::default();
+        cfg.policy.max_sources = 2;
+        let mut detector = Detector::new(&cfg);
+        detector.evaluate(&http_event("203.0.113.1", "/.env", 404), 0);
+        detector.evaluate(&http_event("203.0.113.2", "/x/..%2f", 404), 0);
+        let refused = detector.evaluate(&event("203.0.113.3"), 1);
+        assert!(refused.rules.iter().any(|r| r == "detection_capacity"));
+        let mut ua = http_event("203.0.113.4", "/index.html", 200);
+        ua.http.as_mut().unwrap().user_agent = BoundedStr::new("sqlmap/1.7");
+        detector.evaluate(&ua, 1);
+        detector.evaluate(&http_event("203.0.113.5", "/q?x=${jndi:ldap://e}", 404), 1);
+        let counters = detector.counters();
+        assert_eq!(counters.exploit_path_signature_hits, 1);
+        assert_eq!(counters.traversal_signature_hits, 1);
+        assert_eq!(counters.scanner_user_agent_hits, 1);
+        assert_eq!(counters.jndi_signature_hits, 1);
+        assert!(counters.capacity_refusals >= 2);
+        assert_eq!(counters.evictions, 0);
+
+        let mut cfg = Config::default();
+        cfg.policy.max_sources = 1;
+        let mut detector = Detector::new(&cfg);
+        detector.evaluate(&event("203.0.113.6"), 0);
+        detector.evaluate(&event("203.0.113.7"), 1);
+        assert_eq!(detector.counters().evictions, 1);
     }
 
     #[test]
