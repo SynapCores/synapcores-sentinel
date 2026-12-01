@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "product": "SynapCores Sentinel",
+  "primary_customer": "A technician responsible for keeping Linux servers reachable and reducing repetitive hostile traffic.",
+  "central_promise": "Detect selected repeated login and web attack patterns from trusted host inputs, apply bounded temporary Linux IP blocks when armed, and make response outcomes easy to inspect.",
+  "pain_points": [
+    {
+      "pain": "Password attempts and web probes keep arriving while the operator is doing other work.",
+      "message": "Give repeated patterns a configured response instead of leaving every attempt for manual review."
+    },
+    {
+      "pain": "A protection change can lock out an operator or break shared-client access.",
+      "message": "Review dry-run, protect management addresses, and test an allowlisted control before enforcement."
+    },
+    {
+      "pain": "Logs and alerts do not immediately answer what was blocked.",
+      "message": "Use sensor health, matched rules and applied-response results in one dashboard."
+    },
+    {
+      "pain": "A new host becomes Internet-facing before monitoring is prepared.",
+      "message": "Start with local discovery and a generated private profile, then connect and arm the relevant protections."
+    }
+  ],
+  "attack_positioning": [
+    {
+      "attack": "SSH password guessing",
+      "supported_behavior": "Default five trusted failures in sixty seconds can trigger a temporary source block in enforce mode.",
+      "configuration": "Trusted SSH input, operator allowlist, policy.ssh_failures, base/max TTL, Linux helper."
+    },
+    {
+      "attack": "Known web exploit-path probes",
+      "supported_behavior": "Configured exploit path patterns on trusted nginx observations can produce high-score responses.",
+      "configuration": "Trusted nginx TCP-peer log, protected addresses, policy thresholds, enforce mode."
+    },
+    {
+      "attack": "Repeated HTTP error scans",
+      "supported_behavior": "Flags repeated error bursts; ambiguous scores may remain advisory or enter optional triage.",
+      "configuration": "policy.http_scan_requests and host policy; do not promise every scan automatically blocks."
+    },
+    {
+      "attack": "Honeypot probes and login abuse",
+      "supported_behavior": "Passive Apache facade records actual peers; configured repeated failures can trigger host policy; application admission budgets bound decoy work.",
+      "configuration": "honeypot listeners/public-bind opt-in, connection/source/rate/byte/time caps."
+    },
+    {
+      "attack": "Sources on configured IP threat feeds",
+      "supported_behavior": "Privileged helper independently acquires and validates configured kernel feed entries with protected-range and expiry bounds.",
+      "configuration": "Root-owned intel feeds/profile/cache, enforce mode, protected networks."
+    }
+  ],
+  "differentiators": [
+    "Rust daemon with bounded sensing/decoy work.",
+    "Deterministic blocking path does not wait for an LLM.",
+    "Separate privileged Linux helper and temporary kernel lifetimes.",
+    "First-run local inventory and explicit approval for supported hardening actions.",
+    "Operator-facing reports, offline exports, optional native SynapCores triage and fleet."
+  ],
+  "message_hierarchy": [
+    "What repeated attacks this helps control",
+    "How to deploy and connect the right sources",
+    "How to configure protected networks, thresholds and lifetimes",
+    "How to arm and test Linux response",
+    "How to view reports and optional capabilities",
+    "Download the free copy"
+  ],
+  "quiet_boundaries": [
+    "Linux nftables is the enforcement platform; macOS demo views are monitoring/dry-run.",
+    "Not a WAF, complete CVE scanner, or replacement for patching and application controls.",
+    "Decoy admission budgets are not transparent rate shaping for every host service.",
+    "Uplink-saturating DDoS requires upstream capacity/filtering.",
+    "No built-in dashboard login; remote access uses an authenticated tunnel or gateway.",
+    "No automatic model blocking until qualification and explicit enablement.",
+    "No claim to detect whether an attacker used AI."
+  ],
+  "ai_urgency": {
+    "proposed_line": "AI is helping attackers work faster and scale familiar techniques.",
+    "status": "parent verified authoritative sources",
+    "sources": [
+      {
+        "url": "https://www.microsoft.com/en-us/security/blog/2026/10/01/insights-from-the-2026-microsoft-digital-defense-report/",
+        "publisher": "Microsoft Security",
+        "scope": "Observed use of AI by threat actors in reconnaissance and exploit development, enabling greater speed and scale. Parent verified current source."
+      },
+      {
+        "url": "https://www.ncsc.gov.uk/collection/annual-review-2026/understanding-threat/ai-impact-cyber-threat",
+        "publisher": "UK NCSC",
+        "scope": "Forecast that AI will accelerate existing tactics and techniques. Supporting context; not an observed numerical growth rate. Parent verified current source."
+      }
+    ],
+    "constraints": [
+      "No invented attack-growth statistic.",
+      "Do not claim Sentinel can identify whether an attacker used AI.",
+      "Keep urgency tied to familiar server attacks and practical response."
+    ]
+  },
+  "suggested_capture_mapping": {
+    "product-01": "current branded overview",
+    "product-03": "actual Linux SSH/block sequence",
+    "product-04": "trusted nginx synthetic fixture and rule row",
+    "product-06": "fresh first-run console and scan",
+    "product-07": "real deployment profile excerpt",
+    "product-08": "reviewed systemd enable/start/status example",
+    "product-09": "actual blocked/control/recovery sequence",
+    "product-10": "actual applied-response activity report",
+    "product-11": "actual configured feed status",
+    "product-12": "actual decoy response and event",
+    "product-13": "fleet/triage operational component status"
+  },
+  "editorial_rules": [
+    "Use customer verbs: protect, configure, block, inspect, recover.",
+    "Avoid leading with evidence, audits, proof receipts, queue internals or trust-boundary jargon.",
+    "Place lab/source labels in lower thirds.",
+    "Keep technical caveats near the relevant capability, in one sentence where possible.",
+    "Do not show setup/enable commands as executed unless they were actually run in the disposable Linux lab."
+  ]
+}

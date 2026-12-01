@@ -1,0 +1,1 @@
+Linux lima-sentinel-release 5.15.0-194-generic #204-Ubuntu SMP Wed Sep 2 13:30:29 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux

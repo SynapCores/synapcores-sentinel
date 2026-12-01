@@ -1,0 +1,36 @@
+{
+  "feeds": [
+    {
+      "attribution": "(c) 2026 The Spamhaus Project SLU",
+      "entries": 1717,
+      "error": null,
+      "excluded": 9,
+      "expires_at_ms": 1796269009608,
+      "fetched_at_ms": 1796096209608,
+      "name": "spamhaus-drop-v4",
+      "sha256": "f56f6401961c75187f3311805c1b7d2141712686bd7dbf8d80b87528133da4b5",
+      "status": "startup"
+    },
+    {
+      "attribution": null,
+      "entries": 4410,
+      "error": null,
+      "excluded": 0,
+      "expires_at_ms": 1796103409608,
+      "fetched_at_ms": 1796096209608,
+      "name": "blocklist-de-ssh",
+      "sha256": "78a5740ba4ba5f7f4c69686b3c636896a3b743b21071ac51e826964cd06bf71c",
+      "status": "startup"
+    }
+  ],
+  "kernel_entries": 6127,
+  "passed": true,
+  "tested_at_utc": "2026-12-01T03:49:12.096617+00:00",
+  "scope": "Actual official HTTPS downloads, parser/filter acceptance, checksum and publisher metadata retention, then last-good cache reload. No live kernel change in this check.",
+  "cache_reload_verified": true,
+  "official_sources": [
+    "https://www.spamhaus.org/drop/drop_v4.json",
+    "https://lists.blocklist.de/lists/ssh.txt"
+  ],
+  "publisher_attempt_cooldowns_preserved": true
+}

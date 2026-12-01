@@ -1,0 +1,2408 @@
+{
+  "schema_version": 1,
+  "id": "first-run",
+  "title": "SynapCores Sentinel \u2014 First Run and Complete Configuration",
+  "audience": "Linux operators, security engineers, platform teams and technical evaluators",
+  "voice_direction": "Professional warm female OpenAI narration; calm, precise, confident; conversational technical pacing; pronounce SynapCores as sin-ap-cores; avoid hype and exaggerated security guarantees.",
+  "format": {
+    "aspect_ratio": "16:9",
+    "resolution": "1920x1080",
+    "fps": 25,
+    "narration_language": "en-US"
+  },
+  "truth_boundaries": [
+    "Real console and web footage must come from controlled local demonstration with synthetic test data.",
+    "No actual private credentials, host addresses, local usernames or operational logs should appear.",
+    "macOS cannot demonstrate nftables enforcement; Linux results must be labeled isolated lab evidence.",
+    "No built-in browser authentication exists; SSH or authenticated HTTPS gateway required for remote access.",
+    "No universal model-accuracy or Internet-scale DDoS claims.",
+    "CTA destination synapcores.com is a brand destination; do not claim a Sentinel download page is published until the release owner confirms it."
+  ],
+  "configuration_reference": "configuration-reference.json",
+  "coverage": {
+    "reference_entries": 178,
+    "covered_entries": 178,
+    "missing_entries": [],
+    "spoken_style": "Each option is shown with default and meaning; narration explains grouped behavior rather than spelling long dotted identifiers."
+  },
+  "scene_count": 57,
+  "narration_word_count": 2894,
+  "estimated_minutes_at_145_wpm": 19.96,
+  "estimated_minimum_minutes_with_table_holds": 21.99,
+  "scenes": [
+    {
+      "id": "01-opening",
+      "title": "A first run you can explain",
+      "eyebrow": "SynapCores Sentinel \u00b7 Technical onboarding",
+      "bullets": [
+        "From a new host to visible evidence",
+        "Local discovery before enforcement",
+        "A concrete plan before host changes",
+        "Free release \u00b7 start in dry-run"
+      ],
+      "narration": "A new host should not begin as a blind spot. SynapCores Sentinel brings local discovery, sensors, evidence and a security console into one Rust daemon. In this walkthrough, we will start the product, inspect its real console and web output, and explain every configurable setting. You stay in control of when protection becomes enforcement.",
+      "visual_hint": "opening",
+      "config_keys": [],
+      "minimum_duration_seconds": 24.5
+    },
+    {
+      "id": "02-prerequisites",
+      "title": "Choose the right host",
+      "eyebrow": "01 \u00b7 Install and launch",
+      "bullets": [
+        "Linux for nftables kernel enforcement",
+        "macOS supports discovery, reports and decoys",
+        "ARM64 releases; source for other targets",
+        "Review the included build and validation guide"
+      ],
+      "narration": "Choose a release for your actual architecture. The supplied Linux ARM64 binary needs glibc two point three nine or newer; use a source build for other targets. macOS supports discovery, reports, feeds, triage, fleet and decoys. Kernel packet enforcement requires Linux. The product is called SynapCores Sentinel; its compatible daemon command remains sentineld.",
+      "visual_hint": "terminal-prerequisites",
+      "config_keys": [],
+      "code": "./bin/sentineld --help\n./bin/sentinelctl --help",
+      "minimum_duration_seconds": 24.1
+    },
+    {
+      "id": "03-start",
+      "title": "Start with no hand-written profile",
+      "eyebrow": "01 \u00b7 Actual console output",
+      "bullets": [
+        "A private profile is generated",
+        "Available loopback ports are selected",
+        "The environment scan is read-only",
+        "Lockdown is never silently approved"
+      ],
+      "narration": "Run sentineld without an existing configuration to generate a private profile and scan the local environment. The console prints the detected platform, findings, report locations and the dashboard address. This recording uses an explicit demonstration state directory. The no prompt flag leaves any proposal for review, which makes this startup suitable for an unattended demonstration without implying approval.",
+      "visual_hint": "console-first-run",
+      "config_keys": [],
+      "code": "./bin/sentineld --state-dir ./sentinel-demo --no-prompt",
+      "minimum_duration_seconds": 26.2
+    },
+    {
+      "id": "04-scan",
+      "title": "Read what the scan actually knows",
+      "eyebrow": "02 \u00b7 First-run environment",
+      "bullets": [
+        "OS, kernel, architecture and privilege",
+        "Local listeners and supported log sources",
+        "Explicit unknown and unsupported checks",
+        "A local posture check, not a full CVE audit"
+      ],
+      "narration": "Read the scan as evidence, not a blanket clean bill of health. It identifies the operating system, kernel, architecture, privileges, local listeners and supported logs. Unknown firewall or SSH checks stay unknown. On macOS, the plan is review only and reports that Linux enforcement is unavailable. No remote network scan or automatic system hardening takes place.",
+      "visual_hint": "dashboard-environment",
+      "config_keys": [],
+      "minimum_duration_seconds": 25.3
+    },
+    {
+      "id": "05-approval",
+      "title": "Approve only the plan you reviewed",
+      "eyebrow": "02 \u00b7 Host change boundary",
+      "bullets": [
+        "Show the exact plan and preconditions",
+        "Linux root is required for a live apply",
+        "SSH changes need qualified service and tested key",
+        "Use the saved manifest for checked rollback"
+      ],
+      "narration": "On supported Linux hosts, review the exact before and after content and plan identifier. Apply requires root and unchanged host, file and runtime preconditions. SSH authentication changes also need a proved standard service and a non root public key whose login you independently tested. A saved transaction manifest supports checked rollback. A model cannot approve or write this plan for you.",
+      "visual_hint": "console-lockdown",
+      "config_keys": [],
+      "code": "./bin/sentinelctl lockdown show --plan ./sentinel-demo/lockdown-plan.json\n# A live apply is a separate, explicit administrative step.",
+      "minimum_duration_seconds": 27.4
+    },
+    {
+      "id": "06-dashboard",
+      "title": "See the sensors produce evidence",
+      "eyebrow": "03 \u00b7 Actual web output",
+      "bullets": [
+        "Open the printed loopback /report URL",
+        "Sensor identity, health, counts and errors",
+        "Demonstration traffic remains on loopback",
+        "A proposal is different from an applied block"
+      ],
+      "narration": "Open the printed report address. The live console shows each sensor, recent observations, proposed actions, feed status and environment findings. The requests in this demonstration are harmless local test traffic. Loopback is always protected, so these events must not be presented as successful firewall blocks. Applied counts come only from enforcement results. The distinction makes the dashboard useful for operations and honest for review.",
+      "visual_hint": "dashboard-overview",
+      "config_keys": [],
+      "minimum_duration_seconds": 28.7
+    },
+    {
+      "id": "07-reports",
+      "title": "Keep evidence you can review later",
+      "eyebrow": "03 \u00b7 Reports and verification",
+      "bullets": [
+        "Private current HTML and JSON exports",
+        "Daily snapshot plus hash-chained audit",
+        "Verify first, then mine or export",
+        "Keep a trusted head outside the host"
+      ],
+      "narration": "Current HTML and JSON reports are exported privately on a schedule. The audit journal records normalized evidence with a SHA two fifty six chain. Verify the journal before mining or offline reporting, and retain an independent head or fleet anchor to expose rollback and suffix removal. A root compromised machine can rewrite local history; a local hash chain alone cannot prevent that.",
+      "visual_hint": "console-report",
+      "config_keys": [],
+      "code": "./bin/sentinelctl verify-audit ./sentinel-demo/audit.jsonl\n./bin/sentinelctl report ./sentinel-demo/audit.jsonl --output ./activity-report\n./bin/sentinelctl mine ./sentinel-demo/audit.jsonl",
+      "minimum_duration_seconds": 27.8
+    },
+    {
+      "id": "08-defaults",
+      "title": "Know which defaults you are viewing",
+      "eyebrow": "04 \u00b7 Complete configuration tour",
+      "bullets": [
+        "Unknown keys are rejected",
+        "Explicit profiles retain operator settings",
+        "Automatic setup adds selected defaults",
+        "Every runtime field is covered next"
+      ],
+      "narration": "The following cards cover every runtime configuration field. The default column describes the Rust configuration unless the card says automatic setup. Automatic startup additionally chooses private state, free ports, two HTTP decoys and official feeds, and can fill an empty sensor list. Explicit profiles retain operator choices. A complete searchable reference and the exact command line options accompany this video.",
+      "visual_hint": "configuration-intro",
+      "config_keys": [],
+      "code": "./bin/sentinelctl check-config /path/to/config.toml",
+      "minimum_duration_seconds": 27.0
+    },
+    {
+      "id": "config-01",
+      "title": "Runtime and protection \u00b7 1/4",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "mode \u00b7 \"dry-run\"",
+        "state_dir \u00b7 \"./state\"",
+        "enforcer_socket \u00b7 \"/run/sentineld/enforcer.sock\"",
+        "max_spool_bytes \u00b7 67108864",
+        "queue_capacity \u00b7 16384"
+      ],
+      "narration": "Start in dry run, and put runtime evidence in a private state directory. The enforcer socket connects to a separate privileged process. Bound the audit spool and queue capacity so a burst consumes a known budget. A full journal requires deliberate archiving; it is not an automatic history rotation setting.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "mode",
+        "state_dir",
+        "enforcer_socket",
+        "max_spool_bytes",
+        "queue_capacity"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# mode = \"dry-run\"\n# state_dir = \"./state\"\n# enforcer_socket = \"/run/sentineld/enforcer.sock\"\n# max_spool_bytes = 67108864\n# queue_capacity = 16384",
+      "option_rows": [
+        {
+          "key": "mode",
+          "default": "dry-run",
+          "meaning": "Simulate responses first; enforce enables Linux privileged packet blocking.",
+          "type": "enum",
+          "constraints": "dry-run or enforce; enforce requires Linux and independent enforcer."
+        },
+        {
+          "key": "state_dir",
+          "default": "./state",
+          "meaning": "Keep private audit, queues, caches, environment and reports.",
+          "type": "path",
+          "constraints": "Automatic startup selects XDG/HOME private state instead; CLI may override."
+        },
+        {
+          "key": "enforcer_socket",
+          "default": "/run/sentineld/enforcer.sock",
+          "meaning": "Connect detector to the independently authorized local enforcer.",
+          "type": "path",
+          "constraints": "Deployment template uses /run/sentinel-enforcer/enforcer.sock; match both processes."
+        },
+        {
+          "key": "max_spool_bytes",
+          "default": 67108864,
+          "meaning": "Cap the complete local audit journal, including acknowledged history.",
+          "type": "integer bytes",
+          "constraints": "4096..1073741824; archive deliberately before full; not an automatic retention period."
+        },
+        {
+          "key": "queue_capacity",
+          "default": 16384,
+          "meaning": "Bound incoming event and audit buffering during bursts.",
+          "type": "integer",
+          "constraints": "1..65536; overload loss is counted, not silently hidden."
+        }
+      ],
+      "minimum_duration_seconds": 22.8
+    },
+    {
+      "id": "config-02",
+      "title": "Runtime and protection \u00b7 2/4",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "metrics_bind \u00b7 \"127.0.0.1:9789\"",
+        "allowlist \u00b7 []",
+        "shared_sources \u00b7 []",
+        "policy \u00b7 \"PolicyConfig defaults\"",
+        "sensors \u00b7 []"
+      ],
+      "narration": "The metrics bind serves the dashboard, report JSON, counters and readiness, and it must remain loopback. Protect operator networks with the allowlist. Mark shared office or carrier NAT ranges as shared sources so they cannot become automatic blocks. Policy and sensor tables hold the thresholds and trusted observation inputs explained next.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "metrics_bind",
+        "allowlist",
+        "shared_sources",
+        "policy",
+        "sensors"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# metrics_bind = \"127.0.0.1:9789\"\n# allowlist = []\n# shared_sources = []\n# policy = \"PolicyConfig defaults\"\n# sensors = []",
+      "option_rows": [
+        {
+          "key": "metrics_bind",
+          "default": "127.0.0.1:9789",
+          "meaning": "Bind local dashboard, report JSON, metrics and readiness endpoint.",
+          "type": "socket address",
+          "constraints": "Loopback only; complete browser Host port must match; no built-in login."
+        },
+        {
+          "key": "allowlist",
+          "default": [],
+          "meaning": "Protect operator, VPN and management sources from automatic blocking.",
+          "type": "array of CIDRs",
+          "constraints": "Loopback always protected; discovery merges observed management sources in memory."
+        },
+        {
+          "key": "shared_sources",
+          "default": [],
+          "meaning": "Treat shared NAT sources as advisory rate-limit candidates, never blocks.",
+          "type": "array of CIDRs",
+          "constraints": "Applies across deterministic, model and fleet host policy."
+        },
+        {
+          "key": "policy",
+          "default": "PolicyConfig defaults",
+          "meaning": "Group detection thresholds and response safety budgets.",
+          "type": "table",
+          "constraints": "See policy.*; unknown TOML keys are rejected."
+        },
+        {
+          "key": "sensors",
+          "default": [],
+          "meaning": "Declare trusted file or journal observation inputs.",
+          "type": "array of tables",
+          "constraints": "At most64; automatic discovery fills only an empty sensor list."
+        }
+      ],
+      "minimum_duration_seconds": 23.2
+    },
+    {
+      "id": "config-03",
+      "title": "Runtime and protection \u00b7 3/4",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "honeypots \u00b7 []",
+        "synapcores \u00b7 null",
+        "intel \u00b7 \"IntelConfig defaults\"",
+        "triage \u00b7 \"TriageConfig defaults\"",
+        "fleet \u00b7 \"FleetConfig defaults\""
+      ],
+      "narration": "Honeypot tables declare passive decoys. The optional SynapCores table supplies an authenticated SQL backend. Intel groups feed acquisition, triage groups inference, and fleet groups enrolled host communication. These are separate controls: configuring a backend does not authorize arbitrary model actions or automatically enroll a machine into a fleet.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "honeypots",
+        "synapcores",
+        "intel",
+        "triage",
+        "fleet"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# honeypots = []\n# synapcores = null\n# intel = \"IntelConfig defaults\"\n# triage = \"TriageConfig defaults\"\n# fleet = \"FleetConfig defaults\"",
+      "option_rows": [
+        {
+          "key": "honeypots",
+          "default": [],
+          "meaning": "Declare passive decoy listeners and admission limits.",
+          "type": "array of tables",
+          "constraints": "At most16; automatic profiles create two HTTP loopback decoys."
+        },
+        {
+          "key": "synapcores",
+          "default": null,
+          "meaning": "Enable authenticated SQL persistence and optional inference backend.",
+          "type": "optional table",
+          "constraints": "Exactly one URL or Unix socket inside table; triage requires this backend."
+        },
+        {
+          "key": "intel",
+          "default": "IntelConfig defaults",
+          "meaning": "Group feed acquisition and snapshot limits.",
+          "type": "table",
+          "constraints": "Automatic profiles enable three official feeds; explicit default is disabled."
+        },
+        {
+          "key": "triage",
+          "default": "TriageConfig defaults",
+          "meaning": "Group background inference, retry and response policy.",
+          "type": "table",
+          "constraints": "Disabled unless configured; auto_block remains false by default."
+        },
+        {
+          "key": "fleet",
+          "default": "FleetConfig defaults",
+          "meaning": "Group mutual-TLS enrollment, replication and recommendations.",
+          "type": "table",
+          "constraints": "Disabled until credentials, identity and hub role configured."
+        }
+      ],
+      "minimum_duration_seconds": 22.0
+    },
+    {
+      "id": "config-04",
+      "title": "Runtime and protection \u00b7 4/4",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "discovery \u00b7 \"DiscoveryConfig defaults\"",
+        "reporting \u00b7 \"ReportingConfig defaults\""
+      ],
+      "narration": "Discovery controls local assessment and sensor selection. Reporting controls the live console and private exports. Keep their capabilities distinct: the scan does not grant permission to harden a host, and a dashboard listener does not create browser accounts or a secure public Internet endpoint.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "discovery",
+        "reporting"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# discovery = \"DiscoveryConfig defaults\"\n# reporting = \"ReportingConfig defaults\"",
+      "option_rows": [
+        {
+          "key": "discovery",
+          "default": "DiscoveryConfig defaults",
+          "meaning": "Group local scan, sensor selection and approval prompt behavior.",
+          "type": "table",
+          "constraints": "Discovery never implies permission to harden the host."
+        },
+        {
+          "key": "reporting",
+          "default": "ReportingConfig defaults",
+          "meaning": "Group local dashboard exports and recent activity bounds.",
+          "type": "table",
+          "constraints": "No built-in authentication or TLS listener."
+        }
+      ],
+      "minimum_duration_seconds": 20.3
+    },
+    {
+      "id": "config-05",
+      "title": "Detection and response thresholds \u00b7 1/2",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "policy.block_score \u00b7 100",
+        "policy.triage_score \u00b7 40",
+        "policy.base_ttl_secs \u00b7 600",
+        "policy.max_ttl_secs \u00b7 86400",
+        "policy.max_blocks_per_minute \u00b7 200"
+      ],
+      "narration": "The triage score marks ambiguous evidence; the block score marks a candidate for response. Both still require independent host policy. Base lifetime begins at ten minutes and maximum lifetime defaults to one day. A global per minute attempt budget acts as a circuit breaker, including attempts whose enforcement backend fails.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "policy.block_score",
+        "policy.triage_score",
+        "policy.base_ttl_secs",
+        "policy.max_ttl_secs",
+        "policy.max_blocks_per_minute"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# policy.block_score = 100\n# policy.triage_score = 40\n# policy.base_ttl_secs = 600\n# policy.max_ttl_secs = 86400\n# policy.max_blocks_per_minute = 200",
+      "option_rows": [
+        {
+          "key": "policy.block_score",
+          "default": 100,
+          "meaning": "Set score at which verified observations can propose a block.",
+          "type": "integer",
+          "constraints": "Must be >=triage_score; still subject to all source and circuit protections."
+        },
+        {
+          "key": "policy.triage_score",
+          "default": 40,
+          "meaning": "Set minimum score for ambiguous evidence review.",
+          "type": "integer",
+          "constraints": "Must be >0 and <=block_score; automatic model queue covers ambiguous verified observations."
+        },
+        {
+          "key": "policy.base_ttl_secs",
+          "default": 600,
+          "meaning": "Start automatic blocks with this timeout.",
+          "type": "integer seconds",
+          "constraints": "0<base<=max; repeat offenses can escalate within max."
+        },
+        {
+          "key": "policy.max_ttl_secs",
+          "default": 86400,
+          "meaning": "Cap deterministic, model and fleet host block lifetimes.",
+          "type": "integer seconds",
+          "constraints": "base<=max<=86400; model suggestions cannot exceed it."
+        },
+        {
+          "key": "policy.max_blocks_per_minute",
+          "default": 200,
+          "meaning": "Bound global new block attempts as a circuit breaker.",
+          "type": "integer",
+          "constraints": "1..10000; attempts remain budgeted even when enforcement fails."
+        }
+      ],
+      "minimum_duration_seconds": 22.8
+    },
+    {
+      "id": "config-06",
+      "title": "Detection and response thresholds \u00b7 2/2",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "policy.max_sources \u00b7 65536",
+        "policy.ssh_failures \u00b7 5",
+        "policy.http_scan_requests \u00b7 30",
+        "policy.stuffing_users \u00b7 10"
+      ],
+      "narration": "Source capacity bounds the detector and offender state. The authentication failure, rejected HTTP burst and distinct user thresholds control three different behavior rules. Tune them against representative benign traffic, especially shared networks. Lowering a threshold changes sensitivity; it does not remove allowlists, source verification or response limits.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "policy.max_sources",
+        "policy.ssh_failures",
+        "policy.http_scan_requests",
+        "policy.stuffing_users"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# policy.max_sources = 65536\n# policy.ssh_failures = 5\n# policy.http_scan_requests = 30\n# policy.stuffing_users = 10",
+      "option_rows": [
+        {
+          "key": "policy.max_sources",
+          "default": 65536,
+          "meaning": "Bound detector and offender source state.",
+          "type": "integer",
+          "constraints": "1..1000000; capacity pressure is visible, not an unlimited allocation."
+        },
+        {
+          "key": "policy.ssh_failures",
+          "default": 5,
+          "meaning": "Set failure threshold for SSH and several authentication rules.",
+          "type": "integer",
+          "constraints": "1..256; five default SSH failures within60seconds cross the rule threshold."
+        },
+        {
+          "key": "policy.http_scan_requests",
+          "default": 30,
+          "meaning": "Set rejected-HTTP burst threshold for scan detection.",
+          "type": "integer",
+          "constraints": "1..256; evidence remains subject to TCP source verification."
+        },
+        {
+          "key": "policy.stuffing_users",
+          "default": 10,
+          "meaning": "Set distinct-user threshold for credential stuffing detection.",
+          "type": "integer",
+          "constraints": "1..128; usernames are bounded and evidence is redacted."
+        }
+      ],
+      "minimum_duration_seconds": 21.6
+    },
+    {
+      "id": "config-07",
+      "title": "Log sensor inputs",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "sensors[].kind \u00b7 \"file_tail\"",
+        "sensors[].path \u00b7 null",
+        "sensors[].parser \u00b7 \"ssh\"",
+        "sensors[].units \u00b7 []",
+        "sensors[].from_start \u00b7 false"
+      ],
+      "narration": "For each sensor, choose file tailing or journald, then select the matching SSH, nginx or normalized JSON parser. File sensors need a path; journal sensors need service units. From start decides whether to replay existing file content. Normalized JSON cannot claim the TCP verification needed to make a victim source blockable.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "sensors[].kind",
+        "sensors[].path",
+        "sensors[].parser",
+        "sensors[].units",
+        "sensors[].from_start"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# sensors[].kind = \"file_tail\"\n# sensors[].path = null\n# sensors[].parser = \"ssh\"\n# sensors[].units = []\n# sensors[].from_start = false",
+      "option_rows": [
+        {
+          "key": "sensors[].kind",
+          "default": "file_tail",
+          "meaning": "Choose file tailing or trusted system journal input.",
+          "type": "enum",
+          "constraints": "file_tail or journald."
+        },
+        {
+          "key": "sensors[].path",
+          "default": null,
+          "meaning": "Choose the log file for a file-tail sensor.",
+          "type": "optional path",
+          "constraints": "Required for file_tail; safe regular file opens reject symlink/FIFO hazards."
+        },
+        {
+          "key": "sensors[].parser",
+          "default": "ssh",
+          "meaning": "Interpret trusted SSH, nginx or normalized JSON records.",
+          "type": "enum",
+          "constraints": "ssh, nginx, json; JSON cannot assert completed-TCP verification."
+        },
+        {
+          "key": "sensors[].units",
+          "default": [],
+          "meaning": "Limit journal input to configured service units.",
+          "type": "array of strings",
+          "constraints": "Required for journald; <=32 units; <=128bytes each; no leading dash."
+        },
+        {
+          "key": "sensors[].from_start",
+          "default": false,
+          "meaning": "Replay existing file content on the initial open.",
+          "type": "boolean",
+          "constraints": "False tails new content; replay only logs you own or are authorized to inspect."
+        }
+      ],
+      "minimum_duration_seconds": 23.2
+    },
+    {
+      "id": "config-08",
+      "title": "Decoy identity and endpoints",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "honeypots[].name \u00b7 \"web-decoy\"",
+        "honeypots[].protocol \u00b7 \"http\"",
+        "honeypots[].bind \u00b7 \"127.0.0.1:8088\"",
+        "honeypots[].banner \u00b7 \"SSH-2.0-OpenSSH_9.2\"",
+        "honeypots[].public_bind \u00b7 false"
+      ],
+      "narration": "Each decoy needs a distinct name, protocol and listener address. HTTP uses the legacy Apache facade. A generic banner greeting applies only to the banner protocol, which is not a full SSH service. Public bind is a separate explicit opt in for decoys; it never exposes the dashboard or buys network capacity.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "honeypots[].name",
+        "honeypots[].protocol",
+        "honeypots[].bind",
+        "honeypots[].banner",
+        "honeypots[].public_bind"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# honeypots[].name = \"web-decoy\"\n# honeypots[].protocol = \"http\"\n# honeypots[].bind = \"127.0.0.1:8088\"\n# honeypots[].banner = \"SSH-2.0-OpenSSH_9.2\"\n# honeypots[].public_bind = false",
+      "option_rows": [
+        {
+          "key": "honeypots[].name",
+          "default": "web-decoy",
+          "meaning": "Give each decoy a distinct report identity.",
+          "type": "string",
+          "constraints": "Unique among decoys;1..64bytes."
+        },
+        {
+          "key": "honeypots[].protocol",
+          "default": "http",
+          "meaning": "Choose HTTP facade or a generic TCP banner.",
+          "type": "enum",
+          "constraints": "http or banner; generic banner is not a full SSH server."
+        },
+        {
+          "key": "honeypots[].bind",
+          "default": "127.0.0.1:8088",
+          "meaning": "Choose the decoy listener address and port.",
+          "type": "socket address",
+          "constraints": "Nonzero fixed port; nonloopback additionally requires public_bind=true."
+        },
+        {
+          "key": "honeypots[].banner",
+          "default": "SSH-2.0-OpenSSH_9.2",
+          "meaning": "Set greeting only for the generic banner protocol.",
+          "type": "string",
+          "constraints": "<=256bytes and no NUL; HTTP always uses the Apache/2.2.22 facade."
+        },
+        {
+          "key": "honeypots[].public_bind",
+          "default": false,
+          "meaning": "Explicitly allow a nonloopback decoy listener.",
+          "type": "boolean",
+          "constraints": "Does not expose the dashboard or provide upstream DDoS protection."
+        }
+      ],
+      "minimum_duration_seconds": 23.7
+    },
+    {
+      "id": "config-09",
+      "title": "Decoy resource budgets \u00b7 1/2",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "honeypots[].max_connections \u00b7 64",
+        "honeypots[].max_connections_per_source \u00b7 16",
+        "honeypots[].max_new_connections_per_sec \u00b7 2000",
+        "honeypots[].max_new_connections_per_source_per_sec \u00b7 100",
+        "honeypots[].max_tracked_sources \u00b7 4096"
+      ],
+      "narration": "Control simultaneous sessions per listener and per source, then limit new sessions globally and per peer. Source tracking also has a hard population cap. The most restrictive configured admission budgets are shared across listeners, so changing decoy ports or mapped address forms cannot reset a source budget.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "honeypots[].max_connections",
+        "honeypots[].max_connections_per_source",
+        "honeypots[].max_new_connections_per_sec",
+        "honeypots[].max_new_connections_per_source_per_sec",
+        "honeypots[].max_tracked_sources"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# honeypots[].max_connections = 64\n# honeypots[].max_connections_per_source = 16\n# honeypots[].max_new_connections_per_sec = 2000\n# honeypots[].max_new_connections_per_source_per_sec = 100\n# honeypots[].max_tracked_sources = 4096",
+      "option_rows": [
+        {
+          "key": "honeypots[].max_connections",
+          "default": 64,
+          "meaning": "Bound simultaneous admitted sessions on this listener.",
+          "type": "integer",
+          "constraints": "1..1024; all listeners also share a1024-session hard ceiling."
+        },
+        {
+          "key": "honeypots[].max_connections_per_source",
+          "default": 16,
+          "meaning": "Bound admitted sessions per actual TCP peer.",
+          "type": "integer",
+          "constraints": "1..1024; most restrictive setting shared across listeners."
+        },
+        {
+          "key": "honeypots[].max_new_connections_per_sec",
+          "default": 2000,
+          "meaning": "Set global new-session token-bucket admission rate.",
+          "type": "integer",
+          "constraints": "1..100000; most restrictive configured value shared across listeners."
+        },
+        {
+          "key": "honeypots[].max_new_connections_per_source_per_sec",
+          "default": 100,
+          "meaning": "Set per-peer new-session token-bucket rate.",
+          "type": "integer",
+          "constraints": "1..10000; mapped-IP forms cannot reset identity."
+        },
+        {
+          "key": "honeypots[].max_tracked_sources",
+          "default": 4096,
+          "meaning": "Cap admission source-cache identities.",
+          "type": "integer",
+          "constraints": "1..65536; full cache refuses new identities, not unbounded growth."
+        }
+      ],
+      "minimum_duration_seconds": 21.6
+    },
+    {
+      "id": "config-10",
+      "title": "Decoy resource budgets \u00b7 2/2",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "honeypots[].read_timeout_ms \u00b7 2000",
+        "honeypots[].max_bytes \u00b7 8192"
+      ],
+      "narration": "The timeout bounds the whole session, including writing the reply. The byte limit caps input rather than trusting an attacker supplied length. These controls reduce slow client and malformed request cost. During overload, a refused connection may close without a response; every packet cannot be promised an Apache page.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "honeypots[].read_timeout_ms",
+        "honeypots[].max_bytes"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# honeypots[].read_timeout_ms = 2000\n# honeypots[].max_bytes = 8192",
+      "option_rows": [
+        {
+          "key": "honeypots[].read_timeout_ms",
+          "default": 2000,
+          "meaning": "Bound the whole session, including reads and writes.",
+          "type": "integer milliseconds",
+          "constraints": "100..30000; slow clients time out and release permits."
+        },
+        {
+          "key": "honeypots[].max_bytes",
+          "default": 8192,
+          "meaning": "Cap bytes accepted by a decoy session.",
+          "type": "integer bytes",
+          "constraints": "512..65536; HTTP parsing and replies are separately bounded."
+        }
+      ],
+      "minimum_duration_seconds": 22.4
+    },
+    {
+      "id": "config-11",
+      "title": "SynapCores connection",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "synapcores.socket \u00b7 null",
+        "synapcores.url \u00b7 null",
+        "synapcores.token_file \u00b7 null",
+        "synapcores.triage_model \u00b7 \"qwen2.5:7b\"",
+        "synapcores.timeout_secs \u00b7 120"
+      ],
+      "narration": "Choose exactly one backend URL or Unix socket, keep a bearer token in an owner only file, and bound transport time. Qualify the actual engine transport and authentication mode. The older SynapCores triage model field remains for compatibility but has no current runtime consumer; use the automatic triage model setting shown later.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "synapcores.socket",
+        "synapcores.url",
+        "synapcores.token_file",
+        "synapcores.triage_model",
+        "synapcores.timeout_secs"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# synapcores.socket = null\n# synapcores.url = null\n# synapcores.token_file = null\n# synapcores.triage_model = \"qwen2.5:7b\"\n# synapcores.timeout_secs = 120",
+      "option_rows": [
+        {
+          "key": "synapcores.socket",
+          "default": null,
+          "meaning": "Use a configured Unix-socket SQL transport.",
+          "type": "optional path",
+          "constraints": "Exactly one of socket or url; qualify actual pinned-engine transport/authentication support."
+        },
+        {
+          "key": "synapcores.url",
+          "default": null,
+          "meaning": "Use the authenticated SQL gateway origin.",
+          "type": "optional URL",
+          "constraints": "HTTPS, or literal loopback HTTP only; no credentials/query/fragment/path in origin."
+        },
+        {
+          "key": "synapcores.token_file",
+          "default": null,
+          "meaning": "Read backend bearer token from a private file.",
+          "type": "optional path",
+          "constraints": "Owner-only credential file; never place the token in a URL, video or command argument."
+        },
+        {
+          "key": "synapcores.triage_model",
+          "default": "qwen2.5:7b",
+          "meaning": "Retain the compatibility model setting serialized in profiles.",
+          "type": "string",
+          "constraints": "No current runtime consumer found; automatic inference uses triage.model instead."
+        },
+        {
+          "key": "synapcores.timeout_secs",
+          "default": 120,
+          "meaning": "Bound SQL transport requests.",
+          "type": "integer seconds",
+          "constraints": "1..120; inference worker also has its own overall timeout."
+        }
+      ],
+      "minimum_duration_seconds": 23.7
+    },
+    {
+      "id": "config-12",
+      "title": "Threat intelligence",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "intel.enabled \u00b7 false",
+        "intel.feeds \u00b7 []",
+        "intel.max_total_entries \u00b7 100000",
+        "intel.allow_loopback_http \u00b7 false"
+      ],
+      "narration": "Enable intel to start background acquisition, declare feeds, and cap the combined population. Automatic profiles enable the official default feeds even though the explicit configuration default is off. Allow loopback HTTP exists for isolated test publishers. It does not allow insecure transport for an arbitrary public feed.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "intel.enabled",
+        "intel.feeds",
+        "intel.max_total_entries",
+        "intel.allow_loopback_http"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# intel.enabled = false\n# intel.feeds = []\n# intel.max_total_entries = 100000\n# intel.allow_loopback_http = false",
+      "option_rows": [
+        {
+          "key": "intel.enabled",
+          "default": false,
+          "meaning": "Start validated background feed acquisition.",
+          "type": "boolean",
+          "constraints": "Automatic first-run profiles set true; explicit Config default false."
+        },
+        {
+          "key": "intel.feeds",
+          "default": [],
+          "meaning": "Declare publishers and per-feed validation policy.",
+          "type": "array of tables",
+          "constraints": "At most32 feeds; automatic profile includes Spamhaus v4/v6 and blocklist.de."
+        },
+        {
+          "key": "intel.max_total_entries",
+          "default": 100000,
+          "meaning": "Cap merged in-process indicator population.",
+          "type": "integer",
+          "constraints": "1..1000000; privileged kernel authority has additional independent caps."
+        },
+        {
+          "key": "intel.allow_loopback_http",
+          "default": false,
+          "meaning": "Permit literal loopback HTTP only for test publishers.",
+          "type": "boolean",
+          "constraints": "Public publisher transport still requires HTTPS; redirects/proxies are disabled."
+        }
+      ],
+      "minimum_duration_seconds": 21.6
+    },
+    {
+      "id": "config-13",
+      "title": "Feed publisher and schedule",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "intel.feeds[].name \u00b7 \"spamhaus-drop-v4\"",
+        "intel.feeds[].url \u00b7 \"https://www.spamhaus.org/drop/drop_v4.json\"",
+        "intel.feeds[].format \u00b7 \"spamhaus_json\"",
+        "intel.feeds[].interval_secs \u00b7 86400",
+        "intel.feeds[].ttl_secs \u00b7 172800"
+      ],
+      "narration": "Every feed has a unique name, URL and format. The parser accepts Spamhaus JSON lines, IP text or domain text. Refresh interval respects publisher limits, and accepted data has a finite lifetime. Spamhaus attempts are at least a day apart. Kernel enforcement also applies an independent forty eight hour lifetime ceiling.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "intel.feeds[].name",
+        "intel.feeds[].url",
+        "intel.feeds[].format",
+        "intel.feeds[].interval_secs",
+        "intel.feeds[].ttl_secs"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# intel.feeds[].name = \"spamhaus-drop-v4\"\n# intel.feeds[].url = \"https://www.spamhaus.org/drop/drop_v4.json\"\n# intel.feeds[].format = \"spamhaus_json\"\n# intel.feeds[].interval_secs = 86400\n# intel.feeds[].ttl_secs = 172800",
+      "option_rows": [
+        {
+          "key": "intel.feeds[].name",
+          "default": "spamhaus-drop-v4",
+          "meaning": "Identify one publisher feed in status, cache and rules.",
+          "type": "string",
+          "constraints": "Unique1..64 ASCII letters,digits,underscore,dot,dash."
+        },
+        {
+          "key": "intel.feeds[].url",
+          "default": "https://www.spamhaus.org/drop/drop_v4.json",
+          "meaning": "Fetch exact publisher list from this origin/path.",
+          "type": "URL",
+          "constraints": "HTTPS or explicit test loopback HTTP; no embedded credentials."
+        },
+        {
+          "key": "intel.feeds[].format",
+          "default": "spamhaus_json",
+          "meaning": "Parse Spamhaus JSON lines, IP text or domain text.",
+          "type": "enum",
+          "constraints": "spamhaus_json, ip_text, domain_text; domain feeds must not be kernel address feeds."
+        },
+        {
+          "key": "intel.feeds[].interval_secs",
+          "default": 86400,
+          "meaning": "Schedule refresh attempts while respecting publisher cooldown.",
+          "type": "integer seconds",
+          "constraints": "60..604800; Spamhaus minimum86400; next attempt survives restarts."
+        },
+        {
+          "key": "intel.feeds[].ttl_secs",
+          "default": 172800,
+          "meaning": "Expire accepted data after this lifetime.",
+          "type": "integer seconds",
+          "constraints": "interval<=TTL<=604800; privileged kernel entries independently cap at48hours."
+        }
+      ],
+      "minimum_duration_seconds": 23.2
+    },
+    {
+      "id": "config-14",
+      "title": "Feed validation budgets \u00b7 1/2",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "intel.feeds[].max_bytes \u00b7 8388608",
+        "intel.feeds[].max_entries \u00b7 100000",
+        "intel.feeds[].min_entries \u00b7 1",
+        "intel.feeds[].max_change_ratio \u00b7 0.5",
+        "intel.feeds[].min_ipv4_prefix \u00b7 16"
+      ],
+      "narration": "Cap the downloaded body and parsed entries, reject unexpectedly small lists, and compare change size against the last good population. Prefix floors exclude overly broad ranges. These are validation controls, not proof that a trusted publisher is always right. Suspicious refreshes leave the previous accepted snapshot until its original expiry.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "intel.feeds[].max_bytes",
+        "intel.feeds[].max_entries",
+        "intel.feeds[].min_entries",
+        "intel.feeds[].max_change_ratio",
+        "intel.feeds[].min_ipv4_prefix"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# intel.feeds[].max_bytes = 8388608\n# intel.feeds[].max_entries = 100000\n# intel.feeds[].min_entries = 1\n# intel.feeds[].max_change_ratio = 0.5\n# intel.feeds[].min_ipv4_prefix = 16",
+      "option_rows": [
+        {
+          "key": "intel.feeds[].max_bytes",
+          "default": 8388608,
+          "meaning": "Reject oversized publisher bodies before publication.",
+          "type": "integer bytes",
+          "constraints": "128..16777216; each line additionally<=4096bytes."
+        },
+        {
+          "key": "intel.feeds[].max_entries",
+          "default": 100000,
+          "meaning": "Cap parsed input entries for one feed.",
+          "type": "integer",
+          "constraints": "1..intel.max_total_entries; duplicates still consume input bound."
+        },
+        {
+          "key": "intel.feeds[].min_entries",
+          "default": 1,
+          "meaning": "Reject suspiciously small accepted populations.",
+          "type": "integer",
+          "constraints": "0..max_entries; protect against accidental empty/poisoned refreshes."
+        },
+        {
+          "key": "intel.feeds[].max_change_ratio",
+          "default": 0.5,
+          "meaning": "Reject disproportionate additions or removals versus last accepted list.",
+          "type": "finite number",
+          "constraints": "0..10; compares max(added,removed)/previous accepted count."
+        },
+        {
+          "key": "intel.feeds[].min_ipv4_prefix",
+          "default": 16,
+          "meaning": "Exclude IPv4 ranges broader than this configured floor.",
+          "type": "integer prefix bits",
+          "constraints": "1..32 in detector; independent kernel authority requires at least/16."
+        }
+      ],
+      "minimum_duration_seconds": 22.8
+    },
+    {
+      "id": "config-15",
+      "title": "Feed validation budgets \u00b7 2/2",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "intel.feeds[].min_ipv6_prefix \u00b7 32",
+        "intel.feeds[].weight \u00b7 100",
+        "intel.feeds[].kernel \u00b7 true"
+      ],
+      "narration": "The IPv6 prefix floor complements the IPv4 floor. Feed weight adds evidence but cannot override source protections. Kernel marks address feeds for independent privileged acquisition in enforcement mode. Domain feeds remain scoring evidence; a DNS name is not an nftables address entry. The enforcer also applies its own coverage and prefix limits.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "intel.feeds[].min_ipv6_prefix",
+        "intel.feeds[].weight",
+        "intel.feeds[].kernel"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# intel.feeds[].min_ipv6_prefix = 32\n# intel.feeds[].weight = 100\n# intel.feeds[].kernel = true",
+      "option_rows": [
+        {
+          "key": "intel.feeds[].min_ipv6_prefix",
+          "default": 32,
+          "meaning": "Exclude IPv6 ranges broader than this configured floor.",
+          "type": "integer prefix bits",
+          "constraints": "1..128 in detector; independent kernel authority requires at least/32."
+        },
+        {
+          "key": "intel.feeds[].weight",
+          "default": 100,
+          "meaning": "Add bounded feed evidence weight to local detection score.",
+          "type": "integer score",
+          "constraints": "1..100; cannot override protected addresses or source verification."
+        },
+        {
+          "key": "intel.feeds[].kernel",
+          "default": true,
+          "meaning": "Mark an IP feed for independent privileged kernel acquisition.",
+          "type": "boolean",
+          "constraints": "Enforce mode separates downloader authority; domain text is scoring only."
+        }
+      ],
+      "minimum_duration_seconds": 23.7
+    },
+    {
+      "id": "config-16",
+      "title": "Feed artifact authentication",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "intel.feeds[].sha256 \u00b7 null",
+        "intel.feeds[].signature_url \u00b7 null",
+        "intel.feeds[].public_key \u00b7 null"
+      ],
+      "narration": "For an operator controlled artifact, pin the exact SHA two fifty six body digest or pair a detached Ed two five five one signature URL with its public key. A digest pin needs review when the body changes. HTTPS publisher transport must not be described as a detached signature when the publisher supplies none.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "intel.feeds[].sha256",
+        "intel.feeds[].signature_url",
+        "intel.feeds[].public_key"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# intel.feeds[].sha256 = null\n# intel.feeds[].signature_url = null\n# intel.feeds[].public_key = null",
+      "option_rows": [
+        {
+          "key": "intel.feeds[].sha256",
+          "default": null,
+          "meaning": "Pin a fixed body digest for a controlled artifact.",
+          "type": "optional hex string",
+          "constraints": "Exactly32bytes as64hex; changing publisher body requires explicit pin update."
+        },
+        {
+          "key": "intel.feeds[].signature_url",
+          "default": null,
+          "meaning": "Fetch detached hex Ed25519 signature for exact body bytes.",
+          "type": "optional URL",
+          "constraints": "Must be paired with public_key; signature response bounded to512bytes."
+        },
+        {
+          "key": "intel.feeds[].public_key",
+          "default": null,
+          "meaning": "Trust a feed-signing Ed25519 public key.",
+          "type": "optional hex string",
+          "constraints": "Exactly32bytes as64hex; paired signature_url; HTTPS alone is not a signed artifact."
+        }
+      ],
+      "minimum_duration_seconds": 24.5
+    },
+    {
+      "id": "config-17",
+      "title": "Automatic triage identity",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "triage.enabled \u00b7 false",
+        "triage.persona \u00b7 \"aidb-assistant\"",
+        "triage.model \u00b7 null",
+        "triage.min_confidence \u00b7 0.8",
+        "triage.auto_block \u00b7 false"
+      ],
+      "narration": "Enable automatic triage only with an authenticated backend. Choose its persona and optional installed model override. Set a finite confidence threshold, but do not mistake self reported confidence for measured accuracy. Automatic model blocking defaults off. Leave it off until the intended model has passed a representative labeled security evaluation.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "triage.enabled",
+        "triage.persona",
+        "triage.model",
+        "triage.min_confidence",
+        "triage.auto_block"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# triage.enabled = false\n# triage.persona = \"aidb-assistant\"\n# triage.model = null\n# triage.min_confidence = 0.8\n# triage.auto_block = false",
+      "option_rows": [
+        {
+          "key": "triage.enabled",
+          "default": false,
+          "meaning": "Run background automatic classification for ambiguous verified incidents.",
+          "type": "boolean",
+          "constraints": "Requires synapcores; setup backend flags enable it."
+        },
+        {
+          "key": "triage.persona",
+          "default": "aidb-assistant",
+          "meaning": "Select SynapCores AGENT_RUN persona.",
+          "type": "string",
+          "constraints": "1..128characters, no controls; qualify persona/tool permissions."
+        },
+        {
+          "key": "triage.model",
+          "default": null,
+          "meaning": "Override installed model for AGENT_RUN calls.",
+          "type": "optional string",
+          "constraints": "1..128characters; GENERATE fallback uses backend configured generation model."
+        },
+        {
+          "key": "triage.min_confidence",
+          "default": 0.8,
+          "meaning": "Set malicious verdict threshold for optional model actions.",
+          "type": "finite number",
+          "constraints": "0.8..1; self-reported confidence is not calibrated accuracy."
+        },
+        {
+          "key": "triage.auto_block",
+          "default": false,
+          "meaning": "Opt in to model-driven single-IP response proposals.",
+          "type": "boolean",
+          "constraints": "Keep false until model qualification; fresh local evidence and full host policy still required."
+        }
+      ],
+      "minimum_duration_seconds": 22.8
+    },
+    {
+      "id": "config-18",
+      "title": "Automatic triage durability \u00b7 1/2",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "triage.queue_capacity \u00b7 256",
+        "triage.max_pending \u00b7 1024",
+        "triage.max_attempts \u00b7 5",
+        "triage.retry_base_secs \u00b7 30",
+        "triage.timeout_secs \u00b7 90"
+      ],
+      "narration": "Bound queue capacity and pending population, then configure attempts, retry delay and total timeout. These settings keep inference off the deterministic path and prevent unlimited retries. A result remains durable until its disposition is committed. Failed audit persistence cannot reserve a nonexistent model block that suppresses later deterministic protection.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "triage.queue_capacity",
+        "triage.max_pending",
+        "triage.max_attempts",
+        "triage.retry_base_secs",
+        "triage.timeout_secs"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# triage.queue_capacity = 256\n# triage.max_pending = 1024\n# triage.max_attempts = 5\n# triage.retry_base_secs = 30\n# triage.timeout_secs = 90",
+      "option_rows": [
+        {
+          "key": "triage.queue_capacity",
+          "default": 256,
+          "meaning": "Bound nonblocking incident input buffering.",
+          "type": "integer",
+          "constraints": "1..max_pending; overflow/coalescing are counted."
+        },
+        {
+          "key": "triage.max_pending",
+          "default": 1024,
+          "meaning": "Cap durable pending/resolved incident population.",
+          "type": "integer",
+          "constraints": "1..4096; resolved results remain until committed audit acknowledgement."
+        },
+        {
+          "key": "triage.max_attempts",
+          "default": 5,
+          "meaning": "Limit inference attempts for an incident.",
+          "type": "integer",
+          "constraints": "1..20; exhausted incidents become human-review results."
+        },
+        {
+          "key": "triage.retry_base_secs",
+          "default": 30,
+          "meaning": "Start bounded exponential retry backoff.",
+          "type": "integer seconds",
+          "constraints": "1..3600; state and attempt budget survive restart."
+        },
+        {
+          "key": "triage.timeout_secs",
+          "default": 90,
+          "meaning": "Bound overall inference, optional memory and fallback work.",
+          "type": "integer seconds",
+          "constraints": "1..120; never blocks deterministic sensing path."
+        }
+      ],
+      "minimum_duration_seconds": 22.4
+    },
+    {
+      "id": "config-19",
+      "title": "Automatic triage durability \u00b7 2/2",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "triage.max_incident_age_secs \u00b7 86400",
+        "triage.generation_fallback \u00b7 true",
+        "triage.use_memory \u00b7 false"
+      ],
+      "narration": "Maximum incident age prevents stale evidence from becoming a fresh action. Generation fallback permits constrained SQL classification when an agent loop cannot complete; it uses the backend generation model. Optional memory recalls bounded untrusted lessons and may save a result. It requires suitable backend permissions and embeddings, and never changes local policy.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "triage.max_incident_age_secs",
+        "triage.generation_fallback",
+        "triage.use_memory"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# triage.max_incident_age_secs = 86400\n# triage.generation_fallback = true\n# triage.use_memory = false",
+      "option_rows": [
+        {
+          "key": "triage.max_incident_age_secs",
+          "default": 86400,
+          "meaning": "Reject stale/future incident actions and bound identity retention age.",
+          "type": "integer seconds",
+          "constraints": "60..604800; rechecked after disposition commit."
+        },
+        {
+          "key": "triage.generation_fallback",
+          "default": true,
+          "meaning": "Permit constrained GENERATE SQL when AGENT_RUN yields no valid verdict.",
+          "type": "boolean",
+          "constraints": "Closed grammar, fixed seed/token cap; not a completed agent tool investigation."
+        },
+        {
+          "key": "triage.use_memory",
+          "default": false,
+          "meaning": "Recall bounded prior lessons and optionally upsert a classified lesson.",
+          "type": "boolean",
+          "constraints": "Requires appropriate backend embeddings/permissions; memory is untrusted evidence."
+        }
+      ],
+      "minimum_duration_seconds": 23.7
+    },
+    {
+      "id": "config-20",
+      "title": "Fleet enrollment \u00b7 1/2",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "fleet.enabled \u00b7 false",
+        "fleet.role \u00b7 \"agent\"",
+        "fleet.host_id \u00b7 \"\"",
+        "fleet.hub_url \u00b7 null",
+        "fleet.bind \u00b7 \"127.0.0.1:9791\""
+      ],
+      "narration": "Fleet is opt in. Choose agent or hub, assign a stable host identifier, and configure the agent HTTPS hub origin or the hub listener. The hub listener is separate from the local dashboard. Select its actual certificate name and network exposure deliberately; this is authenticated enrollment, not automatic trust of machines on a subnet.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "fleet.enabled",
+        "fleet.role",
+        "fleet.host_id",
+        "fleet.hub_url",
+        "fleet.bind"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# fleet.enabled = false\n# fleet.role = \"agent\"\n# fleet.host_id = \"\"\n# fleet.hub_url = null\n# fleet.bind = \"127.0.0.1:9791\"",
+      "option_rows": [
+        {
+          "key": "fleet.enabled",
+          "default": false,
+          "meaning": "Start fleet hub or agent workflow.",
+          "type": "boolean",
+          "constraints": "Requires explicitly provisioned credentials and trust configuration."
+        },
+        {
+          "key": "fleet.role",
+          "default": "agent",
+          "meaning": "Choose telemetry agent or receiving hub runtime.",
+          "type": "enum",
+          "constraints": "agent or hub; provisioned administrator profile is for CLI admin operations."
+        },
+        {
+          "key": "fleet.host_id",
+          "default": "",
+          "meaning": "Bind local identity to a safe stable fleet host name.",
+          "type": "string",
+          "constraints": "Required when enabled;1..64 safe ASCII identifier characters."
+        },
+        {
+          "key": "fleet.hub_url",
+          "default": null,
+          "meaning": "Connect an agent to its fleet hub.",
+          "type": "optional HTTPS origin",
+          "constraints": "Required for agent; no credentials/query/fragment/path; HTTPS only."
+        },
+        {
+          "key": "fleet.bind",
+          "default": "127.0.0.1:9791",
+          "meaning": "Choose mutual-TLS hub listener interface/port.",
+          "type": "socket address",
+          "constraints": "Hub may be deployed remotely after explicit network/TLS review; unrelated to dashboard loopback."
+        }
+      ],
+      "minimum_duration_seconds": 24.5
+    },
+    {
+      "id": "config-21",
+      "title": "Fleet enrollment \u00b7 2/2",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "fleet.ca_file \u00b7 null",
+        "fleet.cert_file \u00b7 null",
+        "fleet.key_file \u00b7 null",
+        "fleet.peers \u00b7 []"
+      ],
+      "narration": "The CA and host certificate establish mutual TLS. The file provider also needs an owner only private key. Peer records then pin the exact authorized agent and administrator certificates. Give every machine only its own secret and public trust material. Administrator signing credentials do not belong on ordinary sensor agents.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "fleet.ca_file",
+        "fleet.cert_file",
+        "fleet.key_file",
+        "fleet.peers"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# fleet.ca_file = null\n# fleet.cert_file = null\n# fleet.key_file = null\n# fleet.peers = []",
+      "option_rows": [
+        {
+          "key": "fleet.ca_file",
+          "default": null,
+          "meaning": "Trust the enrolled fleet certificate authority.",
+          "type": "optional path",
+          "constraints": "Required when enabled; certificate validation and explicit pins both apply."
+        },
+        {
+          "key": "fleet.cert_file",
+          "default": null,
+          "meaning": "Present this host certificate for mutual TLS.",
+          "type": "optional path",
+          "constraints": "Required when enabled; short-lived and role-appropriate identity."
+        },
+        {
+          "key": "fleet.key_file",
+          "default": null,
+          "meaning": "Load owner-only PEM private key with file provider.",
+          "type": "optional path",
+          "constraints": "Required for key_provider=file; distribute each host only its own secret."
+        },
+        {
+          "key": "fleet.peers",
+          "default": [],
+          "meaning": "Authorize pinned agent/admin certificates at the hub.",
+          "type": "array of tables",
+          "constraints": "Hub requires identities; max_hosts agent identities plus at most16admins."
+        }
+      ],
+      "minimum_duration_seconds": 22.8
+    },
+    {
+      "id": "config-22",
+      "title": "Fleet resource and replay budgets \u00b7 1/2",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "fleet.max_body_bytes \u00b7 2097152",
+        "fleet.max_hosts \u00b7 1024",
+        "fleet.max_records_per_host \u00b7 1000000",
+        "fleet.max_disk_bytes \u00b7 1073741824",
+        "fleet.interval_secs \u00b7 2"
+      ],
+      "narration": "Set fleet payload, host, record and disk caps, then choose replay frequency. The independent durable cursor permits recovery after a disconnected agent restarts without resending a new history identity for every record. Budget storage explicitly: append only evidence still consumes finite disk, and capacity must be monitored.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "fleet.max_body_bytes",
+        "fleet.max_hosts",
+        "fleet.max_records_per_host",
+        "fleet.max_disk_bytes",
+        "fleet.interval_secs"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# fleet.max_body_bytes = 2097152\n# fleet.max_hosts = 1024\n# fleet.max_records_per_host = 1000000\n# fleet.max_disk_bytes = 1073741824\n# fleet.interval_secs = 2",
+      "option_rows": [
+        {
+          "key": "fleet.max_body_bytes",
+          "default": 2097152,
+          "meaning": "Cap fleet HTTP payload size.",
+          "type": "integer bytes",
+          "constraints": "4096..2097152; cannot authorize arbitrary remote actions."
+        },
+        {
+          "key": "fleet.max_hosts",
+          "default": 1024,
+          "meaning": "Cap enrolled host identities and journal population.",
+          "type": "integer",
+          "constraints": "1..1024; admin identities additionally capped at16."
+        },
+        {
+          "key": "fleet.max_records_per_host",
+          "default": 1000000,
+          "meaning": "Cap retained append-only records for each host.",
+          "type": "integer",
+          "constraints": "1..1000000; archive capacity explicitly."
+        },
+        {
+          "key": "fleet.max_disk_bytes",
+          "default": 1073741824,
+          "meaning": "Bound fleet retained journal disk budget.",
+          "type": "integer bytes",
+          "constraints": "65536..4294967296; no silent unlimited retention."
+        },
+        {
+          "key": "fleet.interval_secs",
+          "default": 2,
+          "meaning": "Schedule agent replay/synchronization work.",
+          "type": "integer seconds",
+          "constraints": "1..300; independent durable fleet cursor survives outages."
+        }
+      ],
+      "minimum_duration_seconds": 21.6
+    },
+    {
+      "id": "config-23",
+      "title": "Fleet resource and replay budgets \u00b7 2/2",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "fleet.heartbeat_secs \u00b7 30"
+      ],
+      "narration": "Heartbeat frequency controls how quickly the hub can report stale hosts. It is a freshness signal from an authenticated identity, not a substitute for sensor health, verified history or evidence that a host is uncompromised.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "fleet.heartbeat_secs"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# fleet.heartbeat_secs = 30",
+      "option_rows": [
+        {
+          "key": "fleet.heartbeat_secs",
+          "default": 30,
+          "meaning": "Schedule authenticated agent heartbeat freshness signals.",
+          "type": "integer seconds",
+          "constraints": "1..3600; status can distinguish stale hosts."
+        }
+      ],
+      "minimum_duration_seconds": 16.6
+    },
+    {
+      "id": "config-24",
+      "title": "Fleet signed recommendations and keys \u00b7 1/2",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "fleet.recommendations_public_key \u00b7 null",
+        "fleet.signing_key_file \u00b7 null",
+        "fleet.allow_auto_block \u00b7 false",
+        "fleet.key_provider \u00b7 \"file\"",
+        "fleet.tpm2_sign_path \u00b7 null"
+      ],
+      "narration": "Pin the recommendation public key and keep its signing seed with the administrator. Automatic response defaults off. A hub can create recommendations from two authenticated reporting hosts; an administrator can separately publish a reviewed recommendation. An agent still needs fresh local TCP evidence and host policy. The key provider selects file or optional external TPM signing.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "fleet.recommendations_public_key",
+        "fleet.signing_key_file",
+        "fleet.allow_auto_block",
+        "fleet.key_provider",
+        "fleet.tpm2_sign_path"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# fleet.recommendations_public_key = null\n# fleet.signing_key_file = null\n# fleet.allow_auto_block = false\n# fleet.key_provider = \"file\"\n# fleet.tpm2_sign_path = null",
+      "option_rows": [
+        {
+          "key": "fleet.recommendations_public_key",
+          "default": null,
+          "meaning": "Pin Ed25519 recommendation verification authority.",
+          "type": "optional hex string",
+          "constraints": "Required for allow_auto_block; signing seed must match when configured."
+        },
+        {
+          "key": "fleet.signing_key_file",
+          "default": null,
+          "meaning": "Let an administrator sign expiring IP recommendations.",
+          "type": "optional path",
+          "constraints": "Private32byte seed; should remain on admin side, not ordinary agents."
+        },
+        {
+          "key": "fleet.allow_auto_block",
+          "default": false,
+          "meaning": "Enable hub quorum recommendation generation or agent locally gated responses.",
+          "type": "boolean",
+          "constraints": "Hub automatic generation requires two distinct authenticated reporting hosts; manual administrator recommendations are separate. Agents require a pinned signing key, fresh local verified TCP evidence and full host policy."
+        },
+        {
+          "key": "fleet.key_provider",
+          "default": "file",
+          "meaning": "Choose PEM TLS signing or optional external TPM2 signing.",
+          "type": "enum",
+          "constraints": "file or tpm2; tpm2 supports agent role only."
+        },
+        {
+          "key": "fleet.tpm2_sign_path",
+          "default": null,
+          "meaning": "Select trusted bounded external TPM signing executable.",
+          "type": "optional absolute path",
+          "constraints": "Required for tpm2; no arbitrary shell command interface."
+        }
+      ],
+      "minimum_duration_seconds": 25.3
+    },
+    {
+      "id": "config-25",
+      "title": "Fleet signed recommendations and keys \u00b7 2/2",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "fleet.tpm2_key_context \u00b7 null"
+      ],
+      "narration": "The TPM executable and key context identify the bounded external signing operation. Only agent TLS signing supports this provider. The interface has fixture coverage, but physical TPM hardware and provider behavior must be qualified on deployment equipment. Do not describe a software fixture as a hardware certification.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "fleet.tpm2_key_context"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# fleet.tpm2_key_context = null",
+      "option_rows": [
+        {
+          "key": "fleet.tpm2_key_context",
+          "default": null,
+          "meaning": "Select TPM key context used by external RSA-PSS signer.",
+          "type": "optional path",
+          "constraints": "Required for tpm2; physical hardware/provider qualification remains deployment work."
+        }
+      ],
+      "minimum_duration_seconds": 21.6
+    },
+    {
+      "id": "config-26",
+      "title": "Fleet peer authorization",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "fleet.peers[].host_id \u00b7 \"required\"",
+        "fleet.peers[].cert_sha256 \u00b7 \"required\"",
+        "fleet.peers[].role \u00b7 \"required\""
+      ],
+      "narration": "Every authorized peer has a stable identifier, the SHA two fifty six pin of its DER certificate and a role. Agents append only their own verified chain. Administrators can read fleet status and publish signed recommendations. A valid CA certificate without the explicitly configured identity pin is not sufficient authority.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "fleet.peers[].host_id",
+        "fleet.peers[].cert_sha256",
+        "fleet.peers[].role"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# fleet.peers[].host_id = \"required\"\n# fleet.peers[].cert_sha256 = \"required\"\n# fleet.peers[].role = \"required\"",
+      "option_rows": [
+        {
+          "key": "fleet.peers[].host_id",
+          "default": "required",
+          "meaning": "Identify the authorized peer host or administrator.",
+          "type": "string",
+          "constraints": "1..64 safe identifier characters; agent host IDs unique."
+        },
+        {
+          "key": "fleet.peers[].cert_sha256",
+          "default": "required",
+          "meaning": "Pin exact peer DER certificate SHA256.",
+          "type": "hex string",
+          "constraints": "64hex characters; pins unique; CA possession alone is insufficient."
+        },
+        {
+          "key": "fleet.peers[].role",
+          "default": "required",
+          "meaning": "Limit peer to agent append or administrator operations.",
+          "type": "enum",
+          "constraints": "agent or admin; agents cannot append another host history or read admin data."
+        }
+      ],
+      "minimum_duration_seconds": 22.8
+    },
+    {
+      "id": "config-27",
+      "title": "Discovery and report lifecycle \u00b7 1/2",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "discovery.enabled \u00b7 true",
+        "discovery.auto_sensors \u00b7 true",
+        "discovery.prompt_lockdown \u00b7 true",
+        "discovery.rescan_secs \u00b7 86400",
+        "reporting.enabled \u00b7 true"
+      ],
+      "narration": "Discovery enables a read only local assessment. Auto sensors fills only an empty source list; the prompt asks an interactive operator about an eligible reviewed plan. Rescan sets the next assessment interval. Reporting enables the local HTML and JSON views. No scan option silently approves a host change or supplies public dashboard authentication.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "discovery.enabled",
+        "discovery.auto_sensors",
+        "discovery.prompt_lockdown",
+        "discovery.rescan_secs",
+        "reporting.enabled"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# discovery.enabled = true\n# discovery.auto_sensors = true\n# discovery.prompt_lockdown = true\n# discovery.rescan_secs = 86400\n# reporting.enabled = true",
+      "option_rows": [
+        {
+          "key": "discovery.enabled",
+          "default": true,
+          "meaning": "Run read-only local environment discovery and save a plan.",
+          "type": "boolean",
+          "constraints": "Unknown checks remain unknown; not a complete CVE scanner."
+        },
+        {
+          "key": "discovery.auto_sensors",
+          "default": true,
+          "meaning": "Fill an empty sensor list from supported discovered sources.",
+          "type": "boolean",
+          "constraints": "Explicit nonempty sensors remain authoritative; macOS may suggest none."
+        },
+        {
+          "key": "discovery.prompt_lockdown",
+          "default": true,
+          "meaning": "Ask an interactive operator before applying eligible plan changes.",
+          "type": "boolean",
+          "constraints": "Exact plan-ID approval required; --no-prompt leaves review pending; never automatic consent."
+        },
+        {
+          "key": "discovery.rescan_secs",
+          "default": 86400,
+          "meaning": "Repeat local scan on this schedule.",
+          "type": "integer seconds",
+          "constraints": "60..604800; changed environment/plan is reported."
+        },
+        {
+          "key": "reporting.enabled",
+          "default": true,
+          "meaning": "Expose HTML/JSON reports and write private snapshots.",
+          "type": "boolean",
+          "constraints": "Metrics/readiness are separate; dashboard is read-only and loopback-only."
+        }
+      ],
+      "minimum_duration_seconds": 24.1
+    },
+    {
+      "id": "config-28",
+      "title": "Discovery and report lifecycle \u00b7 2/2",
+      "eyebrow": "04 \u00b7 All runtime configuration fields",
+      "bullets": [
+        "reporting.max_recent \u00b7 256",
+        "reporting.export_interval_secs \u00b7 60"
+      ],
+      "narration": "Maximum recent rows bounds the activity table. Export interval schedules current HTML and JSON files and component summaries. The daily folder holds a snapshot, not an automatic full day journal archive. The separate audit remains the evidence source, and a finite spool still needs an archiving policy.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "reporting.max_recent",
+        "reporting.export_interval_secs"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# reporting.max_recent = 256\n# reporting.export_interval_secs = 60",
+      "option_rows": [
+        {
+          "key": "reporting.max_recent",
+          "default": 256,
+          "meaning": "Bound recent activity rows included in reports.",
+          "type": "integer",
+          "constraints": "1..4096; aggregates remain separately bounded."
+        },
+        {
+          "key": "reporting.export_interval_secs",
+          "default": 60,
+          "meaning": "Refresh current HTML/JSON report files and periodic component summary.",
+          "type": "integer seconds",
+          "constraints": "5..86400; daily folder holds a daily snapshot, not an automatic full-day archive."
+        }
+      ],
+      "minimum_duration_seconds": 21.6
+    },
+    {
+      "id": "09-validate-profile",
+      "title": "Validate before you restart",
+      "eyebrow": "05 \u00b7 Operator workflow",
+      "bullets": [
+        "Review generated profile and exact paths",
+        "Keep credential files private",
+        "Use validation before a controlled restart",
+        "Retain management access and rollback evidence"
+      ],
+      "narration": "Before restarting a changed profile, validate it. Keep management networks protected, private files private and recovery access available. A config key is not a promise that a capability is deployed: inference still needs an installed model, fleet needs enrolled credentials, and enforcement needs its Linux privilege boundary. Next, we will account for every explicit command line argument.",
+      "visual_hint": "terminal-configuration",
+      "config_keys": [],
+      "code": "./bin/sentinelctl check-config /path/to/config.toml\n./bin/sentineld --config /path/to/config.toml --check-config",
+      "minimum_duration_seconds": 25.8
+    },
+    {
+      "id": "cli-01",
+      "title": "Daemon launch \u00b7 1/2",
+      "eyebrow": "05 \u00b7 Complete command-line controls",
+      "bullets": [],
+      "narration": "The daemon can load an explicit configuration or generate one under a selected private state directory. No prompt leaves approval pending. Operator user qualifies public key evidence rather than changing identity. A backend URL explicitly configures SQL access and enables background triage; it does not discover somebody else's credentials.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "CLI.sentineld.config",
+        "CLI.sentineld.state-dir",
+        "CLI.sentineld.no-prompt",
+        "CLI.sentineld.operator-user",
+        "CLI.sentineld.synapcores-url"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# CLI.sentineld.config : Load an existing explicit TOML profile instead of automatic setup.\n# CLI.sentineld.state-dir : Select private runtime state and automatic profile location.\n# CLI.sentineld.no-prompt : Skip interactive startup lockdown prompt and retain reviewable proposal.\n# CLI.sentineld.operator-user : Evaluate a non-root operator authorized public key during discovery.\n# CLI.sentineld.synapcores-url : Configure SynapCores SQL gateway and enable automatic triage.",
+      "option_rows": [
+        {
+          "key": "CLI.sentineld.config",
+          "default": null,
+          "meaning": "Load an existing explicit TOML profile instead of automatic setup.",
+          "constraints": "Missing explicit file fails. Without flag normal startup uses state/config.toml; --check-config alone instead defaults config/sentineld.toml.",
+          "type": "path|null"
+        },
+        {
+          "key": "CLI.sentineld.state-dir",
+          "default": null,
+          "meaning": "Select private runtime state and automatic profile location.",
+          "constraints": "Overrides config.state_dir in memory. Automatic default precedence: SENTINEL_STATE_DIR, XDG_STATE_HOME/sentineld, HOME/.local/state/sentineld, ./state.",
+          "type": "path|null"
+        },
+        {
+          "key": "CLI.sentineld.no-prompt",
+          "default": false,
+          "meaning": "Skip interactive startup lockdown prompt and retain reviewable proposal.",
+          "constraints": "Never implies approval.",
+          "type": "boolean"
+        },
+        {
+          "key": "CLI.sentineld.operator-user",
+          "default": null,
+          "meaning": "Evaluate a non-root operator authorized public key during discovery.",
+          "constraints": "Does not read private keys or prove tested login; public-key, service/configuration proof and explicit tested-key confirmation still required.",
+          "type": "string|null"
+        },
+        {
+          "key": "CLI.sentineld.synapcores-url",
+          "default": null,
+          "meaning": "Configure SynapCores SQL gateway and enable automatic triage.",
+          "constraints": "Origin-only authenticated HTTPS or literal loopback HTTP. If any backend flag given without URL, falls back to previous URL or http://127.0.0.1:8080. Models must already be installed.",
+          "type": "URL|null"
+        }
+      ],
+      "minimum_duration_seconds": 22.4
+    },
+    {
+      "id": "cli-02",
+      "title": "Daemon launch \u00b7 2/2",
+      "eyebrow": "05 \u00b7 Complete command-line controls",
+      "bullets": [],
+      "narration": "Supply the token through a private file, and choose an already installed model for agent inference. Check config validates and exits without starting discovery or listeners. With an explicit profile, backend flags are temporary overrides; automatic profile setup persists their paths and choices.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "CLI.sentineld.token-file",
+        "CLI.sentineld.triage-model",
+        "CLI.sentineld.check-config"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# CLI.sentineld.token-file : Read backend bearer token from owner-only credential file and enable triage.\n# CLI.sentineld.triage-model : Choose installed AGENT_RUN model and enable triage.\n# CLI.sentineld.check-config : Validate configuration, feature bounds and backend settings, then exit.",
+      "option_rows": [
+        {
+          "key": "CLI.sentineld.token-file",
+          "default": null,
+          "meaning": "Read backend bearer token from owner-only credential file and enable triage.",
+          "constraints": "Do not put token contents in command. Automatic profiles persist path; explicit profile flags are temporary overrides.",
+          "type": "path|null"
+        },
+        {
+          "key": "CLI.sentineld.triage-model",
+          "default": null,
+          "meaning": "Choose installed AGENT_RUN model and enable triage.",
+          "constraints": "GENERATE fallback uses backend generation model instead of this per-call override; no model downloaded.",
+          "type": "string|null"
+        },
+        {
+          "key": "CLI.sentineld.check-config",
+          "default": false,
+          "meaning": "Validate configuration, feature bounds and backend settings, then exit.",
+          "constraints": "Does not discover or start runtime. Defaults to config/sentineld.toml unless --config supplied.",
+          "type": "boolean"
+        }
+      ],
+      "minimum_duration_seconds": 19.9
+    },
+    {
+      "id": "cli-03",
+      "title": "Profile setup and scan \u00b7 1/2",
+      "eyebrow": "05 \u00b7 Complete command-line controls",
+      "bullets": [],
+      "narration": "Setup accepts the same private directory, prompt, operator and backend controls as automatic daemon startup, but prepares a profile without running the daemon. Backend credentials remain in an owner only token file. A model is selected from what the engine already has; setup does not install or download it.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "CLI.sentinelctl.setup.state-dir",
+        "CLI.sentinelctl.setup.no-prompt",
+        "CLI.sentinelctl.setup.operator-user",
+        "CLI.sentinelctl.setup.synapcores-url",
+        "CLI.sentinelctl.setup.token-file"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# CLI.sentinelctl.setup.state-dir : Select private runtime state and automatic profile location.\n# CLI.sentinelctl.setup.no-prompt : Skip interactive startup lockdown prompt and retain reviewable proposal.\n# CLI.sentinelctl.setup.operator-user : Evaluate a non-root operator authorized public key during discovery.\n# CLI.sentinelctl.setup.synapcores-url : Configure SynapCores SQL gateway and enable automatic triage.\n# CLI.sentinelctl.setup.token-file : Read backend bearer token from owner-only credential file and enable triage.",
+      "option_rows": [
+        {
+          "key": "CLI.sentinelctl.setup.state-dir",
+          "default": null,
+          "meaning": "Select private runtime state and automatic profile location.",
+          "constraints": "Overrides config.state_dir in memory. Automatic default precedence: SENTINEL_STATE_DIR, XDG_STATE_HOME/sentineld, HOME/.local/state/sentineld, ./state. Setup persists the automatic profile and starts no daemon.",
+          "type": "path|null"
+        },
+        {
+          "key": "CLI.sentinelctl.setup.no-prompt",
+          "default": false,
+          "meaning": "Skip interactive startup lockdown prompt and retain reviewable proposal.",
+          "constraints": "Never implies approval. Setup persists the automatic profile and starts no daemon.",
+          "type": "boolean"
+        },
+        {
+          "key": "CLI.sentinelctl.setup.operator-user",
+          "default": null,
+          "meaning": "Evaluate a non-root operator authorized public key during discovery.",
+          "constraints": "Does not read private keys or prove tested login; public-key, service/configuration proof and explicit tested-key confirmation still required. Setup persists the automatic profile and starts no daemon.",
+          "type": "string|null"
+        },
+        {
+          "key": "CLI.sentinelctl.setup.synapcores-url",
+          "default": null,
+          "meaning": "Configure SynapCores SQL gateway and enable automatic triage.",
+          "constraints": "Origin-only authenticated HTTPS or literal loopback HTTP. If any backend flag given without URL, falls back to previous URL or http://127.0.0.1:8080. Models must already be installed. Setup persists the automatic profile and starts no daemon.",
+          "type": "URL|null"
+        },
+        {
+          "key": "CLI.sentinelctl.setup.token-file",
+          "default": null,
+          "meaning": "Read backend bearer token from owner-only credential file and enable triage.",
+          "constraints": "Do not put token contents in command. Automatic profiles persist path; explicit profile flags are temporary overrides. Setup persists the automatic profile and starts no daemon.",
+          "type": "path|null"
+        }
+      ],
+      "minimum_duration_seconds": 22.4
+    },
+    {
+      "id": "cli-04",
+      "title": "Profile setup and scan \u00b7 2/2",
+      "eyebrow": "05 \u00b7 Complete command-line controls",
+      "bullets": [],
+      "narration": "The setup model flag enables triage with that installed agent model. Scan can independently write a read only environment assessment into a selected private state directory and inspect an eligible operator public key. Neither command proves that an SSH login has been independently tested.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "CLI.sentinelctl.setup.triage-model",
+        "CLI.sentinelctl.scan.state-dir",
+        "CLI.sentinelctl.scan.operator-user"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# CLI.sentinelctl.setup.triage-model : Choose installed AGENT_RUN model and enable triage.\n# CLI.sentinelctl.scan.state-dir : Choose directory for environment and lockdown-plan artifacts.\n# CLI.sentinelctl.scan.operator-user : Evaluate eligible non-root operator public-key proof.",
+      "option_rows": [
+        {
+          "key": "CLI.sentinelctl.setup.triage-model",
+          "default": null,
+          "meaning": "Choose installed AGENT_RUN model and enable triage.",
+          "constraints": "GENERATE fallback uses backend generation model instead of this per-call override; no model downloaded. Setup persists the automatic profile and starts no daemon.",
+          "type": "string|null"
+        },
+        {
+          "key": "CLI.sentinelctl.scan.state-dir",
+          "default": null,
+          "meaning": "Choose directory for environment and lockdown-plan artifacts.",
+          "constraints": "Same automatic default directory precedence as daemon. Read-only local discovery.",
+          "type": "path|null"
+        },
+        {
+          "key": "CLI.sentinelctl.scan.operator-user",
+          "default": null,
+          "meaning": "Evaluate eligible non-root operator public-key proof.",
+          "constraints": "Missing, unsafe or unknown evidence remains unqualified.",
+          "type": "string|null"
+        }
+      ],
+      "minimum_duration_seconds": 20.3
+    },
+    {
+      "id": "cli-05",
+      "title": "Lockdown review, apply and rollback \u00b7 1/2",
+      "eyebrow": "05 \u00b7 Complete command-line controls",
+      "bullets": [],
+      "narration": "Show reads a plan for review. Apply needs the selected plan, the exact approval identifier, and tested key confirmation when an SSH authentication change is eligible. A private root controlled backup directory holds originals and the transaction manifest. These flags do not bypass host, ownership, service or current state checks.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "CLI.sentinelctl.lockdown.show.plan",
+        "CLI.sentinelctl.lockdown.apply.plan",
+        "CLI.sentinelctl.lockdown.apply.approve",
+        "CLI.sentinelctl.lockdown.apply.operator-key-confirmed",
+        "CLI.sentinelctl.lockdown.apply.backup-dir"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# CLI.sentinelctl.lockdown.show.plan : Display the exact typed lockdown plan.\n# CLI.sentinelctl.lockdown.apply.plan : Select reviewed plan for privileged application.\n# CLI.sentinelctl.lockdown.apply.approve : Supply exact reviewed plan ID.\n# CLI.sentinelctl.lockdown.apply.operator-key-confirmed : Confirm independent non-root SSH key login was successfully tested.\n# CLI.sentinelctl.lockdown.apply.backup-dir : Select private root-controlled transaction backup directory.",
+      "option_rows": [
+        {
+          "key": "CLI.sentinelctl.lockdown.show.plan",
+          "default": null,
+          "meaning": "Display the exact typed lockdown plan.",
+          "constraints": "Required --plan; review concrete before/after content and manual findings.",
+          "type": "path"
+        },
+        {
+          "key": "CLI.sentinelctl.lockdown.apply.plan",
+          "default": null,
+          "meaning": "Select reviewed plan for privileged application.",
+          "constraints": "Required --plan; Linux/root and unchanged host, file and runtime preconditions required.",
+          "type": "path"
+        },
+        {
+          "key": "CLI.sentinelctl.lockdown.apply.approve",
+          "default": null,
+          "meaning": "Supply exact reviewed plan ID.",
+          "constraints": "Required --approve; mismatched ID rejected.",
+          "type": "string"
+        },
+        {
+          "key": "CLI.sentinelctl.lockdown.apply.operator-key-confirmed",
+          "default": false,
+          "meaning": "Confirm independent non-root SSH key login was successfully tested.",
+          "constraints": "Needed only for eligible SSH authentication changes; does not bypass key, service or tree proofs.",
+          "type": "boolean"
+        },
+        {
+          "key": "CLI.sentinelctl.lockdown.apply.backup-dir",
+          "default": "/var/lib/sentineld-lockdown",
+          "meaning": "Select private root-controlled transaction backup directory.",
+          "constraints": "Trusted ancestors, ownership and permissions required.",
+          "type": "path"
+        }
+      ],
+      "minimum_duration_seconds": 22.8
+    },
+    {
+      "id": "cli-06",
+      "title": "Lockdown review, apply and rollback \u00b7 2/2",
+      "eyebrow": "05 \u00b7 Complete command-line controls",
+      "bullets": [],
+      "narration": "Rollback selects the saved transaction manifest and confirms the exact plan identifier. It attempts reversible recovery but refuses to overwrite a later operator edit. Preserve the backups and inspect any reported remaining recovery work rather than treating a command name as proof that every restore succeeded.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "CLI.sentinelctl.lockdown.rollback.manifest",
+        "CLI.sentinelctl.lockdown.rollback.approve"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# CLI.sentinelctl.lockdown.rollback.manifest : Select saved backup transaction manifest.\n# CLI.sentinelctl.lockdown.rollback.approve : Confirm saved plan ID to restore its reversible changes.",
+      "option_rows": [
+        {
+          "key": "CLI.sentinelctl.lockdown.rollback.manifest",
+          "default": null,
+          "meaning": "Select saved backup transaction manifest.",
+          "constraints": "Required --manifest; later operator edits are never overwritten.",
+          "type": "path"
+        },
+        {
+          "key": "CLI.sentinelctl.lockdown.rollback.approve",
+          "default": null,
+          "meaning": "Confirm saved plan ID to restore its reversible changes.",
+          "constraints": "Required --approve; original backups retained; incomplete recovery reported.",
+          "type": "string"
+        }
+      ],
+      "minimum_duration_seconds": 21.2
+    },
+    {
+      "id": "cli-07",
+      "title": "Reports and local evidence \u00b7 1/2",
+      "eyebrow": "05 \u00b7 Complete command-line controls",
+      "bullets": [],
+      "narration": "Report selects a verified audit file and writes private standalone HTML and JSON to the output directory. Its JSON flag also prints the normalized snapshot. Verify audit can compare against an independently retained expected head, which is stronger than validating a local chain without any trusted external expectation.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "CLI.sentinelctl.report.audit",
+        "CLI.sentinelctl.report.output",
+        "CLI.sentinelctl.report.json",
+        "CLI.sentinelctl.verify-audit.audit",
+        "CLI.sentinelctl.verify-audit.expected-head"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# CLI.sentinelctl.report.audit : Verify journal and export normalized activity.\n# CLI.sentinelctl.report.output : Write activity.html and activity.json in output directory.\n# CLI.sentinelctl.report.json : Also print normalized JSON snapshot.\n# CLI.sentinelctl.verify-audit.audit : Verify journal framing, sequence and SHA-256 chain.\n# CLI.sentinelctl.verify-audit.expected-head : Compare verified current head with independently retained anchor.",
+      "option_rows": [
+        {
+          "key": "CLI.sentinelctl.report.audit",
+          "default": null,
+          "meaning": "Verify journal and export normalized activity.",
+          "constraints": "Required positional audit path; chain verified before projection.",
+          "type": "path"
+        },
+        {
+          "key": "CLI.sentinelctl.report.output",
+          "default": "./report",
+          "meaning": "Write activity.html and activity.json in output directory.",
+          "constraints": "Private atomic files; standalone branded HTML; raw credentials and model rationale excluded.",
+          "type": "path"
+        },
+        {
+          "key": "CLI.sentinelctl.report.json",
+          "default": false,
+          "meaning": "Also print normalized JSON snapshot.",
+          "constraints": "Without flag CLI prints generated HTML path. Exports written in either case.",
+          "type": "boolean"
+        },
+        {
+          "key": "CLI.sentinelctl.verify-audit.audit",
+          "default": null,
+          "meaning": "Verify journal framing, sequence and SHA-256 chain.",
+          "constraints": "Required positional. A local chain alone cannot expose complete rewrite or suffix removal.",
+          "type": "path"
+        },
+        {
+          "key": "CLI.sentinelctl.verify-audit.expected-head",
+          "default": null,
+          "meaning": "Compare verified current head with independently retained anchor.",
+          "constraints": "Best retained outside potentially compromised host.",
+          "type": "string|null"
+        }
+      ],
+      "minimum_duration_seconds": 22.0
+    },
+    {
+      "id": "cli-08",
+      "title": "Reports and local evidence \u00b7 2/2",
+      "eyebrow": "05 \u00b7 Complete command-line controls",
+      "bullets": [],
+      "narration": "Mine groups observed addresses, rules and decoy behavior without invoking a model. Status selects a configuration and summarizes verified local evidence and the metrics URL; it is not a live readiness probe. Use the health endpoint to establish that the daemon process is responding.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "CLI.sentinelctl.mine.audit",
+        "CLI.sentinelctl.status.config"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# CLI.sentinelctl.mine.audit : Group observed source IPs, rules, decoys, routes and actions.\n# CLI.sentinelctl.status.config : Show mode, verified local audit summary and metrics URL.",
+      "option_rows": [
+        {
+          "key": "CLI.sentinelctl.mine.audit",
+          "default": null,
+          "meaning": "Group observed source IPs, rules, decoys, routes and actions.",
+          "constraints": "Required positional verified audit; no inference; source IP is not personal identity.",
+          "type": "path"
+        },
+        {
+          "key": "CLI.sentinelctl.status.config",
+          "default": "config/sentineld.toml",
+          "meaning": "Show mode, verified local audit summary and metrics URL.",
+          "constraints": "Evidence summary only; use /healthz to check daemon readiness.",
+          "type": "path"
+        }
+      ],
+      "minimum_duration_seconds": 20.3
+    },
+    {
+      "id": "cli-09",
+      "title": "Replay and manual triage \u00b7 1/2",
+      "eyebrow": "05 \u00b7 Complete command-line controls",
+      "bullets": [],
+      "narration": "Replay selects a local log, parser and configuration, and advances synthetic monotonic time by the chosen step per event. It never sends firewall commands, even if the profile says enforce. Manual triage selects an audit file for an advisory model classification rather than activating automatic host response.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "CLI.sentinelctl.replay.log",
+        "CLI.sentinelctl.replay.parser",
+        "CLI.sentinelctl.replay.config",
+        "CLI.sentinelctl.replay.step-ms",
+        "CLI.sentinelctl.triage.audit"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# CLI.sentinelctl.replay.log : Replay existing local log through detector and dry-run policy.\n# CLI.sentinelctl.replay.parser : Choose parser for local replay.\n# CLI.sentinelctl.replay.config : Load replay thresholds and protected-source configuration.\n# CLI.sentinelctl.replay.step-ms : Advance synthetic monotonic time per parsed event.\n# CLI.sentinelctl.triage.audit : Select verified stored evidence for one advisory classification.",
+      "option_rows": [
+        {
+          "key": "CLI.sentinelctl.replay.log",
+          "default": null,
+          "meaning": "Replay existing local log through detector and dry-run policy.",
+          "constraints": "Required positional; no firewall request is ever sent.",
+          "type": "path"
+        },
+        {
+          "key": "CLI.sentinelctl.replay.parser",
+          "default": "ssh",
+          "meaning": "Choose parser for local replay.",
+          "constraints": "JSON cannot assert completed-TCP source verification.",
+          "type": "enum(ssh,nginx,json)"
+        },
+        {
+          "key": "CLI.sentinelctl.replay.config",
+          "default": "config/sentineld.toml",
+          "meaning": "Load replay thresholds and protected-source configuration.",
+          "constraints": "Mode always forced dry-run even if file says enforce.",
+          "type": "path"
+        },
+        {
+          "key": "CLI.sentinelctl.replay.step-ms",
+          "default": 0,
+          "meaning": "Advance synthetic monotonic time per parsed event.",
+          "constraints": "Zero places observations at same simulated time; does not sleep or trust event timestamps.",
+          "type": "u64"
+        },
+        {
+          "key": "CLI.sentinelctl.triage.audit",
+          "default": null,
+          "meaning": "Select verified stored evidence for one advisory classification.",
+          "constraints": "Required positional; no automatic enforcement.",
+          "type": "path"
+        }
+      ],
+      "minimum_duration_seconds": 21.6
+    },
+    {
+      "id": "cli-10",
+      "title": "Replay and manual triage \u00b7 2/2",
+      "eyebrow": "05 \u00b7 Complete command-line controls",
+      "bullets": [],
+      "narration": "For manual triage, specify the stored sequence, authenticated backend profile and agent persona. The sequence must exist in the verified journal. The result passes a closed verdict schema, remains advisory, and cannot choose a different arbitrary target or write system configuration.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "CLI.sentinelctl.triage.sequence",
+        "CLI.sentinelctl.triage.config",
+        "CLI.sentinelctl.triage.persona"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# CLI.sentinelctl.triage.sequence : Pick audit sequence to analyze.\n# CLI.sentinelctl.triage.config : Load authenticated SynapCores backend for manual triage.\n# CLI.sentinelctl.triage.persona : Select AGENT_RUN persona for manual classification.",
+      "option_rows": [
+        {
+          "key": "CLI.sentinelctl.triage.sequence",
+          "default": null,
+          "meaning": "Pick audit sequence to analyze.",
+          "constraints": "Required --sequence >0 and existing verified record.",
+          "type": "u64"
+        },
+        {
+          "key": "CLI.sentinelctl.triage.config",
+          "default": "config/sentineld.toml",
+          "meaning": "Load authenticated SynapCores backend for manual triage.",
+          "constraints": "Backend required; output advisory only.",
+          "type": "path"
+        },
+        {
+          "key": "CLI.sentinelctl.triage.persona",
+          "default": "aidb-assistant",
+          "meaning": "Select AGENT_RUN persona for manual classification.",
+          "constraints": "<=128bytes, no control characters;3 iterations/60second SQL options and strict verdict schema.",
+          "type": "string"
+        }
+      ],
+      "minimum_duration_seconds": 19.1
+    },
+    {
+      "id": "cli-11",
+      "title": "Fleet provisioning and recommendations \u00b7 1/2",
+      "eyebrow": "05 \u00b7 Complete command-line controls",
+      "bullets": [],
+      "narration": "Fleet provision creates a fresh private enrollment directory. Supply distinct host names, actual hub certificate names and short certificate validity. It writes reviewable profiles and starts no services. Fleet status uses an administrator configuration to read the authenticated hub. Provision is also available through the init alias.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "CLI.sentinelctl.fleet.provision.directory",
+        "CLI.sentinelctl.fleet.provision.hosts",
+        "CLI.sentinelctl.fleet.provision.hub-name",
+        "CLI.sentinelctl.fleet.provision.days",
+        "CLI.sentinelctl.fleet.status.config"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# CLI.sentinelctl.fleet.provision.directory : Create new private fleet CA, identities and reviewable profiles.\n# CLI.sentinelctl.fleet.provision.hosts : Supply comma-separated enrolled host IDs.\n# CLI.sentinelctl.fleet.provision.hub-name : Set hub certificate DNS/IP Subject Alternative Names.\n# CLI.sentinelctl.fleet.provision.days : Choose short-lived certificate validity days.\n# CLI.sentinelctl.fleet.status.config : Load administrator credentials to query authenticated hub.",
+      "option_rows": [
+        {
+          "key": "CLI.sentinelctl.fleet.provision.directory",
+          "default": null,
+          "meaning": "Create new private fleet CA, identities and reviewable profiles.",
+          "constraints": "Required positional; directory must not exist; starts no services. Command alias: fleet init.",
+          "type": "path"
+        },
+        {
+          "key": "CLI.sentinelctl.fleet.provision.hosts",
+          "default": null,
+          "meaning": "Supply comma-separated enrolled host IDs.",
+          "constraints": "Required --hosts; 1..64 unique IDs, each 1..64 ASCII characters, first alphanumeric then alphanumeric/dot/underscore/hyphen; hub/admin/ca reserved.",
+          "type": "list<string>"
+        },
+        {
+          "key": "CLI.sentinelctl.fleet.provision.hub-name",
+          "default": [
+            "localhost"
+          ],
+          "meaning": "Set hub certificate DNS/IP Subject Alternative Names.",
+          "constraints": "Up to16 names <=253chars using ASCII alphanumeric/dot/hyphen/colon. Repeat flag for names; choose actual deployment name.",
+          "type": "list<string>"
+        },
+        {
+          "key": "CLI.sentinelctl.fleet.provision.days",
+          "default": 7,
+          "meaning": "Choose short-lived certificate validity days.",
+          "constraints": "1..30; review credentials/pins and restart on renewal.",
+          "type": "u32"
+        },
+        {
+          "key": "CLI.sentinelctl.fleet.status.config",
+          "default": null,
+          "meaning": "Load administrator credentials to query authenticated hub.",
+          "constraints": "Required --config; mutual TLS role and certificate pin checks enforced.",
+          "type": "path"
+        }
+      ],
+      "minimum_duration_seconds": 21.6
+    },
+    {
+      "id": "cli-12",
+      "title": "Fleet provisioning and recommendations \u00b7 2/2",
+      "eyebrow": "05 \u00b7 Complete command-line controls",
+      "bullets": [],
+      "narration": "A recommendation selects one IP address, administrator configuration, bounded lifetime and explanation. The administrator signing key produces an expiring signed record. A recipient still needs its own opt in, current local evidence and host policy; publishing a recommendation is not a remote arbitrary command or unblock facility.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "CLI.sentinelctl.fleet.recommend.target",
+        "CLI.sentinelctl.fleet.recommend.config",
+        "CLI.sentinelctl.fleet.recommend.ttl-secs",
+        "CLI.sentinelctl.fleet.recommend.reason"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# CLI.sentinelctl.fleet.recommend.target : Publish a signed expiring single-address recommendation.\n# CLI.sentinelctl.fleet.recommend.config : Load administrator fleet credentials and signing seed path.\n# CLI.sentinelctl.fleet.recommend.ttl-secs : Set signed recommendation lifetime and requested response TTL.\n# CLI.sentinelctl.fleet.recommend.reason : Attach operator explanation to signed recommendation.",
+      "option_rows": [
+        {
+          "key": "CLI.sentinelctl.fleet.recommend.target",
+          "default": null,
+          "meaning": "Publish a signed expiring single-address recommendation.",
+          "constraints": "Required positional IP; not subnet or unblock; receiving hosts require fresh local evidence and independent policy.",
+          "type": "IP address"
+        },
+        {
+          "key": "CLI.sentinelctl.fleet.recommend.config",
+          "default": null,
+          "meaning": "Load administrator fleet credentials and signing seed path.",
+          "constraints": "Required --config; signing_key_file must be configured.",
+          "type": "path"
+        },
+        {
+          "key": "CLI.sentinelctl.fleet.recommend.ttl-secs",
+          "default": 600,
+          "meaning": "Set signed recommendation lifetime and requested response TTL.",
+          "constraints": "1..86400; receiving host retains lower policy caps and auto-action opt-in.",
+          "type": "u32"
+        },
+        {
+          "key": "CLI.sentinelctl.fleet.recommend.reason",
+          "default": null,
+          "meaning": "Attach operator explanation to signed recommendation.",
+          "constraints": "Required --reason; bounded typed reason in record.",
+          "type": "string"
+        }
+      ],
+      "minimum_duration_seconds": 21.6
+    },
+    {
+      "id": "cli-13",
+      "title": "Feed status and config validation",
+      "eyebrow": "05 \u00b7 Complete command-line controls",
+      "bullets": [],
+      "narration": "Feed status reads the configured publishers and private cache. Refresh attempts only a due update and respects persisted publisher cooldown; it is not a force download switch. Check config takes an optional positional profile path, validates settings and exits without runtime changes. These commands help make a deployment reviewable before arming it.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "CLI.sentinelctl.feeds.config",
+        "CLI.sentinelctl.feeds.refresh",
+        "CLI.sentinelctl.check-config.config"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# CLI.sentinelctl.feeds.config : Select feed source and private cache settings.\n# CLI.sentinelctl.feeds.refresh : Attempt due acquisition before printing feed status.\n# CLI.sentinelctl.check-config.config : Validate full TOML, feature bounds and backend connection settings.",
+      "option_rows": [
+        {
+          "key": "CLI.sentinelctl.feeds.config",
+          "default": "config/sentineld.toml",
+          "meaning": "Select feed source and private cache settings.",
+          "constraints": "Inspects configured feed status.",
+          "type": "path"
+        },
+        {
+          "key": "CLI.sentinelctl.feeds.refresh",
+          "default": false,
+          "meaning": "Attempt due acquisition before printing feed status.",
+          "constraints": "Respects persistent publisher cooldowns; does not force bypass; may fetch public HTTPS sources.",
+          "type": "boolean"
+        },
+        {
+          "key": "CLI.sentinelctl.check-config.config",
+          "default": "config/sentineld.toml",
+          "meaning": "Validate full TOML, feature bounds and backend connection settings.",
+          "constraints": "Optional positional, not --config; no runtime or hardening started.",
+          "type": "path"
+        }
+      ],
+      "minimum_duration_seconds": 23.7
+    },
+    {
+      "id": "cli-14",
+      "title": "Privileged enforcer",
+      "eyebrow": "05 \u00b7 Complete command-line controls",
+      "bullets": [],
+      "narration": "The independent enforcer loads a root owned Linux enforcement profile, authorizes the detector's Unix peer user ID, and uses absolute nftables and IP route tool paths. Its feed cache must remain private and root owned, separate from detector writable state. Allowed user ID controls local IPC authority, not a browser account.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "CLI.sentinel-enforcer.config",
+        "CLI.sentinel-enforcer.allowed-uid",
+        "CLI.sentinel-enforcer.nft-path",
+        "CLI.sentinel-enforcer.ip-path",
+        "CLI.sentinel-enforcer.intel-state-dir"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# CLI.sentinel-enforcer.config : Load independent privileged firewall/feed authority profile.\n# CLI.sentinel-enforcer.allowed-uid : Authorize detector Unix-socket peer UID.\n# CLI.sentinel-enforcer.nft-path : Choose nftables executable.\n# CLI.sentinel-enforcer.ip-path : Choose iproute2 executable for local/gateway protection discovery.\n# CLI.sentinel-enforcer.intel-state-dir : Choose independent privileged feed cache directory.",
+      "option_rows": [
+        {
+          "key": "CLI.sentinel-enforcer.config",
+          "default": "/etc/sentineld/config.toml",
+          "meaning": "Load independent privileged firewall/feed authority profile.",
+          "constraints": "Absolute root-owned file and trusted ancestors; Linux and mode=enforce required.",
+          "type": "path"
+        },
+        {
+          "key": "CLI.sentinel-enforcer.allowed-uid",
+          "default": null,
+          "meaning": "Authorize detector Unix-socket peer UID.",
+          "constraints": "Required --allowed-uid; actual separate detector user ID; not a browser login identity.",
+          "type": "u32"
+        },
+        {
+          "key": "CLI.sentinel-enforcer.nft-path",
+          "default": "/usr/sbin/nft",
+          "meaning": "Choose nftables executable.",
+          "constraints": "Absolute path; bounded operations and mutations to owned table only.",
+          "type": "path"
+        },
+        {
+          "key": "CLI.sentinel-enforcer.ip-path",
+          "default": "/usr/sbin/ip",
+          "meaning": "Choose iproute2 executable for local/gateway protection discovery.",
+          "constraints": "Absolute path; no shell command protocol.",
+          "type": "path"
+        },
+        {
+          "key": "CLI.sentinel-enforcer.intel-state-dir",
+          "default": "/var/lib/sentinel-enforcer",
+          "meaning": "Choose independent privileged feed cache directory.",
+          "constraints": "Root-owned0700 with trusted ancestors; separate from detector-writable state.",
+          "type": "path"
+        }
+      ],
+      "minimum_duration_seconds": 23.2
+    },
+    {
+      "id": "cli-help",
+      "title": "Built-in help and version",
+      "eyebrow": "05 \u00b7 Discoverable commands",
+      "bullets": [
+        "Help exists on all three binaries",
+        "Version exists on daemon and operator CLI",
+        "Subcommands expose their own --help",
+        "The enforcer has no --version flag"
+      ],
+      "narration": "Every binary exposes help, and each operator subcommand exposes its own usage. The daemon and operator CLI also print their compiled version. The enforcer currently has help but no version flag. Use the package build information and hashes to identify its artifact rather than assuming an unsupported flag exists.",
+      "visual_hint": "terminal-help",
+      "config_keys": [
+        "CLI.sentineld.help",
+        "CLI.sentinelctl.help",
+        "CLI.sentinel-enforcer.help",
+        "CLI.sentineld.version",
+        "CLI.sentinelctl.version"
+      ],
+      "code": "./bin/sentineld --help\n./bin/sentinelctl fleet --help\n./bin/sentinel-enforcer --help",
+      "option_rows": [
+        {
+          "key": "CLI.sentineld.help",
+          "default": false,
+          "meaning": "Print command or selected subcommand usage and exit."
+        },
+        {
+          "key": "CLI.sentinelctl.help",
+          "default": false,
+          "meaning": "Print command or selected subcommand usage and exit."
+        },
+        {
+          "key": "CLI.sentinel-enforcer.help",
+          "default": false,
+          "meaning": "Print command or selected subcommand usage and exit."
+        },
+        {
+          "key": "CLI.sentineld.version",
+          "default": false,
+          "meaning": "Print compiled package version and exit."
+        },
+        {
+          "key": "CLI.sentinelctl.version",
+          "default": false,
+          "meaning": "Print compiled package version and exit."
+        }
+      ],
+      "minimum_duration_seconds": 22.4
+    },
+    {
+      "id": "env-01",
+      "title": "Environment settings",
+      "eyebrow": "05 \u00b7 Profile selection and logging",
+      "bullets": [],
+      "narration": "Environment settings can select a private Sentinel state directory, then the X D G or home fallback. Explicitly supplied SynapCores token file and URL settings can configure an automatic profile. These are paths and origins, not permission to search other applications for credentials. Never display a real token in a recording.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "ENV.SENTINEL_STATE_DIR",
+        "ENV.XDG_STATE_HOME",
+        "ENV.HOME",
+        "ENV.SENTINEL_SYNAPCORES_TOKEN_FILE",
+        "ENV.SENTINEL_SYNAPCORES_URL"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# ENV.SENTINEL_STATE_DIR : Highest-precedence automatic state directory override.\n# ENV.XDG_STATE_HOME : Use XDG_STATE_HOME/sentineld for automatic state when no higher override.\n# ENV.HOME : Fallback to HOME/.local/state/sentineld for automatic state.\n# ENV.SENTINEL_SYNAPCORES_TOKEN_FILE : On new automatic profile, configure owner-only backend token path and enable triage.\n# ENV.SENTINEL_SYNAPCORES_URL : Choose automatic-profile SQL origin when token-file environment is supplied.",
+      "option_rows": [
+        {
+          "key": "ENV.SENTINEL_STATE_DIR",
+          "default": null,
+          "meaning": "Highest-precedence automatic state directory override.",
+          "constraints": "Explicit --state-dir still overrides automatic selection."
+        },
+        {
+          "key": "ENV.XDG_STATE_HOME",
+          "default": null,
+          "meaning": "Use XDG_STATE_HOME/sentineld for automatic state when no higher override.",
+          "constraints": "Existing directory privacy is checked; unrelated directories are not chmodded."
+        },
+        {
+          "key": "ENV.HOME",
+          "default": null,
+          "meaning": "Fallback to HOME/.local/state/sentineld for automatic state.",
+          "constraints": "Standard account environment; if absent fall back to ./state."
+        },
+        {
+          "key": "ENV.SENTINEL_SYNAPCORES_TOKEN_FILE",
+          "default": null,
+          "meaning": "On new automatic profile, configure owner-only backend token path and enable triage.",
+          "constraints": "Existing profile not silently changed; credentials are not discovered in other applications."
+        },
+        {
+          "key": "ENV.SENTINEL_SYNAPCORES_URL",
+          "default": "http://127.0.0.1:8080",
+          "meaning": "Choose automatic-profile SQL origin when token-file environment is supplied.",
+          "constraints": "Only consumed on new profile with SENTINEL_SYNAPCORES_TOKEN_FILE."
+        }
+      ],
+      "minimum_duration_seconds": 23.2
+    },
+    {
+      "id": "env-02",
+      "title": "Environment settings",
+      "eyebrow": "05 \u00b7 Profile selection and logging",
+      "bullets": [],
+      "narration": "Rust log selects daemon diagnostic filtering. Keep logs useful without turning on verbose output in a public recording of real operational data. The environment settings shown here complement explicit command line and profile choices; they do not add a browser login or override the need to review an enforcement profile.",
+      "visual_hint": "configuration",
+      "config_keys": [
+        "ENV.RUST_LOG"
+      ],
+      "code": "# Reference values; not a complete TOML profile\n# ENV.RUST_LOG : Choose daemon logging filter through tracing EnvFilter.",
+      "option_rows": [
+        {
+          "key": "ENV.RUST_LOG",
+          "default": "info",
+          "meaning": "Choose daemon logging filter through tracing EnvFilter.",
+          "constraints": "Default info; do not put credentials in logs. Enforcer fixes its own filter to info."
+        }
+      ],
+      "minimum_duration_seconds": 22.8
+    },
+    {
+      "id": "10-remote",
+      "title": "Remote viewing needs authentication",
+      "eyebrow": "06 \u00b7 Deployment boundary",
+      "bullets": [
+        "No built-in dashboard user accounts or TLS",
+        "Keep the backend on loopback",
+        "Use approved-key SSH forwarding for one operator",
+        "Use HTTPS + authorized SSO/MFA gateway for teams"
+      ],
+      "narration": "The current dashboard has no built in login or TLS listener. Keep it private. An approved SSH account can forward the same loopback port to an operator's computer. A shared Internet URL needs a separately authenticated HTTPS gateway with authorization, session controls and MFA at the identity provider. A VPN alone does not route to another machine's loopback address. Follow the supplied remote access guide.",
+      "visual_hint": "remote-access",
+      "config_keys": [],
+      "code": "ssh -N -T -o ExitOnForwardFailure=yes \\\n  -L 127.0.0.1:9789:127.0.0.1:9789 \\\n  approved-user@server.example",
+      "minimum_duration_seconds": 29.1
+    },
+    {
+      "id": "11-prove",
+      "title": "Prove the path before you arm it",
+      "eyebrow": "06 \u00b7 Acceptance",
+      "bullets": [
+        "Run the included bounded local acceptance suite",
+        "Use disposable Linux labs for actual packet proof",
+        "Qualify the model on labeled incidents",
+        "Review real dry-run traffic and management allowlists"
+      ],
+      "narration": "Repeat the included acceptance suite on the intended host. Local replay and a would block label do not prove packet enforcement, so use the separate disposable Linux labs for real drops and kernel expiry. Qualify the actual model before allowing its responses to block. Review dry run traffic and protected sources before arming production enforcement.",
+      "visual_hint": "validation",
+      "config_keys": [],
+      "code": "python3 scripts/validate-complete.py --skip-build --bin-dir bin",
+      "minimum_duration_seconds": 24.9
+    },
+    {
+      "id": "12-close",
+      "title": "Start with visibility. Add response deliberately.",
+      "eyebrow": "SynapCores Sentinel \u00b7 Get your free copy",
+      "bullets": [
+        "Private setup \u00b7 visible sensor health",
+        "Reviewed changes \u00b7 bounded response",
+        "Evidence you can verify and share",
+        "Get the free release \u00b7 synapcores.com"
+      ],
+      "narration": "SynapCores Sentinel reduces the gap between a newly launched host and a security posture you can inspect. Start free, keep the first run in dry run, and connect the capabilities your environment actually needs. Get your free Sentinel release bundle, use the included validation guide, and begin with evidence you can explain. Visit SynapCores dot com.",
+      "visual_hint": "closing",
+      "config_keys": [],
+      "minimum_duration_seconds": 25.3
+    }
+  ],
+  "configuration_card_code_is_reference_only": true
+}

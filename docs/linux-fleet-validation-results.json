@@ -1,0 +1,34 @@
+{
+  "passed": true,
+  "scope": "Actual hub and two agent daemons over loopback mutual TLS; dry-run host policy; no external target or physical TPM.",
+  "replay_progress": {
+    "agent-a": {
+      "remote": 31,
+      "local": 31
+    },
+    "agent-b": {
+      "remote": 11,
+      "local": 11
+    }
+  },
+  "two_host_quorum": true,
+  "local_verified_evidence_and_allowlist_gates": true,
+  "certificate_role_and_host_spoof_guards": true,
+  "offline_restart_recovery_exact_ids": true,
+  "remote_anchor_records": 11,
+  "fleet_report_visible": true,
+  "hosts": [
+    {
+      "host_id": "agent-a",
+      "records": 31,
+      "stale": false
+    },
+    {
+      "host_id": "agent-b",
+      "records": 11,
+      "stale": false
+    }
+  ],
+  "processes_stopped": true,
+  "elapsed_seconds": 6.4
+}

@@ -1,0 +1,25 @@
+{
+  "scope": "Marketing urgency is grounded in primary threat reporting; Sentinel does not identify whether a probe was AI-generated.",
+  "sources": [
+    {
+      "url": "https://www.ncsc.gov.uk/collection/annual-review-2026/understanding-threat/ai-impact-cyber-threat",
+      "publisher": "UK NCSC",
+      "published": "2026-11-03",
+      "supports": "AI is expected to increase speed, scale and efficiency of existing attack methods; uneven adoption and human involvement remain."
+    },
+    {
+      "url": "https://www.microsoft.com/en-us/security/blog/2026/10/01/insights-from-the-2026-microsoft-digital-defense-report/",
+      "publisher": "Microsoft Security",
+      "published": "2026-10-01",
+      "supports": "Observed incorporation of AI in reconnaissance and attack workflows, with greater speed and scale."
+    }
+  ],
+  "approved_copy": "AI is helping attackers work faster and scale familiar techniques.",
+  "unsupported_claims_to_avoid": [
+    "Sentinel blocks all AI attacks",
+    "Every internet-facing server is about to be breached",
+    "Guaranteed ransomware prevention",
+    "Unlimited DDoS protection",
+    "AI-origin detection from an IP address"
+  ]
+}

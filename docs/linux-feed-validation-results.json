@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "scope": "Signed loopback fixture, independent privileged feed acquisition, isolated real nftables packets; no Internet target or host firewall mutation.",
+  "checks": [
+    "client reached independent health service before a feed block",
+    "root authority independently verified a configured Ed25519 feed",
+    "listed source dropped while allowlisted control stayed reachable",
+    "raw bulk IPC could not select or block another source",
+    "actual nftables rule counter confirmed packet drops",
+    "publisher outage and process restart used verified last-known-good data without extending expiry",
+    "kernel feed timeout restored service after both Rust processes were killed"
+  ],
+  "drop_packets": 1,
+  "elapsed_seconds": 59.9,
+  "host_firewall_modified": false,
+  "binary_sha256": {
+    "sentineld": "d067350ef3d2eaad57ed0f1ebe67a695c2585dd8f935f39fcaf4de6390b08d42",
+    "sentinel-enforcer": "ce7797ed1788c1537dcb9b23d3cfbe117b9c654c79d0225cbe7c44a89a8c4ef4"
+  }
+}

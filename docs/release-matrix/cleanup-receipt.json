@@ -1,0 +1,9 @@
+{
+  "temporary_vm": "sentinel-release",
+  "private_lima_home": "/private/tmp/sentinel-release-lima-fd8uf1i3",
+  "vm_directory_removed": true,
+  "existing_colima_profiles_modified": false,
+  "host_firewall_or_ssh_modified": false,
+  "binary_artifacts_preserved": "target/release-matrix",
+  "private_lima_home_removed": true
+}

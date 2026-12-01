@@ -1,0 +1,170 @@
+01. A first run you can explain
+A new host should not begin as a blind spot. SynapCores Sentinel brings local discovery, sensors, evidence and a security console into one Rust daemon. In this walkthrough, we will start the product, inspect its real console and web output, and explain every configurable setting. You stay in control of when protection becomes enforcement.
+
+02. Choose the right host
+Choose a release for your actual architecture. The supplied Linux ARM64 binary needs glibc two point three nine or newer; use a source build for other targets. macOS supports discovery, reports, feeds, triage, fleet and decoys. Kernel packet enforcement requires Linux. The product is called SynapCores Sentinel; its compatible daemon command remains sentineld.
+
+03. Start with no hand-written profile
+Run sentineld without an existing configuration to generate a private profile and scan the local environment. The console prints the detected platform, findings, report locations and the dashboard address. This recording uses an explicit demonstration state directory. The no prompt flag leaves any proposal for review, which makes this startup suitable for an unattended demonstration without implying approval.
+
+04. Read what the scan actually knows
+Read the scan as evidence, not a blanket clean bill of health. It identifies the operating system, kernel, architecture, privileges, local listeners and supported logs. Unknown firewall or SSH checks stay unknown. On macOS, the plan is review only and reports that Linux enforcement is unavailable. No remote network scan or automatic system hardening takes place.
+
+05. Approve only the plan you reviewed
+On supported Linux hosts, review the exact before and after content and plan identifier. Apply requires root and unchanged host, file and runtime preconditions. SSH authentication changes also need a proved standard service and a non root public key whose login you independently tested. A saved transaction manifest supports checked rollback. A model cannot approve or write this plan for you.
+
+06. See the sensors produce evidence
+Open the printed report address. The live console shows each sensor, recent observations, proposed actions, feed status and environment findings. The requests in this demonstration are harmless local test traffic. Loopback is always protected, so these events must not be presented as successful firewall blocks. Applied counts come only from enforcement results. The distinction makes the dashboard useful for operations and honest for review.
+
+07. Keep evidence you can review later
+Current HTML and JSON reports are exported privately on a schedule. The audit journal records normalized evidence with a SHA two fifty six chain. Verify the journal before mining or offline reporting, and retain an independent head or fleet anchor to expose rollback and suffix removal. A root compromised machine can rewrite local history; a local hash chain alone cannot prevent that.
+
+08. Know which defaults you are viewing
+The following cards cover every runtime configuration field. The default column describes the Rust configuration unless the card says automatic setup. Automatic startup additionally chooses private state, free ports, two HTTP decoys and official feeds, and can fill an empty sensor list. Explicit profiles retain operator choices. A complete searchable reference and the exact command line options accompany this video.
+
+09. Runtime and protection · 1/4
+Start in dry run, and put runtime evidence in a private state directory. The enforcer socket connects to a separate privileged process. Bound the audit spool and queue capacity so a burst consumes a known budget. A full journal requires deliberate archiving; it is not an automatic history rotation setting.
+
+10. Runtime and protection · 2/4
+The metrics bind serves the dashboard, report JSON, counters and readiness, and it must remain loopback. Protect operator networks with the allowlist. Mark shared office or carrier NAT ranges as shared sources so they cannot become automatic blocks. Policy and sensor tables hold the thresholds and trusted observation inputs explained next.
+
+11. Runtime and protection · 3/4
+Honeypot tables declare passive decoys. The optional SynapCores table supplies an authenticated SQL backend. Intel groups feed acquisition, triage groups inference, and fleet groups enrolled host communication. These are separate controls: configuring a backend does not authorize arbitrary model actions or automatically enroll a machine into a fleet.
+
+12. Runtime and protection · 4/4
+Discovery controls local assessment and sensor selection. Reporting controls the live console and private exports. Keep their capabilities distinct: the scan does not grant permission to harden a host, and a dashboard listener does not create browser accounts or a secure public Internet endpoint.
+
+13. Detection and response thresholds · 1/2
+The triage score marks ambiguous evidence; the block score marks a candidate for response. Both still require independent host policy. Base lifetime begins at ten minutes and maximum lifetime defaults to one day. A global per minute attempt budget acts as a circuit breaker, including attempts whose enforcement backend fails.
+
+14. Detection and response thresholds · 2/2
+Source capacity bounds the detector and offender state. The authentication failure, rejected HTTP burst and distinct user thresholds control three different behavior rules. Tune them against representative benign traffic, especially shared networks. Lowering a threshold changes sensitivity; it does not remove allowlists, source verification or response limits.
+
+15. Log sensor inputs
+For each sensor, choose file tailing or journald, then select the matching SSH, nginx or normalized JSON parser. File sensors need a path; journal sensors need service units. From start decides whether to replay existing file content. Normalized JSON cannot claim the TCP verification needed to make a victim source blockable.
+
+16. Decoy identity and endpoints
+Each decoy needs a distinct name, protocol and listener address. HTTP uses the legacy Apache facade. A generic banner greeting applies only to the banner protocol, which is not a full SSH service. Public bind is a separate explicit opt in for decoys; it never exposes the dashboard or buys network capacity.
+
+17. Decoy resource budgets · 1/2
+Control simultaneous sessions per listener and per source, then limit new sessions globally and per peer. Source tracking also has a hard population cap. The most restrictive configured admission budgets are shared across listeners, so changing decoy ports or mapped address forms cannot reset a source budget.
+
+18. Decoy resource budgets · 2/2
+The timeout bounds the whole session, including writing the reply. The byte limit caps input rather than trusting an attacker supplied length. These controls reduce slow client and malformed request cost. During overload, a refused connection may close without a response; every packet cannot be promised an Apache page.
+
+19. SynapCores connection
+Choose exactly one backend URL or Unix socket, keep a bearer token in an owner only file, and bound transport time. Qualify the actual engine transport and authentication mode. The older SynapCores triage model field remains for compatibility but has no current runtime consumer; use the automatic triage model setting shown later.
+
+20. Threat intelligence
+Enable intel to start background acquisition, declare feeds, and cap the combined population. Automatic profiles enable the official default feeds even though the explicit configuration default is off. Allow loopback HTTP exists for isolated test publishers. It does not allow insecure transport for an arbitrary public feed.
+
+21. Feed publisher and schedule
+Every feed has a unique name, URL and format. The parser accepts Spamhaus JSON lines, IP text or domain text. Refresh interval respects publisher limits, and accepted data has a finite lifetime. Spamhaus attempts are at least a day apart. Kernel enforcement also applies an independent forty eight hour lifetime ceiling.
+
+22. Feed validation budgets · 1/2
+Cap the downloaded body and parsed entries, reject unexpectedly small lists, and compare change size against the last good population. Prefix floors exclude overly broad ranges. These are validation controls, not proof that a trusted publisher is always right. Suspicious refreshes leave the previous accepted snapshot until its original expiry.
+
+23. Feed validation budgets · 2/2
+The IPv6 prefix floor complements the IPv4 floor. Feed weight adds evidence but cannot override source protections. Kernel marks address feeds for independent privileged acquisition in enforcement mode. Domain feeds remain scoring evidence; a DNS name is not an nftables address entry. The enforcer also applies its own coverage and prefix limits.
+
+24. Feed artifact authentication
+For an operator controlled artifact, pin the exact SHA two fifty six body digest or pair a detached Ed two five five one signature URL with its public key. A digest pin needs review when the body changes. HTTPS publisher transport must not be described as a detached signature when the publisher supplies none.
+
+25. Automatic triage identity
+Enable automatic triage only with an authenticated backend. Choose its persona and optional installed model override. Set a finite confidence threshold, but do not mistake self reported confidence for measured accuracy. Automatic model blocking defaults off. Leave it off until the intended model has passed a representative labeled security evaluation.
+
+26. Automatic triage durability · 1/2
+Bound queue capacity and pending population, then configure attempts, retry delay and total timeout. These settings keep inference off the deterministic path and prevent unlimited retries. A result remains durable until its disposition is committed. Failed audit persistence cannot reserve a nonexistent model block that suppresses later deterministic protection.
+
+27. Automatic triage durability · 2/2
+Maximum incident age prevents stale evidence from becoming a fresh action. Generation fallback permits constrained SQL classification when an agent loop cannot complete; it uses the backend generation model. Optional memory recalls bounded untrusted lessons and may save a result. It requires suitable backend permissions and embeddings, and never changes local policy.
+
+28. Fleet enrollment · 1/2
+Fleet is opt in. Choose agent or hub, assign a stable host identifier, and configure the agent HTTPS hub origin or the hub listener. The hub listener is separate from the local dashboard. Select its actual certificate name and network exposure deliberately; this is authenticated enrollment, not automatic trust of machines on a subnet.
+
+29. Fleet enrollment · 2/2
+The CA and host certificate establish mutual TLS. The file provider also needs an owner only private key. Peer records then pin the exact authorized agent and administrator certificates. Give every machine only its own secret and public trust material. Administrator signing credentials do not belong on ordinary sensor agents.
+
+30. Fleet resource and replay budgets · 1/2
+Set fleet payload, host, record and disk caps, then choose replay frequency. The independent durable cursor permits recovery after a disconnected agent restarts without resending a new history identity for every record. Budget storage explicitly: append only evidence still consumes finite disk, and capacity must be monitored.
+
+31. Fleet resource and replay budgets · 2/2
+Heartbeat frequency controls how quickly the hub can report stale hosts. It is a freshness signal from an authenticated identity, not a substitute for sensor health, verified history or evidence that a host is uncompromised.
+
+32. Fleet signed recommendations and keys · 1/2
+Pin the recommendation public key and keep its signing seed with the administrator. Automatic response defaults off. A hub can create recommendations from two authenticated reporting hosts; an administrator can separately publish a reviewed recommendation. An agent still needs fresh local TCP evidence and host policy. The key provider selects file or optional external TPM signing.
+
+33. Fleet signed recommendations and keys · 2/2
+The TPM executable and key context identify the bounded external signing operation. Only agent TLS signing supports this provider. The interface has fixture coverage, but physical TPM hardware and provider behavior must be qualified on deployment equipment. Do not describe a software fixture as a hardware certification.
+
+34. Fleet peer authorization
+Every authorized peer has a stable identifier, the SHA two fifty six pin of its DER certificate and a role. Agents append only their own verified chain. Administrators can read fleet status and publish signed recommendations. A valid CA certificate without the explicitly configured identity pin is not sufficient authority.
+
+35. Discovery and report lifecycle · 1/2
+Discovery enables a read only local assessment. Auto sensors fills only an empty source list; the prompt asks an interactive operator about an eligible reviewed plan. Rescan sets the next assessment interval. Reporting enables the local HTML and JSON views. No scan option silently approves a host change or supplies public dashboard authentication.
+
+36. Discovery and report lifecycle · 2/2
+Maximum recent rows bounds the activity table. Export interval schedules current HTML and JSON files and component summaries. The daily folder holds a snapshot, not an automatic full day journal archive. The separate audit remains the evidence source, and a finite spool still needs an archiving policy.
+
+37. Validate before you restart
+Before restarting a changed profile, validate it. Keep management networks protected, private files private and recovery access available. A config key is not a promise that a capability is deployed: inference still needs an installed model, fleet needs enrolled credentials, and enforcement needs its Linux privilege boundary. Next, we will account for every explicit command line argument.
+
+38. Daemon launch · 1/2
+The daemon can load an explicit configuration or generate one under a selected private state directory. No prompt leaves approval pending. Operator user qualifies public key evidence rather than changing identity. A backend URL explicitly configures SQL access and enables background triage; it does not discover somebody else's credentials.
+
+39. Daemon launch · 2/2
+Supply the token through a private file, and choose an already installed model for agent inference. Check config validates and exits without starting discovery or listeners. With an explicit profile, backend flags are temporary overrides; automatic profile setup persists their paths and choices.
+
+40. Profile setup and scan · 1/2
+Setup accepts the same private directory, prompt, operator and backend controls as automatic daemon startup, but prepares a profile without running the daemon. Backend credentials remain in an owner only token file. A model is selected from what the engine already has; setup does not install or download it.
+
+41. Profile setup and scan · 2/2
+The setup model flag enables triage with that installed agent model. Scan can independently write a read only environment assessment into a selected private state directory and inspect an eligible operator public key. Neither command proves that an SSH login has been independently tested.
+
+42. Lockdown review, apply and rollback · 1/2
+Show reads a plan for review. Apply needs the selected plan, the exact approval identifier, and tested key confirmation when an SSH authentication change is eligible. A private root controlled backup directory holds originals and the transaction manifest. These flags do not bypass host, ownership, service or current state checks.
+
+43. Lockdown review, apply and rollback · 2/2
+Rollback selects the saved transaction manifest and confirms the exact plan identifier. It attempts reversible recovery but refuses to overwrite a later operator edit. Preserve the backups and inspect any reported remaining recovery work rather than treating a command name as proof that every restore succeeded.
+
+44. Reports and local evidence · 1/2
+Report selects a verified audit file and writes private standalone HTML and JSON to the output directory. Its JSON flag also prints the normalized snapshot. Verify audit can compare against an independently retained expected head, which is stronger than validating a local chain without any trusted external expectation.
+
+45. Reports and local evidence · 2/2
+Mine groups observed addresses, rules and decoy behavior without invoking a model. Status selects a configuration and summarizes verified local evidence and the metrics URL; it is not a live readiness probe. Use the health endpoint to establish that the daemon process is responding.
+
+46. Replay and manual triage · 1/2
+Replay selects a local log, parser and configuration, and advances synthetic monotonic time by the chosen step per event. It never sends firewall commands, even if the profile says enforce. Manual triage selects an audit file for an advisory model classification rather than activating automatic host response.
+
+47. Replay and manual triage · 2/2
+For manual triage, specify the stored sequence, authenticated backend profile and agent persona. The sequence must exist in the verified journal. The result passes a closed verdict schema, remains advisory, and cannot choose a different arbitrary target or write system configuration.
+
+48. Fleet provisioning and recommendations · 1/2
+Fleet provision creates a fresh private enrollment directory. Supply distinct host names, actual hub certificate names and short certificate validity. It writes reviewable profiles and starts no services. Fleet status uses an administrator configuration to read the authenticated hub. Provision is also available through the init alias.
+
+49. Fleet provisioning and recommendations · 2/2
+A recommendation selects one IP address, administrator configuration, bounded lifetime and explanation. The administrator signing key produces an expiring signed record. A recipient still needs its own opt in, current local evidence and host policy; publishing a recommendation is not a remote arbitrary command or unblock facility.
+
+50. Feed status and config validation
+Feed status reads the configured publishers and private cache. Refresh attempts only a due update and respects persisted publisher cooldown; it is not a force download switch. Check config takes an optional positional profile path, validates settings and exits without runtime changes. These commands help make a deployment reviewable before arming it.
+
+51. Privileged enforcer
+The independent enforcer loads a root owned Linux enforcement profile, authorizes the detector's Unix peer user ID, and uses absolute nftables and IP route tool paths. Its feed cache must remain private and root owned, separate from detector writable state. Allowed user ID controls local IPC authority, not a browser account.
+
+52. Built-in help and version
+Every binary exposes help, and each operator subcommand exposes its own usage. The daemon and operator CLI also print their compiled version. The enforcer currently has help but no version flag. Use the package build information and hashes to identify its artifact rather than assuming an unsupported flag exists.
+
+53. Environment settings
+Environment settings can select a private Sentinel state directory, then the X D G or home fallback. Explicitly supplied SynapCores token file and URL settings can configure an automatic profile. These are paths and origins, not permission to search other applications for credentials. Never display a real token in a recording.
+
+54. Environment settings
+Rust log selects daemon diagnostic filtering. Keep logs useful without turning on verbose output in a public recording of real operational data. The environment settings shown here complement explicit command line and profile choices; they do not add a browser login or override the need to review an enforcement profile.
+
+55. Remote viewing needs authentication
+The current dashboard has no built in login or TLS listener. Keep it private. An approved SSH account can forward the same loopback port to an operator's computer. A shared Internet URL needs a separately authenticated HTTPS gateway with authorization, session controls and MFA at the identity provider. A VPN alone does not route to another machine's loopback address. Follow the supplied remote access guide.
+
+56. Prove the path before you arm it
+Repeat the included acceptance suite on the intended host. Local replay and a would block label do not prove packet enforcement, so use the separate disposable Linux labs for real drops and kernel expiry. Qualify the actual model before allowing its responses to block. Review dry run traffic and protected sources before arming production enforcement.
+
+57. Start with visibility. Add response deliberately.
+SynapCores Sentinel reduces the gap between a newly launched host and a security posture you can inspect. Start free, keep the first run in dry run, and connect the capabilities your environment actually needs. Get your free Sentinel release bundle, use the included validation guide, and begin with evidence you can explain. Visit SynapCores dot com.

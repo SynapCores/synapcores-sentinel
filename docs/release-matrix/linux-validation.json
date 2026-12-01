@@ -1,0 +1,47 @@
+{
+  "passed": true,
+  "targets": {
+    "linux-aarch64": {
+      "passed": true,
+      "binaries": {
+        "sentineld": "492c73f83f2b0e7fa5aafa84fa1afcb2a161348543190f84853616e284a7a7c8",
+        "sentinelctl": "d30c1f1028e19746dab4523b3284c8527d85a64714ae9ac59afc6c7a7950e9e0",
+        "sentinel-enforcer": "06289ee6612519ec57d8b9ff54da712b87cbdb5ef28177e7c5faedf71d4162c3"
+      },
+      "build_environment": "Ubuntu22.04 ARM64 / glibc2.35",
+      "execution": "native ARM64",
+      "rust_toolchain": "1.97.1",
+      "checks": [
+        "cargo test --workspace for target",
+        "version/help for all programs",
+        "complete configuration validation",
+        "1000-attempt loopback integration",
+        "first-run/environment/report integration",
+        "isolated real nftables IPv4/IPv6 drops and expiry"
+      ],
+      "native_x86_hardware_qualified": null,
+      "rust_tests_passed": 109
+    },
+    "linux-x86_64": {
+      "passed": true,
+      "binaries": {
+        "sentineld": "7144ca3e0c0e9a46e55c24f392ddd7139ec4348b79c82b988fbb36542799dcf4",
+        "sentinelctl": "246a78dc18eebc032a330ead58183f33dbbdd872bba81ec871f36bd2181b05fa",
+        "sentinel-enforcer": "ba4ec1d9f15d0ded4d1e670a7550c396d574f7384637f619bc2250f51b937888"
+      },
+      "build_environment": "Ubuntu22.04 ARM64 / glibc2.35",
+      "execution": "x86_64 GNU binaries under QEMU user emulation on Linux ARM64",
+      "rust_toolchain": "1.97.1",
+      "checks": [
+        "cargo test --workspace for target",
+        "version/help for all programs",
+        "complete configuration validation",
+        "1000-attempt loopback integration",
+        "first-run/environment/report integration",
+        "isolated real nftables IPv4/IPv6 drops and expiry"
+      ],
+      "native_x86_hardware_qualified": false,
+      "rust_tests_passed": 109
+    }
+  }
+}

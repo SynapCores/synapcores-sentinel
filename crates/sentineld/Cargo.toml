@@ -1,0 +1,34 @@
+[package]
+name = "sentineld"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+toml.workspace = true
+ipnet.workspace = true
+sha2.workspace = true
+hex.workspace = true
+sentinel-core = { path = "../sentinel-core" }
+sentinel-detect = { path = "../sentinel-detect" }
+sentinel-sensors = { path = "../sentinel-sensors" }
+sentinel-honeypot = { path = "../sentinel-honeypot" }
+sentinel-store = { path = "../sentinel-store" }
+sentinel-enforce = { path = "../sentinel-enforce" }
+sentinel-intel = { path = "../sentinel-intel" }
+sentinel-triage = { path = "../sentinel-triage" }
+sentinel-fleet = { path = "../sentinel-fleet" }
+sentinel-discovery = { path = "../sentinel-discovery" }
+sentinel-report = { path = "../sentinel-report" }
+
+[dev-dependencies]
+tempfile.workspace = true

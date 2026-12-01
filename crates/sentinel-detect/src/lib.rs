@@ -1,0 +1,680 @@
+#![forbid(unsafe_code)]
+
+use regex::RegexSet;
+use sentinel_core::{
+    canonical_ip, contains_ip, is_allowlisted, ActionKind, Config, Decision, Event, EventKind,
+    Finding, Mode, PolicyConfig, Service,
+};
+use std::{
+    collections::{HashMap, VecDeque},
+    net::IpAddr,
+};
+
+/// Per-address state is bounded independently of the number/length of attacker strings.
+#[derive(Default)]
+struct SourceWindow {
+    last_seen: u64,
+    auth: HashMap<Service, VecDeque<u64>>,
+    users: HashMap<String, u64>,
+    http_errors: VecDeque<u64>,
+    ports: HashMap<u16, u64>,
+}
+
+pub struct Detector {
+    config: Config,
+    exploit: RegexSet,
+    sources: HashMap<IpAddr, SourceWindow>,
+    last_gc: u64,
+}
+
+impl Detector {
+    pub fn new(config: &Config) -> Self {
+        Self {
+            config: config.clone(),
+            // Anchors cover path components; query strings are never inspected or retained.
+            exploit: RegexSet::new([
+                r"(?i)(?:^|/)(?:\.env|\.git(?:/|$)|wp-config\.php|phpmyadmin(?:/|$))",
+                r"(?i)(?:\.\./|%2e%2e(?:/|%2f)|%252e%252e)",
+                r"(?i)(?:/etc/passwd|/proc/self/|/cgi-bin/(?:bash|sh)(?:/|$))",
+                r"(?i)\$\{jndi:",
+                r"^/\[path-traversal\]$",
+            ])
+            .expect("constant regexes"),
+            sources: HashMap::new(),
+            last_gc: 0,
+        }
+    }
+
+    pub fn source_count(&self) -> usize {
+        self.sources.len()
+    }
+
+    /// `now_secs` must come from a monotonic clock, never the untrusted event timestamp.
+    pub fn evaluate(&mut self, event: &Event, now_secs: u64) -> Finding {
+        let Some(src) = event.src.map(canonical_ip) else {
+            return Finding::default();
+        };
+        if self.config.is_allowlisted(src) {
+            return Finding::default();
+        }
+        if event.kind == EventKind::OutboundHit {
+            return Finding {
+                score: 60,
+                rules: vec!["outbound_ioc".to_owned()],
+            };
+        }
+        // Unverified observations cannot poison a victim's counters for later TCP sessions.
+        if !event.verified_src {
+            return Finding::default();
+        }
+        if now_secs.saturating_sub(self.last_gc) >= 60 {
+            self.sources
+                .retain(|_, state| now_secs.saturating_sub(state.last_seen) <= 600);
+            self.last_gc = now_secs;
+        }
+        if !self.sources.contains_key(&src) && self.sources.len() >= self.config.policy.max_sources
+        {
+            return Finding {
+                score: 40,
+                rules: vec!["detection_capacity".to_owned()],
+            };
+        }
+        let state = self.sources.entry(src).or_default();
+        state.last_seen = now_secs;
+        let mut finding = Finding::default();
+        if event.kind == EventKind::HoneypotTouch {
+            // One curious connection is evidence, not grounds to block.
+            add(&mut finding, "honeypot_touch", 60);
+        }
+        if event.kind == EventKind::AuthFail {
+            let (threshold, window, weight, rule) = match event.service {
+                Service::Ssh => (self.config.policy.ssh_failures, 60, 100, "ssh_bruteforce"),
+                Service::Db => (self.config.policy.ssh_failures, 60, 100, "db_auth_fail"),
+                Service::Synapcores => (self.config.policy.ssh_failures, 60, 100, "aidb_auth_fail"),
+                Service::Smtp => (10, 300, 80, "smtp_auth_fail"),
+                Service::Http | Service::Honeypot => (
+                    self.config.policy.ssh_failures,
+                    60,
+                    100,
+                    "honeypot_auth_fail",
+                ),
+                _ => (self.config.policy.ssh_failures, 60, 100, "auth_fail"),
+            };
+            let failures = state.auth.entry(event.service).or_default();
+            push_window(failures, now_secs, window, threshold);
+            if failures.len() >= threshold {
+                add(&mut finding, rule, weight);
+            }
+            state
+                .users
+                .retain(|_, last| now_secs.saturating_sub(*last) < 300);
+            if let Some(user) = event.user.as_ref().filter(|u| !u.as_str().is_empty()) {
+                let key = user.as_str().to_owned();
+                if state.users.contains_key(&key)
+                    || state.users.len() < self.config.policy.stuffing_users
+                {
+                    state.users.insert(key, now_secs);
+                }
+                if state.users.len() >= self.config.policy.stuffing_users {
+                    add(&mut finding, "cred_stuffing", 100);
+                }
+            }
+        }
+        if let Some(http) = &event.http {
+            if (400..500).contains(&http.status) {
+                push_window(
+                    &mut state.http_errors,
+                    now_secs,
+                    30,
+                    self.config.policy.http_scan_requests,
+                );
+                if state.http_errors.len() >= self.config.policy.http_scan_requests {
+                    add(&mut finding, "http_scan", 80);
+                }
+            }
+            let path = http.path.as_str().split('?').next().unwrap_or_default();
+            if self.exploit.is_match(path) {
+                add(&mut finding, "http_exploit_path", 100);
+            }
+        }
+        if matches!(event.kind, EventKind::Scan) {
+            state
+                .ports
+                .retain(|_, last| now_secs.saturating_sub(*last) < 10);
+            if let Some(port) = event.dst_port {
+                if state.ports.contains_key(&port) || state.ports.len() < 20 {
+                    state.ports.insert(port, now_secs);
+                }
+                if state.ports.len() >= 20 {
+                    add(&mut finding, "port_scan", 60);
+                }
+            }
+        }
+        finding
+    }
+}
+
+fn push_window(timestamps: &mut VecDeque<u64>, now: u64, window: u64, cap: usize) {
+    while timestamps
+        .front()
+        .is_some_and(|t| now.saturating_sub(*t) >= window)
+    {
+        timestamps.pop_front();
+    }
+    if timestamps.len() == cap {
+        timestamps.pop_front();
+    }
+    timestamps.push_back(now);
+}
+
+fn add(finding: &mut Finding, rule: &str, score: u32) {
+    finding.score = finding.score.saturating_add(score);
+    finding.rules.push(rule.to_owned());
+}
+
+struct Offender {
+    expires: u64,
+    last_block: u64,
+    count: u32,
+    proposal_id: u64,
+    failed: bool,
+    prior: Option<OffenderPrior>,
+    pending: bool,
+}
+#[derive(Clone, Copy)]
+struct OffenderPrior {
+    expires: u64,
+    last_block: u64,
+    count: u32,
+    proposal_id: u64,
+    failed: bool,
+}
+
+/// A second independent authorization check before anything reaches the enforcer.
+pub struct Policy {
+    mode: Mode,
+    config: PolicyConfig,
+    allowlist: Vec<ipnet::IpNet>,
+    shared_sources: Vec<ipnet::IpNet>,
+    offenders: HashMap<IpAddr, Offender>,
+    recent_blocks: VecDeque<u64>,
+    last_gc: u64,
+    next_proposal_id: u64,
+}
+
+impl Policy {
+    pub fn new(config: &Config) -> Self {
+        Self {
+            mode: config.mode,
+            config: config.policy.clone(),
+            allowlist: config.allowlist.clone(),
+            shared_sources: config.shared_sources.clone(),
+            offenders: HashMap::new(),
+            recent_blocks: VecDeque::new(),
+            last_gc: 0,
+            next_proposal_id: 0,
+        }
+    }
+
+    pub fn offender_count(&self) -> usize {
+        self.offenders.len()
+    }
+
+    /// Release a failed reservation so an unavailable enforcer does not suppress future protection.
+    /// The attempt still consumes circuit-breaker budget, bounding repeated backend failures.
+    pub fn enforcement_failed(&mut self, ip: IpAddr, proposal_id: u64) {
+        if let Some(state) = self.offenders.get_mut(&canonical_ip(ip)) {
+            if state.proposal_id == proposal_id && !state.failed && state.pending {
+                if let Some(prior) = state.prior.take() {
+                    state.expires = prior.expires;
+                    state.last_block = prior.last_block;
+                    state.count = prior.count;
+                    state.proposal_id = prior.proposal_id;
+                    state.failed = prior.failed;
+                    state.pending = false;
+                } else {
+                    state.expires = 0;
+                    state.count = state.count.saturating_sub(1);
+                    state.failed = true;
+                    state.pending = false;
+                }
+            }
+        }
+    }
+
+    pub fn enforcement_succeeded(&mut self, ip: IpAddr, proposal_id: u64) {
+        if let Some(state) = self.offenders.get_mut(&canonical_ip(ip)) {
+            if state.proposal_id == proposal_id {
+                state.pending = false;
+                state.prior = None;
+            }
+        }
+    }
+
+    /// Model/fleet suggestions use the same authorization and global attempt
+    /// budget as deterministic rules. Only the caller's locally verified event
+    /// supplies identity; no remote verdict can choose another target or unblock.
+    pub fn decide_external(
+        &mut self,
+        event: &Event,
+        ttl_secs: u32,
+        now_secs: u64,
+        reason: &str,
+    ) -> Decision {
+        let target = event.src.map(canonical_ip);
+        if ttl_secs == 0 {
+            return Decision {
+                action: ActionKind::Refused,
+                target,
+                ttl_secs: 0,
+                proposal_id: None,
+                reason: "external recommendation has zero TTL".into(),
+            };
+        }
+        let ttl = ttl_secs.min(self.config.max_ttl_secs);
+        if target
+            .and_then(|ip| self.offenders.get(&ip))
+            .is_some_and(|state| state.pending && !state.failed)
+        {
+            return Decision {
+                action: ActionKind::Ignore,
+                target,
+                ttl_secs: 0,
+                proposal_id: None,
+                reason: "enforcement for this source is awaiting acknowledgement".into(),
+            };
+        }
+        let prior = target
+            .and_then(|ip| self.offenders.get(&ip))
+            .filter(|o| o.expires > now_secs)
+            .map(|o| OffenderPrior {
+                expires: o.expires,
+                last_block: o.last_block,
+                count: o.count,
+                proposal_id: o.proposal_id,
+                failed: o.failed,
+            });
+        if let Some(prior) = prior {
+            if now_secs.saturating_add(ttl as u64) <= prior.expires {
+                return Decision {
+                    action: ActionKind::Ignore,
+                    target,
+                    ttl_secs: 0,
+                    proposal_id: None,
+                    reason: "existing block deadline retained".into(),
+                };
+            }
+            if let Some(ip) = target {
+                if let Some(state) = self.offenders.get_mut(&ip) {
+                    state.expires = 0;
+                }
+            }
+        }
+        let finding = Finding {
+            score: self.config.block_score,
+            rules: vec!["external_verdict".into()],
+        };
+        let mut result = self.decide(event, &finding, now_secs);
+        if matches!(result.action, ActionKind::Block | ActionKind::WouldBlock) {
+            result.ttl_secs = ttl;
+            result.reason = reason.chars().take(160).collect();
+            if let Some(ip) = target {
+                if let Some(state) = self.offenders.get_mut(&ip) {
+                    state.expires = now_secs.saturating_add(ttl as u64);
+                    state.prior = prior;
+                    if let Some(prior) = prior {
+                        state.count = prior.count;
+                        state.last_block = prior.last_block;
+                    }
+                }
+            }
+        } else if let (Some(ip), Some(prior)) = (target, prior) {
+            if let Some(state) = self.offenders.get_mut(&ip) {
+                state.expires = prior.expires;
+            }
+        }
+        result
+    }
+
+    pub fn decide(&mut self, event: &Event, finding: &Finding, now_secs: u64) -> Decision {
+        let target = event.src.map(canonical_ip);
+        let decision = |action, ttl_secs, reason: &str| Decision {
+            action,
+            target,
+            ttl_secs,
+            proposal_id: None,
+            reason: reason.to_owned(),
+        };
+        let Some(ip) = target else {
+            return decision(ActionKind::Ignore, 0, "no source address");
+        };
+        if is_allowlisted(ip, &self.allowlist) {
+            return decision(ActionKind::Ignore, 0, "allowlisted source");
+        }
+        if event.kind == EventKind::OutboundHit {
+            return decision(
+                ActionKind::Notify,
+                0,
+                "outbound indicator: investigate host; never auto-block",
+            );
+        }
+        if finding
+            .rules
+            .iter()
+            .any(|rule| rule == "detection_capacity")
+        {
+            return decision(ActionKind::Notify, 0, "detector capacity reached");
+        }
+        if finding.score < self.config.triage_score {
+            return decision(ActionKind::Ignore, 0, "below action threshold");
+        }
+        if !event.verified_src {
+            return decision(
+                ActionKind::Refused,
+                0,
+                "source is not verified by a completed TCP session",
+            );
+        }
+        if self.shared_sources.iter().any(|net| contains_ip(net, ip)) {
+            return decision(
+                ActionKind::RateLimit,
+                0,
+                "shared source: rate limiting recommended (advisory only); never block",
+            );
+        }
+        if finding.score < self.config.block_score {
+            return decision(
+                ActionKind::RateLimit,
+                0,
+                "ambiguous evidence: rate limiting and triage recommended (advisory only)",
+            );
+        }
+        if now_secs.saturating_sub(self.last_gc) >= 60 {
+            self.offenders
+                .retain(|_, state| now_secs.saturating_sub(state.last_block) < 86_400);
+            self.last_gc = now_secs;
+        }
+        if let Some(state) = self.offenders.get(&ip) {
+            if state.expires > now_secs {
+                return decision(ActionKind::Ignore, 0, "block already active");
+            }
+        }
+        while self
+            .recent_blocks
+            .front()
+            .is_some_and(|time| now_secs.saturating_sub(*time) >= 60)
+        {
+            self.recent_blocks.pop_front();
+        }
+        if self.recent_blocks.len() >= self.config.max_blocks_per_minute {
+            return decision(ActionKind::Refused, 0, "block-rate circuit breaker open");
+        }
+        if !self.offenders.contains_key(&ip) && self.offenders.len() >= self.config.max_sources {
+            return decision(ActionKind::Refused, 0, "policy offender capacity reached");
+        }
+        let Some(proposal_id) = self.next_proposal_id.checked_add(1) else {
+            return decision(ActionKind::Refused, 0, "proposal sequence exhausted");
+        };
+        self.next_proposal_id = proposal_id;
+        let previous = self
+            .offenders
+            .get(&ip)
+            .filter(|s| now_secs.saturating_sub(s.last_block) < 86_400)
+            .map_or(0, |s| s.count);
+        let ttl_secs = self
+            .config
+            .base_ttl_secs
+            .saturating_mul(4u32.saturating_pow(previous.min(16)))
+            .min(self.config.max_ttl_secs);
+        self.offenders.insert(
+            ip,
+            Offender {
+                expires: now_secs.saturating_add(ttl_secs as u64),
+                last_block: now_secs,
+                count: previous.saturating_add(1),
+                proposal_id,
+                failed: false,
+                prior: None,
+                pending: self.mode == Mode::Enforce,
+            },
+        );
+        self.recent_blocks.push_back(now_secs);
+        let action = if self.mode == Mode::DryRun {
+            ActionKind::WouldBlock
+        } else {
+            ActionKind::Block
+        };
+        let mut result = decision(action, ttl_secs, "deterministic score threshold exceeded");
+        result.proposal_id = Some(proposal_id);
+        result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sentinel_core::{BoundedStr, HttpMeta};
+
+    fn event(ip: &str) -> Event {
+        let mut event = Event::new(
+            "test",
+            Service::Ssh,
+            EventKind::AuthFail,
+            Some(ip.parse().unwrap()),
+        );
+        event.verified_src = true;
+        event
+    }
+
+    #[test]
+    fn fifth_failure_blocks_and_window_boundary_resets() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        let ev = event("192.0.2.7");
+        for t in 0..4 {
+            assert_eq!(detector.evaluate(&ev, t).score, 0);
+        }
+        let finding = detector.evaluate(&ev, 4);
+        assert_eq!(finding.score, 100);
+        let mut policy = Policy::new(&cfg);
+        assert_eq!(
+            policy.decide(&ev, &finding, 4).action,
+            ActionKind::WouldBlock
+        );
+        assert_eq!(detector.evaluate(&ev, 65).score, 0);
+    }
+
+    #[test]
+    fn allowlist_and_unverified_always_win() {
+        let cfg = Config {
+            allowlist: vec!["192.0.2.0/24".parse().unwrap()],
+            ..Default::default()
+        };
+        let mut detector = Detector::new(&cfg);
+        let mut policy = Policy::new(&cfg);
+        let malicious = Finding {
+            score: u32::MAX,
+            rules: vec!["test".into()],
+        };
+        for i in 1..=255 {
+            let ev = event(&format!("192.0.2.{i}"));
+            assert_eq!(detector.evaluate(&ev, 0).score, 0);
+            assert_eq!(policy.decide(&ev, &malicious, 0).action, ActionKind::Ignore);
+        }
+        for ip in ["127.1.2.3", "::1", "::ffff:127.0.0.1"] {
+            assert_eq!(
+                policy.decide(&event(ip), &malicious, 0).action,
+                ActionKind::Ignore
+            );
+        }
+        let mut ev = event("198.51.100.2");
+        ev.verified_src = false;
+        for _ in 0..100 {
+            assert_eq!(detector.evaluate(&ev, 0).score, 0);
+        }
+        assert_eq!(
+            policy.decide(&ev, &malicious, 0).action,
+            ActionKind::Refused
+        );
+        ev.verified_src = true;
+        assert_eq!(detector.evaluate(&ev, 0).score, 0);
+    }
+
+    #[test]
+    fn state_is_bounded_and_rate_cap_cannot_be_evicted() {
+        let mut cfg = Config::default();
+        cfg.policy.max_sources = 4;
+        cfg.policy.max_blocks_per_minute = 2;
+        let mut detector = Detector::new(&cfg);
+        let mut policy = Policy::new(&cfg);
+        let malicious = Finding {
+            score: 100,
+            rules: vec![],
+        };
+        for i in 1..=250 {
+            let ev = event(&format!("198.51.100.{i}"));
+            detector.evaluate(&ev, 0);
+            let action = policy.decide(&ev, &malicious, 0).action;
+            assert_eq!(
+                action,
+                if i <= 2 {
+                    ActionKind::WouldBlock
+                } else {
+                    ActionKind::Refused
+                }
+            );
+        }
+        assert_eq!(detector.source_count(), 4);
+        assert_eq!(policy.offender_count(), 2);
+        assert_eq!(
+            policy.decide(&event("192.0.2.3"), &malicious, 60).action,
+            ActionKind::WouldBlock
+        );
+    }
+
+    #[test]
+    fn ttl_escalation_saturates_and_duplicate_events_do_not_extend() {
+        let cfg = Config {
+            mode: Mode::Enforce,
+            ..Default::default()
+        };
+        let mut policy = Policy::new(&cfg);
+        let ev = event("198.51.100.2");
+        let finding = Finding {
+            score: 100,
+            rules: vec![],
+        };
+        let first = policy.decide(&ev, &finding, 0);
+        assert_eq!(first.action, ActionKind::Block);
+        assert_eq!(first.ttl_secs, 600);
+        assert_eq!(policy.decide(&ev, &finding, 599).action, ActionKind::Ignore);
+        assert_eq!(policy.decide(&ev, &finding, 600).ttl_secs, 2400);
+        assert_eq!(policy.decide(&ev, &finding, 3000).ttl_secs, 9600);
+        assert_eq!(policy.decide(&ev, &finding, 12_600).ttl_secs, 38_400);
+        assert_eq!(policy.decide(&ev, &finding, 51_000).ttl_secs, 86_400);
+    }
+
+    #[test]
+    fn outbound_and_shared_nat_cannot_be_blocked() {
+        let cfg = Config {
+            shared_sources: vec!["198.51.100.0/24".parse().unwrap()],
+            ..Default::default()
+        };
+        let mut policy = Policy::new(&cfg);
+        let finding = Finding {
+            score: 500,
+            rules: vec![],
+        };
+        let mut ev = event("198.51.100.7");
+        assert_eq!(
+            policy.decide(&ev, &finding, 0).action,
+            ActionKind::RateLimit
+        );
+        ev.kind = EventKind::OutboundHit;
+        assert_eq!(policy.decide(&ev, &finding, 0).action, ActionKind::Notify);
+    }
+
+    #[test]
+    fn exploit_scan_stuffing_and_honeypot_rules() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        let mut ev = event("192.0.2.8");
+        ev.kind = EventKind::Request;
+        ev.http = Some(HttpMeta {
+            path: BoundedStr::new("/.env"),
+            status: 404,
+            ..Default::default()
+        });
+        assert_eq!(detector.evaluate(&ev, 0).score, 100);
+        ev.http.as_mut().unwrap().path = BoundedStr::new("/missing");
+        for t in 1..29 {
+            assert_eq!(detector.evaluate(&ev, t).score, 0);
+        }
+        assert_eq!(detector.evaluate(&ev, 29).score, 80);
+        let mut ev = event("192.0.2.9");
+        for n in 0..10 {
+            ev.user = Some(BoundedStr::new(format!("user{n}")));
+            let finding = detector.evaluate(&ev, n * 10);
+            assert_eq!(finding.rules.iter().any(|r| r == "cred_stuffing"), n == 9);
+        }
+        ev.kind = EventKind::HoneypotTouch;
+        assert_eq!(detector.evaluate(&ev, 100).score, 60);
+    }
+
+    #[test]
+    fn randomized_campaign_preserves_authorization_and_memory_invariants() {
+        let mut cfg = Config {
+            mode: Mode::Enforce,
+            allowlist: vec!["192.0.2.0/24".parse().unwrap()],
+            shared_sources: vec!["198.51.100.0/24".parse().unwrap()],
+            ..Default::default()
+        };
+        cfg.policy.max_sources = 128;
+        cfg.policy.max_blocks_per_minute = 20;
+        let mut detector = Detector::new(&cfg);
+        let mut policy = Policy::new(&cfg);
+        let mut seed = 0x13a9_457bu32;
+        for n in 0..100_000u64 {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let ip = IpAddr::V4(seed.into());
+            let mut ev = Event::new("campaign", Service::Ssh, EventKind::AuthFail, Some(ip));
+            ev.verified_src = seed & 1 == 1;
+            let now = n / 100;
+            detector.evaluate(&ev, now);
+            let finding = Finding {
+                score: seed % 1000,
+                rules: vec![],
+            };
+            let action = policy.decide(&ev, &finding, now);
+            if action.action == ActionKind::Block {
+                assert!(ev.verified_src);
+                assert!(!cfg.is_allowlisted(ip));
+                assert!(!cfg.shared_sources.iter().any(|net| contains_ip(net, ip)));
+                assert!(finding.score >= cfg.policy.block_score);
+                assert!(action.ttl_secs <= cfg.policy.max_ttl_secs);
+            }
+            assert!(detector.source_count() <= cfg.policy.max_sources);
+            assert!(policy.offender_count() <= cfg.policy.max_sources);
+        }
+    }
+
+    #[test]
+    fn failed_enforcement_is_retried_without_false_escalation() {
+        let cfg = Config {
+            mode: Mode::Enforce,
+            ..Default::default()
+        };
+        let mut policy = Policy::new(&cfg);
+        let ev = event("192.0.2.55");
+        let finding = Finding {
+            score: 100,
+            rules: vec![],
+        };
+        let first = policy.decide(&ev, &finding, 0);
+        assert_eq!(first.ttl_secs, 600);
+        policy.enforcement_failed(ev.src.unwrap(), first.proposal_id.unwrap());
+        let retry = policy.decide(&ev, &finding, 1);
+        assert_eq!(retry.action, ActionKind::Block);
+        assert_eq!(retry.ttl_secs, 600);
+    }
+}

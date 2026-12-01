@@ -1,0 +1,60 @@
+{
+  "generation": "Built-in image_gen; these normalized production prompts describe the four separate generation/edit calls.",
+  "prompts": [
+    {
+      "asset": "youtube-protect-your-server.png",
+      "mode": "built-in image_gen",
+      "reference": "crates/sentinel-report/assets/synapcores-logo.png",
+      "prompt": "Premium16:9YouTube campaign thumbnail for SynapCores Sentinel. Warm ivory background, charcoal editorial typography, black server on the right behind a luminous mint glass plane that deflects magenta signal streaks. Retain existing colorful S identity. Huge exact headline PROTECT YOUR SERVER, small SynapCores Sentinel brand, restrained FREE tag. No fake interface, people, hooded hackers, code rain, feature grids or tiny print."
+    },
+    {
+      "asset": "youtube-install-protect-monitor.png",
+      "mode": "built-in image_gen",
+      "reference": "crates/sentinel-report/assets/synapcores-logo.png",
+      "prompt": "Premium16:9installation tutorial thumbnail. Charcoal background, huge warm-ivory INSTALL. PROTECT. MONITOR. headline on the left, brushed-metal server on the right with mint translucent planes leading toward it, subtle cyan/purple brand reflections. Exact SynapCores Sentinel brand and x86-64 + ARM64 architecture line. No fake screens or source-build instructions."
+    },
+    {
+      "asset": "short-protect-your-server.png",
+      "mode": "built-in image_gen",
+      "reference": "media/revision-v3/assets/youtube-protect-your-server.png",
+      "prompt": "Recompose the warm-ivory PROTECT YOUR SERVER campaign as9:16portrait for Shorts/Reels. Brand at top, huge three-line headline in upper third, black server and mint glass plane with deflected magenta signals below, FREE tag. Keep essential elements inside central safe area with bottom12percent/right10percent breathing room. Preserve the series aesthetic rather than cropping the landscape image."
+    },
+    {
+      "asset": "short-install-protect-monitor.png",
+      "mode": "built-in image_gen",
+      "reference": "media/revision-v3/assets/youtube-install-protect-monitor.png",
+      "prompt": "Recompose the charcoal deployment campaign as9:16portrait. SynapCores Sentinel brand at top, huge INSTALL. PROTECT. MONITOR. headline in upper half, brushed-metal server/mint planes in lower middle, x86-64 + ARM64 above bottom safe margin. Maintain ivory/charcoal/mint palette, tangible studio product lighting and portrait-safe layout. No extra words, fake dashboard or generic cyber clipart."
+    },
+    {
+      "asset": "youtube-dont-get-hacked.png",
+      "mode": "built-in image_gen edit",
+      "reference": "youtube-protect-your-server.png",
+      "prompt": "Preserve warm-ivory campaign art and brand/server/glass. Change headline to DON’T GET HACKED. and secondary line Protect your data.; keep FREE,phone-readable16:9layout."
+    },
+    {
+      "asset": "short-dont-get-hacked.png",
+      "mode": "built-in image_gen edit",
+      "reference": "short-protect-your-server.png",
+      "prompt": "Preserve portrait campaign art and brand/server/glass. Change headline to DON’T GET HACKED. and secondary Protect your data.; keep FREE and mobile-safe9:16layout."
+    },
+    {
+      "asset": "cinematic-server-landscape.png",
+      "mode": "built-in image_gen edit",
+      "reference": "youtube-protect-your-server.png",
+      "prompt": "Clean16:9charcoal studio film scene with no text/logo/UI. Realistic black server right-of-center behind mint translucent glass; tactile metal,teal/purple edge light,reflective floor,hazy directional light,negative spaceleft."
+    },
+    {
+      "asset": "cinematic-server-portrait.png",
+      "mode": "built-in image_gen edit",
+      "reference": "cinematic-server-landscape.png",
+      "prompt": "Recompose matching clean studio scene into9:16portrait,server/glass lower half,negative space above,no text/logo/UI,cinematic35mmdepth andtactile lighting."
+    },
+    {
+      "asset": "cinematic-server-macro.png",
+      "mode": "built-in image_gen edit",
+      "reference": "cinematic-server-landscape.png",
+      "prompt": "Matching cinematic16:9macroinsert: oblique close-up black server corner,honeycomb vents,mintstatuslights,out-of-focusmint glass foreground,85mmshallowdepth,charcoal/teal/violetstudio,no text/logo/UI."
+    }
+  ],
+  "campaign_hook": "Don’t get hacked. Protect your data."
+}

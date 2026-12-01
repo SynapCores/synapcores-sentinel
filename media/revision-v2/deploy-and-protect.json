@@ -1,0 +1,414 @@
+{
+  "schema_version": 2,
+  "title": "SynapCores Sentinel — Deploy, protect and monitor your Linux server",
+  "audience": "Server administrators and technicians evaluating a free host-protection daemon",
+  "positioning": "Protection outcomes first; concrete deployment and configuration second; reports and next steps third. Internal proof machinery is not the headline.",
+  "voice_direction": "Warm, capable female technical guide. Natural contractions, comfortable changes in pace, a little urgency without fearmongering. Explain to one working administrator; do not read bullet lists mechanically.",
+  "disclosure": "AI-generated narration is disclosed in the video.",
+  "download_destination": "https://synapcores.com",
+  "download_destination_scope": "Brand homepage; supply the actual public release URL in the publication description. No Sentinel-specific download page has been invented.",
+  "narration_word_count": 1263,
+  "estimated_narration_minutes_at_145_wpm": 8.71,
+  "main_video_configuration_scope": "Practical production deployment and attack-specific settings. The complete 178-entry handout and prior chaptered reference remain an optional appendix.",
+  "reference_appendix": "media/production/configuration-reference.html",
+  "production_rules": [
+    "Use real Linux footage for actual applied blocking; label an isolated test as such.",
+    "Do not substitute Mac dry-run captures for Linux enforcement.",
+    "Operator command cards are instructions, not fabricated terminal transcripts.",
+    "Do not deploy example placeholder ranges. The runbook validates a real management CIDR.",
+    "Model/fleet/feeds are optional; core deterministic protection works without them.",
+    "Public decoys need deliberate isolated-interface exposure; the dashboard stays loopback-only.",
+    "Keep baseline100 blocking distinct from80-point error-scan notifications."
+  ],
+  "scenes": [
+    {
+      "id": "deploy-01",
+      "title": "Protect the server you already run",
+      "eyebrow": "PROTECT YOUR LINUX SERVER",
+      "bullets": [
+        "Repeated SSH password guesses",
+        "Common web exploit probes",
+        "Abuse directed at your decoys",
+        "A clear view of what was blocked"
+      ],
+      "narration": "Your server is online all day. So are password guesses, opportunistic scans, and requests hunting for exposed files. SynapCores Sentinel helps you spot those sources and cut off attacks that match your protection rules. This walkthrough shows you how to install it, configure the protection, turn on Linux blocking, and see the results.",
+      "visual_hint": "linux-protection-overview",
+      "capture_key": "linux-protection-overview",
+      "workflow_steps": [
+        "Install on Linux",
+        "Connect trusted logs",
+        "Arm reviewed policy",
+        "See applied responses"
+      ]
+    },
+    {
+      "id": "deploy-02",
+      "title": "What protection looks like",
+      "eyebrow": "ATTACK → RULE → TEMPORARY BLOCK",
+      "bullets": [
+        "Read trusted SSH and NGINX logs",
+        "Match the configured attack pattern",
+        "Temporarily block the source IP",
+        "Keep your management access exempt"
+      ],
+      "narration": "Here's the simple version. An attacker repeatedly fails SSH logins. Sentinel reads your trusted server log, reaches the threshold you've chosen, and asks its Linux helper to block that source. The block expires automatically. You can open the dashboard and see the source, the trigger, and whether the block was actually applied.",
+      "visual_hint": "linux-applied-block",
+      "capture_key": "linux-applied-block",
+      "workflow_steps": [
+        "Repeated SSH failures",
+        "Rule threshold reached",
+        "Temporary source block",
+        "Outcome appears in report"
+      ]
+    },
+    {
+      "id": "deploy-03",
+      "title": "Choose the right Linux build",
+      "eyebrow": "INSTALL",
+      "bullets": [
+        "Kernel blocking requires Linux",
+        "ARM64 bundle: glibc 2.39 or newer",
+        "Other targets: build from source"
+      ],
+      "narration": "First, choose the right build. The supplied Linux bundle is for ARM64 and requires glibc two point thirty-nine or newer. For another architecture or an older distribution, build the source on your target system. macOS can run the console and decoys, but it won't perform nftables blocking. We're deploying protection on Linux here.",
+      "visual_hint": "Branded practical workflow card; operator commands are reference instructions, not invented console output.",
+      "code": "uname -m\nldd --version\n# Source build, if required:\ncargo build --workspace --release --locked"
+    },
+    {
+      "id": "deploy-04",
+      "title": "Install the three programs",
+      "eyebrow": "INSTALL",
+      "bullets": [
+        "sentineld observes and decides",
+        "sentinel-enforcer applies Linux blocks",
+        "sentinelctl handles setup and reports"
+      ],
+      "narration": "The package gives you three programs. The daemon watches activity. The enforcer handles firewall changes. The command-line tool helps with setup and reports. Install the binaries, then create a dedicated service account and private state directories using the included runbook. The monitoring daemon doesn't need to run as root.",
+      "visual_hint": "Branded practical workflow card; operator commands are reference instructions, not invented console output.",
+      "code": "sudo install -m 0755 bin/sentineld \\\n  bin/sentinelctl bin/sentinel-enforcer /usr/local/bin/"
+    },
+    {
+      "id": "deploy-05",
+      "title": "Let the first scan show you the host",
+      "eyebrow": "FIRST RUN",
+      "bullets": [
+        "Discover the platform and readable logs",
+        "Review local listeners and findings",
+        "Generate a private starter profile",
+        "Leave hardening pending"
+      ],
+      "narration": "Now run setup. It discovers the local platform, available log sources, listeners, and settings it can inspect. You'll get a private profile and a host-hardening proposal. Read the findings before changing anything. A missing permission is shown as an unknown check. Starting the daemon doesn't silently approve a lockdown.",
+      "visual_hint": "linux-first-run-console",
+      "code": "sudo -u sentineld sentinelctl setup \\\n  --state-dir /var/lib/sentineld --no-prompt",
+      "capture_key": "linux-first-run-console"
+    },
+    {
+      "id": "deploy-06",
+      "title": "Protect your own way back in",
+      "eyebrow": "CONFIGURE MANAGEMENT ACCESS",
+      "bullets": [
+        "Use your real management or VPN CIDR",
+        "Exempt monitoring and approved operators",
+        "Never deploy documentation test addresses"
+      ],
+      "narration": "Before you arm blocking, protect your management connection. Add your actual VPN or administrator source range to the allowlist. Include monitoring systems that must stay reachable. The runbook asks for a real range and rejects documentation addresses. Don't copy an example IP into production and assume it protects you.",
+      "visual_hint": "Branded practical workflow card; operator commands are reference instructions, not invented console output.",
+      "code": "allowlist = [\"YOUR_REAL_MANAGEMENT_CIDR\"]\nshared_sources = []\n# Replace the placeholder before validation.",
+      "production_notes": "Display as an operator replacement field, not a ready-to-run profile. The runbook provides validated input handling."
+    },
+    {
+      "id": "deploy-07",
+      "title": "Turn SSH failures into a usable signal",
+      "eyebrow": "CONFIGURE SSH PROTECTION",
+      "bullets": [
+        "Use the unit your SSH server actually runs",
+        "Grant the service read access to the journal",
+        "Watch new logins, not an old backlog"
+      ],
+      "narration": "Point Sentinel at the journal unit your SSH service actually uses. On this Ubuntu example, that's ssh dot service. The service account gets journal read access through its groups. If your distribution uses a different unit, change the configuration. Check the sensor row in the dashboard so you know those login failures are reaching Sentinel.",
+      "visual_hint": "linux-sensor-config",
+      "code": "[[sensors]]\nkind = \"journald\"\nunits = [\"ssh.service\"]\nparser = \"ssh\"",
+      "capture_key": "linux-sensor-config"
+    },
+    {
+      "id": "deploy-08",
+      "title": "Connect the web server you want to protect",
+      "eyebrow": "CONFIGURE WEB PROTECTION",
+      "bullets": [
+        "Read the trusted NGINX access log",
+        "Record the actual connection peer",
+        "Recognize exploit-path probes",
+        "Review proxy and shared-source identity"
+      ],
+      "narration": "For a web server, add its trusted NGINX access log. Sentinel recognizes patterns such as exposed environment files, repository paths, and traversal probes, then acts on the source according to policy. It sees the request through the server log; it isn't an inline web application firewall. Behind a proxy, review client identity before enabling blocks.",
+      "visual_hint": "linux-web-sensor",
+      "code": "[[sensors]]\nkind = \"file_tail\"\npath = \"/var/log/nginx/access.log\"\nparser = \"nginx\"\nfrom_start = false",
+      "capture_key": "linux-web-sensor"
+    },
+    {
+      "id": "deploy-09",
+      "title": "Set the response you actually want",
+      "eyebrow": "CONFIGURE BLOCKING",
+      "bullets": [
+        "Five SSH failures within 60 seconds",
+        "Initial block: 600 seconds",
+        "Cap escalation and block rate",
+        "Error-scan alerts need a deliberate policy choice"
+      ],
+      "narration": "Start with an understandable policy. Five SSH failures within sixty seconds can trigger an initial ten-minute block. Repeat offenders can receive longer blocks, up to your cap. A global budget limits new block attempts. With this profile, error-scan bursts are flagged for review; they don't automatically cross the blocking threshold just because they occurred.",
+      "visual_hint": "Branded practical workflow card; operator commands are reference instructions, not invented console output.",
+      "code": "[policy]\nssh_failures = 5\nblock_score = 100\nbase_ttl_secs = 600\nmax_ttl_secs = 86400\nmax_blocks_per_minute = 200"
+    },
+    {
+      "id": "deploy-10",
+      "title": "Use a decoy without running old Apache",
+      "eyebrow": "OPTIONAL DECEPTION",
+      "bullets": [
+        "Apache-style responses attract probing",
+        "No uploaded attacker code is executed",
+        "Bound connections, request size and time",
+        "Publish a decoy only on an intended isolated interface"
+      ],
+      "narration": "You can also run an HTTP decoy that presents an older Apache identity. It records probing without installing that old server or executing attacker uploads. Limits bound connection work, bytes, and session time. The default loopback address is for local use. To attract outside probes, deliberately place the decoy on an appropriate isolated interface.",
+      "visual_hint": "linux-decoy-response",
+      "code": "[[honeypots]]\nname = \"web-decoy\"\nprotocol = \"http\"\nbind = \"127.0.0.1:8088\"\npublic_bind = false",
+      "capture_key": "linux-decoy-response"
+    },
+    {
+      "id": "deploy-11",
+      "title": "Keep firewall authority separate",
+      "eyebrow": "INSTALL THE SERVICE PROFILE",
+      "bullets": [
+        "Root owns the production configuration",
+        "The daemon can read it but cannot edit it",
+        "The enforcer keeps its own private cache"
+      ],
+      "narration": "Make the reviewed production configuration root-owned and readable by the service group. Keep the daemon's working state private to its account, and the enforcer's cache private to root. This separation matters: the process parsing incoming activity shouldn't be able to rewrite the privileged firewall policy it relies on.",
+      "visual_hint": "Branded practical workflow card; operator commands are reference instructions, not invented console output.",
+      "code": "sudo install -o root -g sentineld -m 0640 \\\n  sentineld-production.toml /etc/sentineld/config.toml\nsudo -u sentineld sentineld --check-config \\\n  --config /etc/sentineld/config.toml"
+    },
+    {
+      "id": "deploy-12",
+      "title": "Install the services, then start in dry-run",
+      "eyebrow": "DEPLOY",
+      "bullets": [
+        "Use the supplied systemd units",
+        "Set the enforcer’s allowed service UID",
+        "Start the monitoring daemon first",
+        "Keep mode = \"dry-run\" for review"
+      ],
+      "narration": "Install the supplied systemd units and replace the enforcer template's UID placeholder with the numeric ID of your new service account. Start the daemon in dry-run first. The enforcer requires enforce mode, so you don't start it at this stage. Check service logs and the local console for missing permissions or sensor failures.",
+      "visual_hint": "linux-service-start",
+      "code": "id -u sentineld\nsudo systemctl daemon-reload\nsudo systemctl enable --now sentineld\nsudo journalctl -u sentineld -n 30 --no-pager",
+      "capture_key": "linux-service-start"
+    },
+    {
+      "id": "deploy-13",
+      "title": "Check the traffic before you block it",
+      "eyebrow": "REVIEW DRY-RUN",
+      "bullets": [
+        "Are the expected sensors active?",
+        "Are operator and monitoring sources exempt?",
+        "Do proposed blocks match the activity?"
+      ],
+      "narration": "Spend this review looking at your real traffic. Are SSH and web sensors active? Are your administrator, monitoring, and shared sources handled correctly? A would-block action shows you what the policy would do. It doesn't mean the firewall dropped a packet. Tune the profile here, while the response is still simulated.",
+      "visual_hint": "linux-dashboard-dryrun",
+      "capture_key": "linux-dashboard-dryrun",
+      "workflow_steps": [
+        "Check sensor health",
+        "Review proposed actions",
+        "Confirm protected sources",
+        "Tune before enforcing"
+      ]
+    },
+    {
+      "id": "deploy-14",
+      "title": "Arm Linux protection deliberately",
+      "eyebrow": "TURN ON ENFORCEMENT",
+      "bullets": [
+        "Stop the daemon before changing the mode",
+        "Set mode = \"enforce\" in the root-owned profile",
+        "Start and check the enforcer socket",
+        "Start the daemon against the same profile"
+      ],
+      "narration": "When the profile is right, stop the daemon, change the shared configuration to enforce mode, and validate it again. Start the enforcer and wait for its socket, then start the daemon. Both services must read the same root-owned profile. The runbook includes the exact commands and a bounded readiness check.",
+      "visual_hint": "linux-arm-protection",
+      "code": "sudo systemctl stop sentineld\nsudoedit /etc/sentineld/config.toml\n# Set mode = \"enforce\", then validate.\nsudo systemctl enable --now sentinel-enforcer\n# Check the socket before starting the daemon.\nsudo systemctl start sentineld",
+      "capture_key": "linux-arm-protection"
+    },
+    {
+      "id": "deploy-15",
+      "title": "Watch a repeated login attack get blocked",
+      "eyebrow": "PROTECTION IN ACTION",
+      "bullets": [
+        "Five failed SSH logins from the test client",
+        "The source reaches the rule threshold",
+        "Linux drops that source’s subsequent traffic",
+        "Approved control traffic stays available"
+      ],
+      "narration": "Here's the result you came for. In an isolated test, this client fails SSH authentication five times. Sentinel identifies the repeated failures and the enforcer adds an expiring block. Further traffic from that client is dropped, while the approved control client still connects. Run the included namespace lab before relying on this behavior in production.",
+      "visual_hint": "linux-ssh-attack-and-block",
+      "code": "sudo bash scripts/linux-netns-validation.sh \\\n  --skip-build --bin-dir /usr/local/bin",
+      "capture_key": "linux-ssh-attack-and-block",
+      "production_notes": "Use actual isolated Linux demonstration footage. Do not portray Mac dry-run or an HTTP error as an actual packet drop."
+    },
+    {
+      "id": "deploy-16",
+      "title": "See who was blocked, and why",
+      "eyebrow": "VIEW THE REPORTS",
+      "bullets": [
+        "Source IP and triggering rule",
+        "Sensor health and latest activity",
+        "Proposed action versus confirmed applied block",
+        "Failures and telemetry losses stay visible"
+      ],
+      "narration": "Open the report to answer the practical questions. Which source was involved? Which rule fired? Did the block succeed, or did enforcement fail? Look for confirmed applied blocks when you're checking protection. Sensor errors and lost activity are visible too, so a quiet screen isn't automatically treated as a healthy server.",
+      "visual_hint": "linux-applied-report",
+      "code": "http://127.0.0.1:9789/report\nhttp://127.0.0.1:9789/api/report\nhttp://127.0.0.1:9789/metrics",
+      "capture_key": "linux-applied-report"
+    },
+    {
+      "id": "deploy-17",
+      "title": "Keep shared networks from becoming collateral damage",
+      "eyebrow": "TUNE FOR YOUR USERS",
+      "bullets": [
+        "Put shared office or proxy ranges in shared_sources",
+        "Treat their rate-limit action as advisory",
+        "Review thresholds against normal traffic"
+      ],
+      "narration": "A busy office, proxy, or shared customer gateway can put many people behind one address. Add those ranges to shared sources. Sentinel recommends rate limiting for them instead of automatically blocking everyone. That recommendation is advisory for your real service; your proxy or application still needs its own rate-limit configuration.",
+      "visual_hint": "Branded practical workflow card; operator commands are reference instructions, not invented console output.",
+      "code": "shared_sources = [\"YOUR_REAL_SHARED_CIDR\"]\n# Replace with a reviewed real range, or leave []."
+    },
+    {
+      "id": "deploy-18",
+      "title": "Apply host hardening only after review",
+      "eyebrow": "OPTIONAL APPROVED LOCKDOWN",
+      "bullets": [
+        "Review the exact proposed plan",
+        "Keep tested recovery access",
+        "Approve by the displayed plan ID",
+        "Retain the rollback manifest"
+      ],
+      "narration": "IP blocking and host hardening are separate decisions. If discovery proposes supported sysctl or SSH changes, inspect the exact plan. SSH changes require the supported service layout and a tested non-root key. Approve only the plan you've reviewed, keep recovery access, and retain the returned rollback manifest. Nothing in this walkthrough approves a plan for you.",
+      "visual_hint": "linux-hardening-review",
+      "code": "sudo -u sentineld sentinelctl lockdown show \\\n  --plan /var/lib/sentineld/lockdown-plan.json",
+      "capture_key": "linux-hardening-review"
+    },
+    {
+      "id": "deploy-19",
+      "title": "Add known-bad source lists when you need them",
+      "eyebrow": "OPTIONAL THREAT FEEDS",
+      "bullets": [
+        "Enable reviewed feeds in the root-owned profile",
+        "Use HTTPS and publisher refresh limits",
+        "The enforcer fetches its kernel lists independently"
+      ],
+      "narration": "Threat feeds add another layer: block sources already present on the lists you've chosen. Enable them in the root-owned profile after reviewing the source and publisher limits. In enforce mode, the helper fetches its own kernel feeds. Our starter runbook leaves feeds off during dry-run, avoiding a second immediate publisher fetch when you arm protection.",
+      "visual_hint": "linux-feed-status",
+      "code": "[intel]\nenabled = true\n# Add reviewed [[intel.feeds]] entries.\n# See deployment-runbook.md for a complete example.",
+      "capture_key": "linux-feed-status"
+    },
+    {
+      "id": "deploy-20",
+      "title": "Add triage and a fleet without making them prerequisites",
+      "eyebrow": "OPTIONAL SCALE-UP",
+      "bullets": [
+        "Connect an authenticated SynapCores engine",
+        "Keep model-driven blocking off until qualified",
+        "Enroll fleet hosts with separate identities"
+      ],
+      "narration": "The core rule path doesn't need a model to keep working. Add an authenticated SynapCores engine when you want help classifying ambiguous activity. Leave model-driven blocking off until you've qualified that model. For multiple servers, enroll separate fleet identities to collect host activity centrally and share reviewed, signed recommendations under each receiver's policy.",
+      "visual_hint": "Branded practical workflow card; operator commands are reference instructions, not invented console output.",
+      "code": "[triage]\nenabled = true\nauto_block = false\n# Configure [synapcores] with your own private token.\n# Fleet enrollment is separate from local protection."
+    },
+    {
+      "id": "deploy-21",
+      "title": "Reach the console securely from your workstation",
+      "eyebrow": "REMOTE ADMINISTRATION",
+      "bullets": [
+        "The current dashboard has no built-in login",
+        "Keep the backend on loopback",
+        "Use an approved SSH tunnel or authenticated HTTPS gateway"
+      ],
+      "narration": "For remote viewing, keep the dashboard private. The current version has no built-in web login. Use your approved SSH account to forward the matching loopback port, then open the local URL on your workstation. A shared browser address needs a separately authenticated HTTPS gateway. Don't publish port nine seven eight nine directly.",
+      "visual_hint": "linux-remote-console",
+      "code": "ssh -N -T -o ExitOnForwardFailure=yes \\\n  -L 127.0.0.1:9789:127.0.0.1:9789 \\\n  approved-user@your-server",
+      "capture_key": "linux-remote-console"
+    },
+    {
+      "id": "deploy-22",
+      "title": "Make reporting part of the daily routine",
+      "eyebrow": "OPERATE",
+      "bullets": [
+        "Current and daily HTML/JSON snapshots",
+        "Export a report from the local journal",
+        "Watch errors and archive before the spool fills"
+      ],
+      "narration": "For everyday operations, review the current report and the daily snapshots under the state directory. You can also export a standalone report with the command-line tool. Watch sensor and enforcement errors, and plan archiving before the local spool fills. A report is useful when it tells you what needs attention without making you reconstruct the whole incident.",
+      "visual_hint": "linux-report-export",
+      "code": "sudo -u sentineld sentinelctl report \\\n  /var/lib/sentineld/audit.jsonl \\\n  --output /var/lib/sentineld/manual-report",
+      "capture_key": "linux-report-export"
+    },
+    {
+      "id": "deploy-23",
+      "title": "Use the complete settings reference when you need it",
+      "eyebrow": "ADVANCED CONFIGURATION",
+      "bullets": [
+        "This walkthrough covers the protection path",
+        "The handout explains all 178 settings and arguments",
+        "Use the reference chapters for advanced tuning"
+      ],
+      "narration": "You don't need to memorize every setting to get started. Use the profile we've configured, then turn to the complete reference when you need advanced tuning. The companion handout explains all one hundred and seventy-eight runtime, command-line, help, and environment entries. The longer reference walkthrough remains available separately, instead of interrupting this deployment story.",
+      "visual_hint": "Branded practical workflow card; operator commands are reference instructions, not invented console output.",
+      "code": "Companion: configuration-reference.html\nFull settings reference: 178 entries\nAdvanced reference walkthrough: separate appendix"
+    },
+    {
+      "id": "deploy-24",
+      "title": "Get your server under a clear protection policy",
+      "eyebrow": "GET YOUR FREE COPY",
+      "bullets": [
+        "Download the free Sentinel release bundle",
+        "Start in dry-run and protect your management access",
+        "Enable Linux blocks after review",
+        "Keep the reports in your operating routine"
+      ],
+      "narration": "That's the path: install, connect the right logs, protect your own access, review the policy, and arm Linux blocking. Then use the reports to keep control of the response. Get your free copy of SynapCores Sentinel and start with a server you can inspect and a protection policy you can explain. Visit SynapCores dot com.",
+      "visual_hint": "Branded practical workflow card; operator commands are reference instructions, not invented console output.",
+      "workflow_steps": [
+        "Get your free copy",
+        "Connect the right logs",
+        "Test a source block",
+        "Review the report"
+      ],
+      "end_card": true
+    }
+  ],
+  "validation": {
+    "reviewed_against_current_sources": true,
+    "profile_parsed_by_python_tomllib": true,
+    "profile_checked_by_actual_sentineld_binary": [
+      "dry-run",
+      "enforce"
+    ],
+    "management_cidr_rejection_fixtures": [
+      "IPv4 /0",
+      "all three IPv4 TEST-NET ranges",
+      "IPv6 documentation range"
+    ],
+    "host_configuration_changes": false,
+    "runtime_started_for_this_review": false,
+    "network_requests": false,
+    "source_files": [
+      "crates/sentinel-core/src/lib.rs",
+      "crates/sentinel-core/src/features.rs",
+      "crates/sentinel-detect/src/lib.rs",
+      "crates/sentinel-sensors/src/lib.rs",
+      "crates/sentinel-enforce/src/main.rs",
+      "crates/sentinel-enforce/src/authority.rs",
+      "crates/sentinelctl/src/main.rs",
+      "deploy/sentineld.service",
+      "deploy/sentinel-enforcer.service"
+    ]
+  }
+}

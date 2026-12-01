@@ -1,0 +1,297 @@
+{
+  "schema_version": 1,
+  "claim_policy": "Recorded results support only their stated source/binary/platform/scenario. No unqualified promises of prevention, unlimited capacity, model accuracy, hardware trust or built-in remote authentication.",
+  "source_root": "/Users/workcomputer/IP/Galileo",
+  "claims": [
+    {
+      "id": "first_run",
+      "claim": "First run creates private configuration and local environment/lockdown reports; automatic profiles start dry-run.",
+      "status": "implemented",
+      "evidence_files": [
+        "README.md",
+        "docs/FIRST_RUN.md",
+        "docs/onboarding-validation-results.json"
+      ],
+      "limit": "Local configuration checks are not a complete CVE/package assessment; unknown checks remain unknown."
+    },
+    {
+      "id": "sensors",
+      "claim": "Trusted SSH/nginx/journald and normalized JSON observations feed bounded deterministic detection.",
+      "status": "implemented",
+      "evidence_files": [
+        "crates/sentinel-sensors/src/lib.rs",
+        "crates/sentinel-detect/src/lib.rs"
+      ],
+      "limit": "No supported file/journal log sensor was auto-detected on the demonstrated Mac; its active sensors are the two decoys."
+    },
+    {
+      "id": "rules",
+      "claim": "The default SSH threshold is five failures in 60 seconds, with a 600-second base TTL and capped repeat escalation.",
+      "status": "implemented",
+      "evidence_files": [
+        "crates/sentinel-core/src/lib.rs",
+        "crates/sentinel-detect/src/lib.rs"
+      ],
+      "limit": "Rule thresholds are configurable; dry-run proposes an action rather than applying a block."
+    },
+    {
+      "id": "policy_guards",
+      "claim": "Allowlist/shared-source/verified-evidence/TTL/global-attempt checks constrain responses.",
+      "status": "implemented_and_tested",
+      "evidence_files": [
+        "docs/SECURITY_REVIEW.md",
+        "docs/linux-validation-results.json",
+        "docs/triage-policy-validation-results.json"
+      ],
+      "limit": "Shared-source rate_limit is advisory; it is not a transparent host-wide traffic shaper."
+    },
+    {
+      "id": "apache",
+      "claim": "Every emitted HTTP decoy response uses Apache/2.2.22 (Unix); root GET/HEAD and errors use constant legacy-style pages.",
+      "status": "implemented_and_tested",
+      "evidence_files": [
+        "docs/DDOS.md",
+        "docs/flood-validation-results.json"
+      ],
+      "limit": "The facade is Rust code, not a vulnerable Apache installation. Overload can close a connection without sending an HTTP reply."
+    },
+    {
+      "id": "honeypot_scope",
+      "claim": "HTTP decoys and generic TCP banner decoys collect bounded observation metadata without executing attacker code.",
+      "status": "implemented",
+      "evidence_files": [
+        "docs/DDOS.md",
+        "crates/sentinel-honeypot/src/lib.rs"
+      ],
+      "limit": "TCP banner decoys do not implement full SSH authentication. Public binds require deliberate configuration."
+    },
+    {
+      "id": "redaction",
+      "claim": "Sensitive bodies/credentials/cookies/authorization/query strings are excluded from retained normalized evidence and reports.",
+      "status": "implemented_and_tested",
+      "evidence_files": [
+        "docs/REPORTS.md",
+        "scripts/validate.py",
+        "docs/validation-results.json"
+      ],
+      "limit": "Source IP is an observed endpoint, not verified personal identity."
+    },
+    {
+      "id": "flood",
+      "claim": "A fixed 1,000-client loopback drill preserved independent-source service and post-flood recovery.",
+      "status": "recorded_local_validation",
+      "evidence_files": [
+        "docs/flood-validation-results.json",
+        "docs/linux-flood-validation-results.json"
+      ],
+      "limit": "This is not an Internet-scale bandwidth or requests-per-second claim. Uplink saturation requires upstream protection."
+    },
+    {
+      "id": "feeds",
+      "claim": "Automatic profiles enable Spamhaus DROP IPv4/IPv6 and blocklist.de. Bounded TLS acquisition, validation, conditional requests, optional SHA-256/Ed25519 authentication and private last-known-good caches are supported.",
+      "status": "implemented_and_tested",
+      "evidence_files": [
+        "docs/THREAT_FEEDS.md",
+        "docs/feed-validation-results.json",
+        "docs/linux-feed-validation-results.json"
+      ],
+      "limit": "Publisher licensing, attribution, cooldowns and trust still apply. Domain indicators support scoring observations, not kernel DNS-name enforcement."
+    },
+    {
+      "id": "feed_authority",
+      "claim": "The privileged enforcer independently fetches kernel feeds from root-controlled configuration/cache and refuses raw bulk-feed IPC.",
+      "status": "recorded_linux_packet_validation",
+      "evidence_files": [
+        "docs/linux-feed-validation-results.json",
+        "docs/SECURITY_REVIEW.md"
+      ],
+      "limit": "Only enforcer-owned timed sets and rules are changed. Cache recovery preserves absolute expiry through outage and restart."
+    },
+    {
+      "id": "triage",
+      "claim": "SynapCores SQL AGENT_RUN and optional constrained GENERATE process bounded, coalesced, durable incidents and return closed typed verdicts.",
+      "status": "implemented_and_native_integration_tested",
+      "evidence_files": [
+        "docs/TRIAGE.md",
+        "docs/native-triage-validation-results.json"
+      ],
+      "limit": "The tiny native model misclassified scan evidence; functional integration is not production classification qualification."
+    },
+    {
+      "id": "triage_policy",
+      "claim": "Model blocking defaults off. Optional actions need an eligible recommendation, acceptable age and confidence, and the full local policy.",
+      "status": "implemented_and_adversarially_tested",
+      "evidence_files": [
+        "crates/sentineld/src/response_policy.rs",
+        "docs/triage-policy-validation-results.json"
+      ],
+      "limit": "Models cannot execute commands, select arbitrary targets, lift blocks or automatically block subnets."
+    },
+    {
+      "id": "triage_durability",
+      "claim": "Model dispositions commit before response. Old-verdict replay does not repeat enforcement, and a full audit spool does not reserve a nonexistent active block.",
+      "status": "recorded_process_validation",
+      "evidence_files": [
+        "docs/triage-policy-validation-results.json",
+        "docs/linux-triage-policy-validation-results.json"
+      ],
+      "limit": "At-most-once intent handling can omit an action if a crash occurs between commit and dispatch; it is not an exactly-once firewall effect."
+    },
+    {
+      "id": "fleet_trust",
+      "claim": "Mutual TLS, explicit certificate pins and roles bind agents to their own hash-chain append operations; administrators may read and recommend.",
+      "status": "recorded_multiprocess_validation",
+      "evidence_files": [
+        "docs/FLEET.md",
+        "docs/linux-fleet-validation-results.json"
+      ],
+      "limit": "Provisioning creates profiles and identities, not an installed service. CA and signing secrets must not be distributed to agents."
+    },
+    {
+      "id": "fleet_recovery",
+      "claim": "The actual hub/two-agent test recovered 31/31 and 11/11 records, maintained remote anchors and exercised quorum and protected-source gates.",
+      "status": "recorded_multiprocess_validation",
+      "evidence_files": [
+        "docs/linux-fleet-validation-results.json"
+      ],
+      "limit": "Cross-host automatic action is opt-in and requires fresh locally verified evidence plus the receiving host’s policy."
+    },
+    {
+      "id": "tpm",
+      "claim": "The external TPM2 RSA-PSS signing interface has actual TLS fixture coverage.",
+      "status": "interface_fixture_tested",
+      "evidence_files": [
+        "docs/FLEET.md",
+        "docs/SECURITY_REVIEW.md"
+      ],
+      "limit": "Physical TPM hardware and provider behavior have not been qualified."
+    },
+    {
+      "id": "nft",
+      "claim": "The real Linux IPv4/IPv6 test proved packet drops, protected control traffic, non-shortening TTLs and kernel recovery after both processes were killed with SIGKILL.",
+      "status": "recorded_linux_packet_validation",
+      "evidence_files": [
+        "docs/linux-validation-results.json",
+        "docs/linux-test-logs/release-netns.log"
+      ],
+      "limit": "The demonstration Mac does not perform nftables enforcement. The recorded Linux release is ARM64 and requires glibc 2.39 or later."
+    },
+    {
+      "id": "lockdown",
+      "claim": "Exact plan approval, current preimages, qualified SSH service metadata, operator-key confirmation, private backups and postimage-aware rollback constrain hardening.",
+      "status": "implemented_fixture_tested",
+      "evidence_files": [
+        "docs/FIRST_RUN.md",
+        "crates/sentinel-discovery/src/lib.rs"
+      ],
+      "limit": "The live VM proof covered application and rollback of 11 sysctl controls only. No SSH authentication changes were applied."
+    },
+    {
+      "id": "lockdown_live",
+      "claim": "A disposable Ubuntu VM changed and restored 11 selected sysctl values exactly.",
+      "status": "recorded_live_vm_transaction",
+      "evidence_files": [
+        "docs/linux-lockdown-validation-results.json"
+      ],
+      "limit": "This earlier debug-build proof predates final SSH qualification/main-policy changes; the sysctl mutation logic was unchanged."
+    },
+    {
+      "id": "audit",
+      "claim": "A bounded fsynced SHA-256 hash-chain journal, single-writer lock, poisoned-write protection and separately trusted heads support verifiable evidence.",
+      "status": "implemented_and_tested",
+      "evidence_files": [
+        "docs/SECURITY_REVIEW.md",
+        "crates/sentinel-store/src/lib.rs"
+      ],
+      "limit": "Root compromise can rewrite local history. Preserve independent heads or anchors. Disk caps require deliberate archiving."
+    },
+    {
+      "id": "sql_recovery",
+      "claim": "The authenticated SynapCores 2.5.1-ce adapter test recovered 23 unique audit records after outage/restart with zero duplicate IDs.",
+      "status": "recorded_live_engine_validation",
+      "evidence_files": [
+        "docs/synapcores-validation-results.json"
+      ],
+      "limit": "The storage contract test does not qualify model accuracy or all future engine versions."
+    },
+    {
+      "id": "reporting",
+      "claim": "Read-only HTML/JSON dashboards, metrics/readiness, private current and daily standalone exports, and offline verified-audit reports are supported.",
+      "status": "implemented_and_process_tested",
+      "evidence_files": [
+        "docs/REPORTS.md",
+        "docs/onboarding-validation-results.json"
+      ],
+      "limit": "There is no built-in login, account system, access role or TLS listener. Runtime counters have explicit process and replay scope."
+    },
+    {
+      "id": "operator_cli",
+      "claim": "Supported commands include setup, scan, lockdown show/apply/rollback, report, feeds, fleet provision/status/recommend, check-config, verify-audit, status, mine, replay and advisory triage.",
+      "status": "implemented",
+      "evidence_files": [
+        "crates/sentinelctl/src/main.rs"
+      ],
+      "limit": "Approval and backend credential requirements still apply. Manual triage is advisory."
+    },
+    {
+      "id": "remote_access",
+      "claim": "Approved SSH forwarding or a reviewed HTTPS gateway with SSO/MFA can provide authenticated remote viewing without a public backend bind.",
+      "status": "documented_deployment_architecture",
+      "evidence_files": [
+        "docs/REMOTE_ACCESS.md"
+      ],
+      "limit": "No tunnel, public gateway or identity provider was deployed here. VPN membership alone does not expose remote loopback. Host, Origin and HTTP/1.1 guard requirements apply."
+    },
+    {
+      "id": "deployment",
+      "claim": "Provided Linux systemd templates separate privileges and apply process resource limits.",
+      "status": "templates_provided",
+      "evidence_files": [
+        "deploy/sentineld.service",
+        "deploy/sentinel-enforcer.service"
+      ],
+      "limit": "Operators must review UIDs, paths, management allowlists, root-owned configuration and the deployment environment before production."
+    },
+    {
+      "id": "acceptance",
+      "claim": "The recorded qualified version 0.2 source passed 109 Rust tests on each tested platform and six portable workflows, plus separate Linux packet labs.",
+      "status": "recorded_release_validation",
+      "evidence_files": [
+        "docs/macos-build-validation-results.json",
+        "docs/linux-validation-results.json",
+        "docs/release-complete-validation-results.json"
+      ],
+      "limit": "The branding build can have different hashes. Older release hashes must not be presented as qualification of the current build."
+    },
+    {
+      "id": "dependencies",
+      "claim": "The recorded locked dependency review found zero known RustSec vulnerabilities, with no advisory ignores after remediation.",
+      "status": "recorded_dependency_review",
+      "evidence_files": [
+        "docs/security-validation-results.json"
+      ],
+      "limit": "This applies to the recorded advisory database only, not undisclosed defects. It is not an external penetration-test certificate."
+    },
+    {
+      "id": "free_copy",
+      "claim": "The owner requested a free-copy call to action and local release bundles exist.",
+      "status": "owner_requested_marketing_destination",
+      "evidence_files": [
+        "README.md",
+        "dist/sentineld-0.2.0-linux-aarch64.tar.gz",
+        "dist/sentineld-0.2.0-macos-arm64.tar.gz"
+      ],
+      "limit": "There is no verified public Sentinel-specific download URL yet. https://synapcores.com is the brand homepage until the owner approves a release destination."
+    },
+    {
+      "id": "optional_memory",
+      "claim": "Optional SynapCores memory can recall prior incidents and feedback and upsert a signature lesson through parameterized SQL.",
+      "status": "implemented_optional_backend_integration",
+      "evidence_files": [
+        "docs/TRIAGE.md",
+        "crates/sentinel-triage/src/lib.rs"
+      ],
+      "limit": "Requires appropriate backend models and permissions. Recalled text is bounded untrusted evidence, not a command or policy override; the recorded native fixture did not qualify memory retrieval quality."
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+{
+  "schema_version": 3,
+  "intent": "A new editorial product film system, replacing the prior narrated slide-deck aesthetic.",
+  "design_system": {
+    "palette": {
+      "charcoal": "#111713",
+      "ivory": "#F3F0E6",
+      "teal": "#6CE0B2",
+      "muted": "#9DAA9F",
+      "warning": "#F4B66A"
+    },
+    "brand": "Preserve the exact supplied SynapCores logo. Use its blue/purple/teal gradients only in small light accents. Never redraw or regenerate the logo.",
+    "typography": "One strong grotesk display face with large mixed-case/body contrast; mono only inside real terminals and command excerpts. Headlines usually3–7words.",
+    "composition": "Clean physical server/studio art as full-bleed cinematic background, motivated real UI and terminal closeups, restrained titles over imagery; replace ivory text-only slides.",
+    "motion": "Content-motivated cuts every5–10seconds. Short160–240ms text entrances. Gentle1.00→1.025scale on hero art; restrained push into a real UI region. Real command output may reveal in original order. No random zooming, bouncing, bouncing logos, matrix rain or glitch effects.",
+    "terminal": "Readable large mono text, a compact real source label, only4–8lines at once. Distinguish operator instructions from actual output. Use real excerpts without inventing successes. Long shell commands split only at valid continuation points.",
+    "dashboard": "Use actual captured product UI. Keep enough chrome to identify it, then focus on real counters, health rows and rule columns. A tally callout must cite actual recorded totals outside the UI, never counterfeit a UI value.",
+    "music": "Optional sparse modern instrumental bed under narration only after a licensed source is available. Keep speech primary and do not add stock cyber sirens.",
+    "voice": "Fish Audio audition first, generic licensed/purpose-built female English voice. Natural pace and intent. Narration in complete thought groups; zero forced announcer emphasis. Do not mass-record the same script again before the sample sounds right."
+  },
+  "landscape": {
+    "size": [
+      1920,
+      1080
+    ],
+    "safe_area": [
+      100,
+      80,
+      1720,
+      920
+    ],
+    "captions": "Two short lines max near the bottom; never cover a terminal result or report counter. Use a dark translucent band only when needed."
+  },
+  "vertical": {
+    "size": [
+      1080,
+      1920
+    ],
+    "safe_area": [
+      90,
+      180,
+      820,
+      1370
+    ],
+    "composition": "Recompose each shot for9:16. Do not center-crop a desktop screenshot into unreadable text. Use one real counter group/terminal result, a concise headline above and captions below. Keep important text away from the bottom320pixels and rightmost150pixels for platform UI.",
+    "captions": "Large sentence-case open captions,2lines maximum. No word-by-word karaoke."
+  },
+  "preview_12_seconds": [
+    {
+      "start_seconds": 0,
+      "end_seconds": 3.5,
+      "kind": "hero",
+      "headline": "YOUR SERVER. ALWAYS ONLINE.",
+      "subline": "SynapCores Sentinel",
+      "motion": "Slow elegant push across premium server/protection artwork; exact logo on a quiet neutral field.",
+      "narration": "Your server is always online."
+    },
+    {
+      "start_seconds": 3.5,
+      "end_seconds": 6.5,
+      "kind": "kinetic",
+      "headline": "SO ARE THE ATTACKS.",
+      "subline": "Password guesses · Web probes",
+      "motion": "Hard cut to ivory; dark phrase enters as one thought. Small two-item phrase appears after400ms.",
+      "narration": "So are the attacks."
+    },
+    {
+      "start_seconds": 6.5,
+      "end_seconds": 9.5,
+      "kind": "result",
+      "headline": "ATTACK SOURCE BLOCKED.",
+      "subline": "Approved management traffic stays connected",
+      "source_path": "media/revision-v2/captures/linux-ssh-block-demo.txt",
+      "motion": "Dark terminal, actualHTTP000thencontrolHTTP200appear in recorded order.",
+      "narration": "Sentinel blocks repeat offenders."
+    },
+    {
+      "start_seconds": 9.5,
+      "end_seconds": 12,
+      "kind": "dashboard",
+      "headline": "SEE WHAT HAPPENED.",
+      "source_path": "media/revision-v2/captures/linux-dashboard-overview.jpg",
+      "focus": "overview_counters",
+      "motion": "Cut to genuine dashboard, gentle push into3appliedblocks/0failures.",
+      "narration": "And shows you what happened."
+    }
+  ],
+  "thumbnail_specs": [
+    {
+      "id": "youtube-protect",
+      "size": [
+        1280,
+        720
+      ],
+      "headline": "PROTECT YOUR SERVER",
+      "subject": "Premium server hardware with a restrained translucent protective plane; dramatic but clean teal/charcoal lighting. No hooded hacker, no faces, no fake UI, no floating padlocks.",
+      "composition": "Single large server subject occupying right half; broad clean left area for exact large title and actual logo. Strong contrast at180pxwide.",
+      "text_elements_max": 3
+    },
+    {
+      "id": "youtube-deploy",
+      "size": [
+        1280,
+        720
+      ],
+      "headline": "DEPLOY. PROTECT. MONITOR.",
+      "subject": "Elegant close-up of server rack hardware with a warm-to-teal light transition suggesting a clear operational workflow. No pretend dashboard or unreadable terminal text.",
+      "composition": "One bold central focal point, space for a two-line title; pair with the genuine dashboard only as a deliberate readable inset.",
+      "text_elements_max": 3
+    },
+    {
+      "id": "short-protect-cover",
+      "size": [
+        1080,
+        1920
+      ],
+      "headline": "STOP REPEAT ATTACKS",
+      "subject": "Portrait composition of the same protection art, recomposed with clean central type area.",
+      "composition": "Keep title and brand in central safe zone; bottom quarter free of essential copy.",
+      "text_elements_max": 3
+    },
+    {
+      "id": "short-deploy-cover",
+      "size": [
+        1080,
+        1920
+      ],
+      "headline": "YOUR FIRST PROTECTED SERVER",
+      "subject": "Portrait composition of the deployment server artwork, recomposed with clean central type area.",
+      "composition": "Title in two or three short lines. Avoid tiny architecture strings or terminal screenshots on the cover.",
+      "text_elements_max": 3
+    }
+  ],
+  "editorial_boundaries": [
+    "No claim of all-attack protection, ransomware prevention, unlimitedDDoSresilience or identifyingAI-originattacks.",
+    "Known web probes may already reach the webserver; source blocking acts on later traffic.",
+    "FiveSSHfailures/60seconds; defaultfirstblock600seconds. LabTTL15seconds muststayvisible during the demonstration.",
+    "The first scan is a local configuration assessment. Hardening is an operator-approved step.",
+    "Main installation story is ready-to-run Linuxx86-64/ARM64 binaries. MacAppleSilicon is a separate binary; this implementation’s kernelblocker remainsLinuxonly.",
+    "No fake download endpoint, install speed guarantee or one-commandinstaller.",
+    "UseAIurgencyonce, briefly, withquietprimarysourcecredit. Never turn the video into a qualification/evidencelecture."
+  ],
+  "handout": "Complete178-entry reference remains searchableHTML/JSON; practicaldeploymentrunbook travelswithvideos.",
+  "release_before_render": "Everyadvertisedarchitecturemusthaveabuiltvalidatedartifact. Sourcecompilationisnotthenormalcustomerpath.",
+  "campaign_hook": "Don’t get hacked. Protect your data.",
+  "user_selected_style": "More cinematic"
+}

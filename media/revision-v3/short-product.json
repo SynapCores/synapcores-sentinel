@@ -1,0 +1,97 @@
+{
+  "schema_version": 3,
+  "title": "SynapCores Sentinel — Attack, Block, Report",
+  "format": "9:16",
+  "status": "creative draft; narration voice pending audition; advertised builds require actual binary validation",
+  "audience": "Server administrators, technicians, MSP operators and infrastructure owners",
+  "narration_word_count": 79,
+  "estimated_seconds_at_140_wpm": 31.3,
+  "target_seconds": 40,
+  "voice_direction": "One capable female engineer speaking to one administrator. Warm, clear and assured. Natural contractions and thought groups. Pace varies with the action. Avoid a radio announcer, dramatic sales pitch and evenly spaced sentence cadence. Pronounce SynapCores as sin-ap-cores.",
+  "scene_gap_seconds": 0.1,
+  "download_destination": "https://synapcores.com",
+  "download_destination_scope": "Verified brand homepage. Add the actual owner-approved Sentinel release download URL to the publishing description. Do not invent a Sentinel-specific endpoint.",
+  "reference_handout": "media/production/configuration-reference.html",
+  "companion_runbook": "media/revision-v3/deployment-runbook.md",
+  "production_rules": [
+    "Use ready-to-run Linux x86-64 and ARM64 release packages; matching binary must actually exist and be tested before recording availability claims.",
+    "Every shot is one idea: real product/terminal or sparse kinetic type. Do not render scenes as bullet lists or paired cards.",
+    "Commands are operator instructions unless a shot cites actual recorded output. Do not simulate command success.",
+    "Live blocking footage is the actual isolated Linux demo. The shortened15-second demo lifetime must stay visible; default lifetime is600seconds.",
+    "Keep recorded Linux outcomes distinct from optional capability explanations. Model, fleet and feed counters were not active in this lab.",
+    "Do not claim native Windows or macOS kernel blocking. The implemented nftables enforcer requires Linux.",
+    "Keep AI-generated voice disclosure in the opening/closing metadata and a quiet on-screen line.",
+    "All178configuration entries stay in the companion handout. Never narrate the option catalog."
+  ],
+  "sources": [
+    {
+      "publisher": "Microsoft Security",
+      "url": "https://www.microsoft.com/en-us/security/blog/2026/10/01/insights-from-the-2026-microsoft-digital-defense-report/",
+      "supports": "AI can accelerate and scale familiar attack workflows; no numerical growth rate or AI-origin attribution."
+    },
+    {
+      "publisher": "UK NCSC",
+      "url": "https://www.ncsc.gov.uk/collection/annual-review-2026/understanding-threat/ai-impact-cyber-threat",
+      "supports": "AI is expected to increase the speed and scale of existing techniques."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "sp01",
+      "title": "The attempts keep coming",
+      "narration": "Don’t get hacked. Protect your data. Your server is always online. So are tools guessing passwords and probing exposed files. SynapCores Sentinel watches those patterns and can temporarily block the source on Linux.",
+      "shots": [
+        {
+          "kind": "hero",
+          "headline": "DON’T GET HACKED.",
+          "weight": 1,
+          "hero_key": "server-protection",
+          "subline": "Protect your data."
+        },
+        {
+          "kind": "kinetic",
+          "headline": "SO ARE THE ATTACKS.",
+          "weight": 1,
+          "subline": "SSH guesses · Web probes"
+        }
+      ]
+    },
+    {
+      "id": "sp02",
+      "title": "Show the response",
+      "narration": "Here, five failed SSH logins trigger a block. The attacker loses access. The approved management client stays connected. Then the block expires automatically.",
+      "shots": [
+        {
+          "kind": "result",
+          "headline": "ATTACK SOURCE BLOCKED.",
+          "weight": 1,
+          "source_path": "media/revision-v2/captures/linux-ssh-block-demo.txt",
+          "excerpt": "After the fifth failure: same source retries the web service.\nHTTP 000\nAllowlisted control source stays connected:\nHTTP 200",
+          "capture_label": "Recorded Linux lab · 15s demo TTL"
+        },
+        {
+          "kind": "dashboard",
+          "headline": "SEE WHAT HAPPENED.",
+          "weight": 1,
+          "source_path": "media/revision-v2/captures/linux-dashboard-overview.jpg",
+          "focus": "overview_counters"
+        }
+      ]
+    },
+    {
+      "id": "sp03",
+      "title": "Get the free release",
+      "narration": "Download the binary for your server. Configure the policy. See the results. Get your free copy of SynapCores Sentinel at SynapCores dot com.",
+      "shots": [
+        {
+          "kind": "cta",
+          "headline": "PROTECT YOUR DATA.",
+          "weight": 1,
+          "subline": "Get your free copy · synapcores.com",
+          "platform_line": "Linux x86-64 + ARM64"
+        }
+      ]
+    }
+  ],
+  "campaign_hook": "Don’t get hacked. Protect your data."
+}

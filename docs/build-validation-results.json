@@ -1,0 +1,52 @@
+{
+  "version": "0.2.0",
+  "built_at_utc": "2026-12-01T04:31:20.847368+00:00",
+  "rust_toolchain": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+  "source_manifest_sha256": "f78b61b740c1e6159da9e0239951c6192a8f36b2ddee3060c3da44006105ad74",
+  "macos_release": {
+    "sentineld": "21eeeee3724bacebabf704608eb0ff97c45d5ee8e23876ae8f5b44a2ea89f322",
+    "sentinelctl": "f0a0c01e869c8dbd32e5077d552a9be314d728c5991a4cbd6465e653f0568c69",
+    "sentinel-enforcer": "6d4870a65bfffc70892fe37423ba1293d958b6588734afda39ca7f46bf3e04ac"
+  },
+  "linux_release": {
+    "sentineld": "d067350ef3d2eaad57ed0f1ebe67a695c2585dd8f935f39fcaf4de6390b08d42",
+    "sentinel-enforcer": "ce7797ed1788c1537dcb9b23d3cfbe117b9c654c79d0225cbe7c44a89a8c4ef4",
+    "sentinelctl": "10d31c1fea2af6b489255c3242eb469e2e900336788646e899ffaf743a3e3ca0"
+  },
+  "linux_distribution": "Ubuntu 24.04.4 LTS",
+  "linux_kernel": "6.8.0-117-generic",
+  "linux_minimum_glibc": "2.39",
+  "validation": {
+    "unit_and_socket_tests_per_platform": 109,
+    "macos_tests": "passed",
+    "linux_tests": "passed",
+    "rustfmt_and_strict_clippy": "passed on both",
+    "portable_suites": 6,
+    "portable_normal_events": 10084,
+    "portable_normal_drops": 0,
+    "real_ipv4_ipv6_drop_and_crash_expiry": "passed",
+    "signed_feed_authority_cache_and_kernel_expiry": "passed",
+    "sysctl_lockdown_and_rollback": "passed on disposable Linux VM; earlier build, unchanged sysctl logic",
+    "live_synapcores": "2.5.1-ce; 23/23 unique records recovered",
+    "native_triage": "actual engine and Qwen0.5B; plumbing passed, classifier quality unqualified",
+    "fleet": "actual mTLS hub and two agents, exact outage/restart recovery",
+    "model_durability": "commit-before-action, no repeated replay, full-spool preserves deterministic protection",
+    "flood": "1000-client bounded local workload; independent-source availability and recovery",
+    "rustsec_known_vulnerabilities": 0
+  },
+  "temporary_test_services_stopped": true,
+  "temporary_linux_vm_removed": true,
+  "limitations": [
+    "Linux package is aarch64/glibc2.39+; compile source for other targets",
+    "Uplink saturation requires upstream DDoS protection",
+    "Model-driven blocking defaults off until classification qualification",
+    "Physical TPM hardware was not qualified",
+    "No assertion of absence of undiscovered defects"
+  ],
+  "reports": [
+    "docs/release-complete-validation-results.json",
+    "docs/linux-validation-results.json",
+    "docs/SECURITY_REVIEW.md",
+    "docs/security-validation-results.json"
+  ]
+}

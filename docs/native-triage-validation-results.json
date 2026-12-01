@@ -1,0 +1,52 @@
+{
+  "passed": true,
+  "tested_at_utc": "2026-12-01T04:22:32.758563+00:00",
+  "scope": "Real native SynapCores inference via AGENT_RUN or explicit constrained GENERATE fallback; strict parsing, automatic queue and durable result; no kernel changes",
+  "listeners": "temporary loopback only",
+  "authentication_enabled": true,
+  "telemetry_enabled": false,
+  "automatic_model_downloads": false,
+  "classification_quality": "Functional integration test only. A 0.5B model is not qualified for production security classification; self-reported confidence is not calibrated accuracy.",
+  "engine": "2.5.1-ce",
+  "engine_sha256": "1fd467b84c4b4abf2c74c56338cd9dceb0a703d4e3015a83bf128a08e52059f8",
+  "model_name": "qwen2.5:0.5b",
+  "model_blobs": [
+    {
+      "sha256": "c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515",
+      "bytes": 397807936
+    }
+  ],
+  "direct_verdict": {
+    "category": "brute_force",
+    "confidence": 1.0,
+    "rationale": "The observed HTTP request is within the allowed limits and does not contain any malicious activities.",
+    "recommend": "none",
+    "ttl_secs": null,
+    "verdict": "benign"
+  },
+  "direct_method": "generate",
+  "direct_elapsed_seconds": 9.938,
+  "automatic_triage": {
+    "status": "triaged",
+    "attempts": 1,
+    "method": "generate",
+    "verdict": {
+      "category": "brute_force",
+      "confidence": 1.0,
+      "rationale": "The observed HTTP request is a simple GET request to the server at 198.51.100.3 with an HTTP method of GET, which does not indicate any malicious activity or exploitation. The source IP address and port used are consistent with typical HTTP traffic patterns. No high-risk activities were detected in this observation.",
+      "recommend": "none",
+      "ttl_secs": null,
+      "verdict": "benign"
+    },
+    "decision": {
+      "action": "notify",
+      "reason": "model recommended notification or no action; no automatic block",
+      "target": "198.51.100.3",
+      "ttl_secs": 0
+    },
+    "evidence_source": "198.51.100.3",
+    "mode": "dry-run"
+  },
+  "daemon_stopped": true,
+  "backend_stopped": true
+}

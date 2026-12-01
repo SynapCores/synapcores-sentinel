@@ -1,0 +1,25 @@
+[package]
+name = "sentinelctl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+tokio.workspace = true
+toml.workspace = true
+sha2.workspace = true
+hex.workspace = true
+sentinel-core = { path = "../sentinel-core" }
+sentinel-detect = { path = "../sentinel-detect" }
+sentinel-store = { path = "../sentinel-store" }
+sentinel-sensors = { path = "../sentinel-sensors" }
+sentinel-intel = { path = "../sentinel-intel" }
+sentinel-triage = { path = "../sentinel-triage" }
+sentinel-fleet = { path = "../sentinel-fleet" }
+sentinel-discovery = { path = "../sentinel-discovery" }
+sentinel-report = { path = "../sentinel-report" }
+sentineld = { path = "../sentineld" }

@@ -1,0 +1,1814 @@
+{
+  "schema_version": 1,
+  "product": "SynapCores Sentinel",
+  "runtime_commands": [
+    "sentineld",
+    "sentinelctl",
+    "sentinel-enforcer"
+  ],
+  "source_version": "0.2.0 workspace + dashboard branding update",
+  "default_scope_note": "Defaults below are Rust Config defaults unless noted. Configuration-free bootstrap changes state directory, selects free loopback ports, creates two HTTP decoys, enables official feeds and merges supported local sensors/management allowlist. No host hardening is automatic.",
+  "entries": [
+    {
+      "key": "mode",
+      "type": "enum",
+      "default": "dry-run",
+      "meaning": "Simulate responses first; enforce enables Linux privileged packet blocking.",
+      "constraints": "dry-run or enforce; enforce requires Linux and independent enforcer.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "state_dir",
+      "type": "path",
+      "default": "./state",
+      "meaning": "Keep private audit, queues, caches, environment and reports.",
+      "constraints": "Automatic startup selects XDG/HOME private state instead; CLI may override.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "enforcer_socket",
+      "type": "path",
+      "default": "/run/sentineld/enforcer.sock",
+      "meaning": "Connect detector to the independently authorized local enforcer.",
+      "constraints": "Deployment template uses /run/sentinel-enforcer/enforcer.sock; match both processes.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "max_spool_bytes",
+      "type": "integer bytes",
+      "default": 67108864,
+      "meaning": "Cap the complete local audit journal, including acknowledged history.",
+      "constraints": "4096..1073741824; archive deliberately before full; not an automatic retention period.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "queue_capacity",
+      "type": "integer",
+      "default": 16384,
+      "meaning": "Bound incoming event and audit buffering during bursts.",
+      "constraints": "1..65536; overload loss is counted, not silently hidden.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "metrics_bind",
+      "type": "socket address",
+      "default": "127.0.0.1:9789",
+      "meaning": "Bind local dashboard, report JSON, metrics and readiness endpoint.",
+      "constraints": "Loopback only; complete browser Host port must match; no built-in login.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "allowlist",
+      "type": "array of CIDRs",
+      "default": [],
+      "meaning": "Protect operator, VPN and management sources from automatic blocking.",
+      "constraints": "Loopback always protected; discovery merges observed management sources in memory.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "shared_sources",
+      "type": "array of CIDRs",
+      "default": [],
+      "meaning": "Treat shared NAT sources as advisory rate-limit candidates, never blocks.",
+      "constraints": "Applies across deterministic, model and fleet host policy.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "policy",
+      "type": "table",
+      "default": "PolicyConfig defaults",
+      "meaning": "Group detection thresholds and response safety budgets.",
+      "constraints": "See policy.*; unknown TOML keys are rejected.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "sensors",
+      "type": "array of tables",
+      "default": [],
+      "meaning": "Declare trusted file or journal observation inputs.",
+      "constraints": "At most64; automatic discovery fills only an empty sensor list.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "honeypots",
+      "type": "array of tables",
+      "default": [],
+      "meaning": "Declare passive decoy listeners and admission limits.",
+      "constraints": "At most16; automatic profiles create two HTTP loopback decoys.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "synapcores",
+      "type": "optional table",
+      "default": null,
+      "meaning": "Enable authenticated SQL persistence and optional inference backend.",
+      "constraints": "Exactly one URL or Unix socket inside table; triage requires this backend.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel",
+      "type": "table",
+      "default": "IntelConfig defaults",
+      "meaning": "Group feed acquisition and snapshot limits.",
+      "constraints": "Automatic profiles enable three official feeds; explicit default is disabled.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "triage",
+      "type": "table",
+      "default": "TriageConfig defaults",
+      "meaning": "Group background inference, retry and response policy.",
+      "constraints": "Disabled unless configured; auto_block remains false by default.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet",
+      "type": "table",
+      "default": "FleetConfig defaults",
+      "meaning": "Group mutual-TLS enrollment, replication and recommendations.",
+      "constraints": "Disabled until credentials, identity and hub role configured.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "discovery",
+      "type": "table",
+      "default": "DiscoveryConfig defaults",
+      "meaning": "Group local scan, sensor selection and approval prompt behavior.",
+      "constraints": "Discovery never implies permission to harden the host.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "reporting",
+      "type": "table",
+      "default": "ReportingConfig defaults",
+      "meaning": "Group local dashboard exports and recent activity bounds.",
+      "constraints": "No built-in authentication or TLS listener.",
+      "group": "Runtime and protection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "policy.block_score",
+      "type": "integer",
+      "default": 100,
+      "meaning": "Set score at which verified observations can propose a block.",
+      "constraints": "Must be >=triage_score; still subject to all source and circuit protections.",
+      "group": "Detection and response thresholds",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "policy.triage_score",
+      "type": "integer",
+      "default": 40,
+      "meaning": "Set minimum score for ambiguous evidence review.",
+      "constraints": "Must be >0 and <=block_score; automatic model queue covers ambiguous verified observations.",
+      "group": "Detection and response thresholds",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "policy.base_ttl_secs",
+      "type": "integer seconds",
+      "default": 600,
+      "meaning": "Start automatic blocks with this timeout.",
+      "constraints": "0<base<=max; repeat offenses can escalate within max.",
+      "group": "Detection and response thresholds",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "policy.max_ttl_secs",
+      "type": "integer seconds",
+      "default": 86400,
+      "meaning": "Cap deterministic, model and fleet host block lifetimes.",
+      "constraints": "base<=max<=86400; model suggestions cannot exceed it.",
+      "group": "Detection and response thresholds",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "policy.max_blocks_per_minute",
+      "type": "integer",
+      "default": 200,
+      "meaning": "Bound global new block attempts as a circuit breaker.",
+      "constraints": "1..10000; attempts remain budgeted even when enforcement fails.",
+      "group": "Detection and response thresholds",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "policy.max_sources",
+      "type": "integer",
+      "default": 65536,
+      "meaning": "Bound detector and offender source state.",
+      "constraints": "1..1000000; capacity pressure is visible, not an unlimited allocation.",
+      "group": "Detection and response thresholds",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "policy.ssh_failures",
+      "type": "integer",
+      "default": 5,
+      "meaning": "Set failure threshold for SSH and several authentication rules.",
+      "constraints": "1..256; five default SSH failures within60seconds cross the rule threshold.",
+      "group": "Detection and response thresholds",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "policy.http_scan_requests",
+      "type": "integer",
+      "default": 30,
+      "meaning": "Set rejected-HTTP burst threshold for scan detection.",
+      "constraints": "1..256; evidence remains subject to TCP source verification.",
+      "group": "Detection and response thresholds",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "policy.stuffing_users",
+      "type": "integer",
+      "default": 10,
+      "meaning": "Set distinct-user threshold for credential stuffing detection.",
+      "constraints": "1..128; usernames are bounded and evidence is redacted.",
+      "group": "Detection and response thresholds",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "sensors[].kind",
+      "type": "enum",
+      "default": "file_tail",
+      "meaning": "Choose file tailing or trusted system journal input.",
+      "constraints": "file_tail or journald.",
+      "group": "Log sensor inputs",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "sensors[].path",
+      "type": "optional path",
+      "default": null,
+      "meaning": "Choose the log file for a file-tail sensor.",
+      "constraints": "Required for file_tail; safe regular file opens reject symlink/FIFO hazards.",
+      "group": "Log sensor inputs",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "sensors[].parser",
+      "type": "enum",
+      "default": "ssh",
+      "meaning": "Interpret trusted SSH, nginx or normalized JSON records.",
+      "constraints": "ssh, nginx, json; JSON cannot assert completed-TCP verification.",
+      "group": "Log sensor inputs",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "sensors[].units",
+      "type": "array of strings",
+      "default": [],
+      "meaning": "Limit journal input to configured service units.",
+      "constraints": "Required for journald; <=32 units; <=128bytes each; no leading dash.",
+      "group": "Log sensor inputs",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "sensors[].from_start",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Replay existing file content on the initial open.",
+      "constraints": "False tails new content; replay only logs you own or are authorized to inspect.",
+      "group": "Log sensor inputs",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "honeypots[].name",
+      "type": "string",
+      "default": "web-decoy",
+      "meaning": "Give each decoy a distinct report identity.",
+      "constraints": "Unique among decoys;1..64bytes.",
+      "group": "Decoy identity and endpoints",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "honeypots[].protocol",
+      "type": "enum",
+      "default": "http",
+      "meaning": "Choose HTTP facade or a generic TCP banner.",
+      "constraints": "http or banner; generic banner is not a full SSH server.",
+      "group": "Decoy identity and endpoints",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "honeypots[].bind",
+      "type": "socket address",
+      "default": "127.0.0.1:8088",
+      "meaning": "Choose the decoy listener address and port.",
+      "constraints": "Nonzero fixed port; nonloopback additionally requires public_bind=true.",
+      "group": "Decoy identity and endpoints",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "honeypots[].banner",
+      "type": "string",
+      "default": "SSH-2.0-OpenSSH_9.2",
+      "meaning": "Set greeting only for the generic banner protocol.",
+      "constraints": "<=256bytes and no NUL; HTTP always uses the Apache/2.2.22 facade.",
+      "group": "Decoy identity and endpoints",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "honeypots[].public_bind",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Explicitly allow a nonloopback decoy listener.",
+      "constraints": "Does not expose the dashboard or provide upstream DDoS protection.",
+      "group": "Decoy identity and endpoints",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "honeypots[].max_connections",
+      "type": "integer",
+      "default": 64,
+      "meaning": "Bound simultaneous admitted sessions on this listener.",
+      "constraints": "1..1024; all listeners also share a1024-session hard ceiling.",
+      "group": "Decoy resource budgets",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "honeypots[].max_connections_per_source",
+      "type": "integer",
+      "default": 16,
+      "meaning": "Bound admitted sessions per actual TCP peer.",
+      "constraints": "1..1024; most restrictive setting shared across listeners.",
+      "group": "Decoy resource budgets",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "honeypots[].max_new_connections_per_sec",
+      "type": "integer",
+      "default": 2000,
+      "meaning": "Set global new-session token-bucket admission rate.",
+      "constraints": "1..100000; most restrictive configured value shared across listeners.",
+      "group": "Decoy resource budgets",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "honeypots[].max_new_connections_per_source_per_sec",
+      "type": "integer",
+      "default": 100,
+      "meaning": "Set per-peer new-session token-bucket rate.",
+      "constraints": "1..10000; mapped-IP forms cannot reset identity.",
+      "group": "Decoy resource budgets",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "honeypots[].max_tracked_sources",
+      "type": "integer",
+      "default": 4096,
+      "meaning": "Cap admission source-cache identities.",
+      "constraints": "1..65536; full cache refuses new identities, not unbounded growth.",
+      "group": "Decoy resource budgets",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "honeypots[].read_timeout_ms",
+      "type": "integer milliseconds",
+      "default": 2000,
+      "meaning": "Bound the whole session, including reads and writes.",
+      "constraints": "100..30000; slow clients time out and release permits.",
+      "group": "Decoy resource budgets",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "honeypots[].max_bytes",
+      "type": "integer bytes",
+      "default": 8192,
+      "meaning": "Cap bytes accepted by a decoy session.",
+      "constraints": "512..65536; HTTP parsing and replies are separately bounded.",
+      "group": "Decoy resource budgets",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "synapcores.socket",
+      "type": "optional path",
+      "default": null,
+      "meaning": "Use a configured Unix-socket SQL transport.",
+      "constraints": "Exactly one of socket or url; qualify actual pinned-engine transport/authentication support.",
+      "group": "SynapCores connection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "synapcores.url",
+      "type": "optional URL",
+      "default": null,
+      "meaning": "Use the authenticated SQL gateway origin.",
+      "constraints": "HTTPS, or literal loopback HTTP only; no credentials/query/fragment/path in origin.",
+      "group": "SynapCores connection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "synapcores.token_file",
+      "type": "optional path",
+      "default": null,
+      "meaning": "Read backend bearer token from a private file.",
+      "constraints": "Owner-only credential file; never place the token in a URL, video or command argument.",
+      "group": "SynapCores connection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "synapcores.triage_model",
+      "type": "string",
+      "default": "qwen2.5:7b",
+      "meaning": "Retain the compatibility model setting serialized in profiles.",
+      "constraints": "No current runtime consumer found; automatic inference uses triage.model instead.",
+      "group": "SynapCores connection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "synapcores.timeout_secs",
+      "type": "integer seconds",
+      "default": 120,
+      "meaning": "Bound SQL transport requests.",
+      "constraints": "1..120; inference worker also has its own overall timeout.",
+      "group": "SynapCores connection",
+      "source": "crates/sentinel-core/src/lib.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.enabled",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Start validated background feed acquisition.",
+      "constraints": "Automatic first-run profiles set true; explicit Config default false.",
+      "group": "Threat intelligence",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds",
+      "type": "array of tables",
+      "default": [],
+      "meaning": "Declare publishers and per-feed validation policy.",
+      "constraints": "At most32 feeds; automatic profile includes Spamhaus v4/v6 and blocklist.de.",
+      "group": "Threat intelligence",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.max_total_entries",
+      "type": "integer",
+      "default": 100000,
+      "meaning": "Cap merged in-process indicator population.",
+      "constraints": "1..1000000; privileged kernel authority has additional independent caps.",
+      "group": "Threat intelligence",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.allow_loopback_http",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Permit literal loopback HTTP only for test publishers.",
+      "constraints": "Public publisher transport still requires HTTPS; redirects/proxies are disabled.",
+      "group": "Threat intelligence",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds[].name",
+      "type": "string",
+      "default": "spamhaus-drop-v4",
+      "meaning": "Identify one publisher feed in status, cache and rules.",
+      "constraints": "Unique1..64 ASCII letters,digits,underscore,dot,dash.",
+      "group": "Feed publisher and schedule",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds[].url",
+      "type": "URL",
+      "default": "https://www.spamhaus.org/drop/drop_v4.json",
+      "meaning": "Fetch exact publisher list from this origin/path.",
+      "constraints": "HTTPS or explicit test loopback HTTP; no embedded credentials.",
+      "group": "Feed publisher and schedule",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds[].format",
+      "type": "enum",
+      "default": "spamhaus_json",
+      "meaning": "Parse Spamhaus JSON lines, IP text or domain text.",
+      "constraints": "spamhaus_json, ip_text, domain_text; domain feeds must not be kernel address feeds.",
+      "group": "Feed publisher and schedule",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds[].interval_secs",
+      "type": "integer seconds",
+      "default": 86400,
+      "meaning": "Schedule refresh attempts while respecting publisher cooldown.",
+      "constraints": "60..604800; Spamhaus minimum86400; next attempt survives restarts.",
+      "group": "Feed publisher and schedule",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds[].ttl_secs",
+      "type": "integer seconds",
+      "default": 172800,
+      "meaning": "Expire accepted data after this lifetime.",
+      "constraints": "interval<=TTL<=604800; privileged kernel entries independently cap at48hours.",
+      "group": "Feed publisher and schedule",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds[].max_bytes",
+      "type": "integer bytes",
+      "default": 8388608,
+      "meaning": "Reject oversized publisher bodies before publication.",
+      "constraints": "128..16777216; each line additionally<=4096bytes.",
+      "group": "Feed validation budgets",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds[].max_entries",
+      "type": "integer",
+      "default": 100000,
+      "meaning": "Cap parsed input entries for one feed.",
+      "constraints": "1..intel.max_total_entries; duplicates still consume input bound.",
+      "group": "Feed validation budgets",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds[].min_entries",
+      "type": "integer",
+      "default": 1,
+      "meaning": "Reject suspiciously small accepted populations.",
+      "constraints": "0..max_entries; protect against accidental empty/poisoned refreshes.",
+      "group": "Feed validation budgets",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds[].max_change_ratio",
+      "type": "finite number",
+      "default": 0.5,
+      "meaning": "Reject disproportionate additions or removals versus last accepted list.",
+      "constraints": "0..10; compares max(added,removed)/previous accepted count.",
+      "group": "Feed validation budgets",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds[].min_ipv4_prefix",
+      "type": "integer prefix bits",
+      "default": 16,
+      "meaning": "Exclude IPv4 ranges broader than this configured floor.",
+      "constraints": "1..32 in detector; independent kernel authority requires at least/16.",
+      "group": "Feed validation budgets",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds[].min_ipv6_prefix",
+      "type": "integer prefix bits",
+      "default": 32,
+      "meaning": "Exclude IPv6 ranges broader than this configured floor.",
+      "constraints": "1..128 in detector; independent kernel authority requires at least/32.",
+      "group": "Feed validation budgets",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds[].weight",
+      "type": "integer score",
+      "default": 100,
+      "meaning": "Add bounded feed evidence weight to local detection score.",
+      "constraints": "1..100; cannot override protected addresses or source verification.",
+      "group": "Feed validation budgets",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds[].kernel",
+      "type": "boolean",
+      "default": true,
+      "meaning": "Mark an IP feed for independent privileged kernel acquisition.",
+      "constraints": "Enforce mode separates downloader authority; domain text is scoring only.",
+      "group": "Feed validation budgets",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds[].sha256",
+      "type": "optional hex string",
+      "default": null,
+      "meaning": "Pin a fixed body digest for a controlled artifact.",
+      "constraints": "Exactly32bytes as64hex; changing publisher body requires explicit pin update.",
+      "group": "Feed artifact authentication",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds[].signature_url",
+      "type": "optional URL",
+      "default": null,
+      "meaning": "Fetch detached hex Ed25519 signature for exact body bytes.",
+      "constraints": "Must be paired with public_key; signature response bounded to512bytes.",
+      "group": "Feed artifact authentication",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "intel.feeds[].public_key",
+      "type": "optional hex string",
+      "default": null,
+      "meaning": "Trust a feed-signing Ed25519 public key.",
+      "constraints": "Exactly32bytes as64hex; paired signature_url; HTTPS alone is not a signed artifact.",
+      "group": "Feed artifact authentication",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "triage.enabled",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Run background automatic classification for ambiguous verified incidents.",
+      "constraints": "Requires synapcores; setup backend flags enable it.",
+      "group": "Automatic triage identity",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "triage.persona",
+      "type": "string",
+      "default": "aidb-assistant",
+      "meaning": "Select SynapCores AGENT_RUN persona.",
+      "constraints": "1..128characters, no controls; qualify persona/tool permissions.",
+      "group": "Automatic triage identity",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "triage.model",
+      "type": "optional string",
+      "default": null,
+      "meaning": "Override installed model for AGENT_RUN calls.",
+      "constraints": "1..128characters; GENERATE fallback uses backend configured generation model.",
+      "group": "Automatic triage identity",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "triage.min_confidence",
+      "type": "finite number",
+      "default": 0.8,
+      "meaning": "Set malicious verdict threshold for optional model actions.",
+      "constraints": "0.8..1; self-reported confidence is not calibrated accuracy.",
+      "group": "Automatic triage identity",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "triage.auto_block",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Opt in to model-driven single-IP response proposals.",
+      "constraints": "Keep false until model qualification; fresh local evidence and full host policy still required.",
+      "group": "Automatic triage identity",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "triage.queue_capacity",
+      "type": "integer",
+      "default": 256,
+      "meaning": "Bound nonblocking incident input buffering.",
+      "constraints": "1..max_pending; overflow/coalescing are counted.",
+      "group": "Automatic triage durability",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "triage.max_pending",
+      "type": "integer",
+      "default": 1024,
+      "meaning": "Cap durable pending/resolved incident population.",
+      "constraints": "1..4096; resolved results remain until committed audit acknowledgement.",
+      "group": "Automatic triage durability",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "triage.max_attempts",
+      "type": "integer",
+      "default": 5,
+      "meaning": "Limit inference attempts for an incident.",
+      "constraints": "1..20; exhausted incidents become human-review results.",
+      "group": "Automatic triage durability",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "triage.retry_base_secs",
+      "type": "integer seconds",
+      "default": 30,
+      "meaning": "Start bounded exponential retry backoff.",
+      "constraints": "1..3600; state and attempt budget survive restart.",
+      "group": "Automatic triage durability",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "triage.timeout_secs",
+      "type": "integer seconds",
+      "default": 90,
+      "meaning": "Bound overall inference, optional memory and fallback work.",
+      "constraints": "1..120; never blocks deterministic sensing path.",
+      "group": "Automatic triage durability",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "triage.max_incident_age_secs",
+      "type": "integer seconds",
+      "default": 86400,
+      "meaning": "Reject stale/future incident actions and bound identity retention age.",
+      "constraints": "60..604800; rechecked after disposition commit.",
+      "group": "Automatic triage durability",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "triage.generation_fallback",
+      "type": "boolean",
+      "default": true,
+      "meaning": "Permit constrained GENERATE SQL when AGENT_RUN yields no valid verdict.",
+      "constraints": "Closed grammar, fixed seed/token cap; not a completed agent tool investigation.",
+      "group": "Automatic triage durability",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "triage.use_memory",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Recall bounded prior lessons and optionally upsert a classified lesson.",
+      "constraints": "Requires appropriate backend embeddings/permissions; memory is untrusted evidence.",
+      "group": "Automatic triage durability",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.enabled",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Start fleet hub or agent workflow.",
+      "constraints": "Requires explicitly provisioned credentials and trust configuration.",
+      "group": "Fleet enrollment",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.role",
+      "type": "enum",
+      "default": "agent",
+      "meaning": "Choose telemetry agent or receiving hub runtime.",
+      "constraints": "agent or hub; provisioned administrator profile is for CLI admin operations.",
+      "group": "Fleet enrollment",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.host_id",
+      "type": "string",
+      "default": "",
+      "meaning": "Bind local identity to a safe stable fleet host name.",
+      "constraints": "Required when enabled;1..64 safe ASCII identifier characters.",
+      "group": "Fleet enrollment",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.hub_url",
+      "type": "optional HTTPS origin",
+      "default": null,
+      "meaning": "Connect an agent to its fleet hub.",
+      "constraints": "Required for agent; no credentials/query/fragment/path; HTTPS only.",
+      "group": "Fleet enrollment",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.bind",
+      "type": "socket address",
+      "default": "127.0.0.1:9791",
+      "meaning": "Choose mutual-TLS hub listener interface/port.",
+      "constraints": "Hub may be deployed remotely after explicit network/TLS review; unrelated to dashboard loopback.",
+      "group": "Fleet enrollment",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.ca_file",
+      "type": "optional path",
+      "default": null,
+      "meaning": "Trust the enrolled fleet certificate authority.",
+      "constraints": "Required when enabled; certificate validation and explicit pins both apply.",
+      "group": "Fleet enrollment",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.cert_file",
+      "type": "optional path",
+      "default": null,
+      "meaning": "Present this host certificate for mutual TLS.",
+      "constraints": "Required when enabled; short-lived and role-appropriate identity.",
+      "group": "Fleet enrollment",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.key_file",
+      "type": "optional path",
+      "default": null,
+      "meaning": "Load owner-only PEM private key with file provider.",
+      "constraints": "Required for key_provider=file; distribute each host only its own secret.",
+      "group": "Fleet enrollment",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.peers",
+      "type": "array of tables",
+      "default": [],
+      "meaning": "Authorize pinned agent/admin certificates at the hub.",
+      "constraints": "Hub requires identities; max_hosts agent identities plus at most16admins.",
+      "group": "Fleet enrollment",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.max_body_bytes",
+      "type": "integer bytes",
+      "default": 2097152,
+      "meaning": "Cap fleet HTTP payload size.",
+      "constraints": "4096..2097152; cannot authorize arbitrary remote actions.",
+      "group": "Fleet resource and replay budgets",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.max_hosts",
+      "type": "integer",
+      "default": 1024,
+      "meaning": "Cap enrolled host identities and journal population.",
+      "constraints": "1..1024; admin identities additionally capped at16.",
+      "group": "Fleet resource and replay budgets",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.max_records_per_host",
+      "type": "integer",
+      "default": 1000000,
+      "meaning": "Cap retained append-only records for each host.",
+      "constraints": "1..1000000; archive capacity explicitly.",
+      "group": "Fleet resource and replay budgets",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.max_disk_bytes",
+      "type": "integer bytes",
+      "default": 1073741824,
+      "meaning": "Bound fleet retained journal disk budget.",
+      "constraints": "65536..4294967296; no silent unlimited retention.",
+      "group": "Fleet resource and replay budgets",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.interval_secs",
+      "type": "integer seconds",
+      "default": 2,
+      "meaning": "Schedule agent replay/synchronization work.",
+      "constraints": "1..300; independent durable fleet cursor survives outages.",
+      "group": "Fleet resource and replay budgets",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.heartbeat_secs",
+      "type": "integer seconds",
+      "default": 30,
+      "meaning": "Schedule authenticated agent heartbeat freshness signals.",
+      "constraints": "1..3600; status can distinguish stale hosts.",
+      "group": "Fleet resource and replay budgets",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.recommendations_public_key",
+      "type": "optional hex string",
+      "default": null,
+      "meaning": "Pin Ed25519 recommendation verification authority.",
+      "constraints": "Required for allow_auto_block; signing seed must match when configured.",
+      "group": "Fleet signed recommendations and keys",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.signing_key_file",
+      "type": "optional path",
+      "default": null,
+      "meaning": "Let an administrator sign expiring IP recommendations.",
+      "constraints": "Private32byte seed; should remain on admin side, not ordinary agents.",
+      "group": "Fleet signed recommendations and keys",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.allow_auto_block",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Enable hub quorum recommendation generation or agent locally gated responses.",
+      "constraints": "Hub automatic generation requires two distinct authenticated reporting hosts; manual administrator recommendations are separate. Agents require a pinned signing key, fresh local verified TCP evidence and full host policy.",
+      "group": "Fleet signed recommendations and keys",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.key_provider",
+      "type": "enum",
+      "default": "file",
+      "meaning": "Choose PEM TLS signing or optional external TPM2 signing.",
+      "constraints": "file or tpm2; tpm2 supports agent role only.",
+      "group": "Fleet signed recommendations and keys",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.tpm2_sign_path",
+      "type": "optional absolute path",
+      "default": null,
+      "meaning": "Select trusted bounded external TPM signing executable.",
+      "constraints": "Required for tpm2; no arbitrary shell command interface.",
+      "group": "Fleet signed recommendations and keys",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.tpm2_key_context",
+      "type": "optional path",
+      "default": null,
+      "meaning": "Select TPM key context used by external RSA-PSS signer.",
+      "constraints": "Required for tpm2; physical hardware/provider qualification remains deployment work.",
+      "group": "Fleet signed recommendations and keys",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.peers[].host_id",
+      "type": "string",
+      "default": "required",
+      "meaning": "Identify the authorized peer host or administrator.",
+      "constraints": "1..64 safe identifier characters; agent host IDs unique.",
+      "group": "Fleet peer authorization",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.peers[].cert_sha256",
+      "type": "hex string",
+      "default": "required",
+      "meaning": "Pin exact peer DER certificate SHA256.",
+      "constraints": "64hex characters; pins unique; CA possession alone is insufficient.",
+      "group": "Fleet peer authorization",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "fleet.peers[].role",
+      "type": "enum",
+      "default": "required",
+      "meaning": "Limit peer to agent append or administrator operations.",
+      "constraints": "agent or admin; agents cannot append another host history or read admin data.",
+      "group": "Fleet peer authorization",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "discovery.enabled",
+      "type": "boolean",
+      "default": true,
+      "meaning": "Run read-only local environment discovery and save a plan.",
+      "constraints": "Unknown checks remain unknown; not a complete CVE scanner.",
+      "group": "Discovery and report lifecycle",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "discovery.auto_sensors",
+      "type": "boolean",
+      "default": true,
+      "meaning": "Fill an empty sensor list from supported discovered sources.",
+      "constraints": "Explicit nonempty sensors remain authoritative; macOS may suggest none.",
+      "group": "Discovery and report lifecycle",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "discovery.prompt_lockdown",
+      "type": "boolean",
+      "default": true,
+      "meaning": "Ask an interactive operator before applying eligible plan changes.",
+      "constraints": "Exact plan-ID approval required; --no-prompt leaves review pending; never automatic consent.",
+      "group": "Discovery and report lifecycle",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "discovery.rescan_secs",
+      "type": "integer seconds",
+      "default": 86400,
+      "meaning": "Repeat local scan on this schedule.",
+      "constraints": "60..604800; changed environment/plan is reported.",
+      "group": "Discovery and report lifecycle",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "reporting.enabled",
+      "type": "boolean",
+      "default": true,
+      "meaning": "Expose HTML/JSON reports and write private snapshots.",
+      "constraints": "Metrics/readiness are separate; dashboard is read-only and loopback-only.",
+      "group": "Discovery and report lifecycle",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "reporting.max_recent",
+      "type": "integer",
+      "default": 256,
+      "meaning": "Bound recent activity rows included in reports.",
+      "constraints": "1..4096; aggregates remain separately bounded.",
+      "group": "Discovery and report lifecycle",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "reporting.export_interval_secs",
+      "type": "integer seconds",
+      "default": 60,
+      "meaning": "Refresh current HTML/JSON report files and periodic component summary.",
+      "constraints": "5..86400; daily folder holds a daily snapshot, not an automatic full-day archive.",
+      "group": "Discovery and report lifecycle",
+      "source": "crates/sentinel-core/src/features.rs",
+      "scope": "runtime TOML"
+    },
+    {
+      "key": "CLI.sentineld.help",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Print command or selected subcommand usage and exit.",
+      "constraints": "--help or -h; sentineld and sentinelctl also expose --version/-V.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.help",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Print command or selected subcommand usage and exit.",
+      "constraints": "--help or -h; sentineld and sentinelctl also expose --version/-V.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinel-enforcer.help",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Print command or selected subcommand usage and exit.",
+      "constraints": "--help or -h; sentineld and sentinelctl also expose --version/-V.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentineld.version",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Print compiled package version and exit.",
+      "constraints": "--version or -V; sentinel-enforcer has help but no version flag.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.version",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Print compiled package version and exit.",
+      "constraints": "--version or -V; sentinel-enforcer has help but no version flag.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentineld.config",
+      "type": "path|null",
+      "default": null,
+      "meaning": "Load an existing explicit TOML profile instead of automatic setup.",
+      "constraints": "Missing explicit file fails. Without flag normal startup uses state/config.toml; --check-config alone instead defaults config/sentineld.toml.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentineld.state-dir",
+      "type": "path|null",
+      "default": null,
+      "meaning": "Select private runtime state and automatic profile location.",
+      "constraints": "Overrides config.state_dir in memory. Automatic default precedence: SENTINEL_STATE_DIR, XDG_STATE_HOME/sentineld, HOME/.local/state/sentineld, ./state.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentineld.no-prompt",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Skip interactive startup lockdown prompt and retain reviewable proposal.",
+      "constraints": "Never implies approval.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentineld.operator-user",
+      "type": "string|null",
+      "default": null,
+      "meaning": "Evaluate a non-root operator authorized public key during discovery.",
+      "constraints": "Does not read private keys or prove tested login; public-key, service/configuration proof and explicit tested-key confirmation still required.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentineld.synapcores-url",
+      "type": "URL|null",
+      "default": null,
+      "meaning": "Configure SynapCores SQL gateway and enable automatic triage.",
+      "constraints": "Origin-only authenticated HTTPS or literal loopback HTTP. If any backend flag given without URL, falls back to previous URL or http://127.0.0.1:8080. Models must already be installed.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentineld.token-file",
+      "type": "path|null",
+      "default": null,
+      "meaning": "Read backend bearer token from owner-only credential file and enable triage.",
+      "constraints": "Do not put token contents in command. Automatic profiles persist path; explicit profile flags are temporary overrides.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentineld.triage-model",
+      "type": "string|null",
+      "default": null,
+      "meaning": "Choose installed AGENT_RUN model and enable triage.",
+      "constraints": "GENERATE fallback uses backend generation model instead of this per-call override; no model downloaded.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentineld.check-config",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Validate configuration, feature bounds and backend settings, then exit.",
+      "constraints": "Does not discover or start runtime. Defaults to config/sentineld.toml unless --config supplied.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.setup.state-dir",
+      "type": "path|null",
+      "default": null,
+      "meaning": "Select private runtime state and automatic profile location.",
+      "constraints": "Overrides config.state_dir in memory. Automatic default precedence: SENTINEL_STATE_DIR, XDG_STATE_HOME/sentineld, HOME/.local/state/sentineld, ./state. Setup persists the automatic profile and starts no daemon.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.setup.no-prompt",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Skip interactive startup lockdown prompt and retain reviewable proposal.",
+      "constraints": "Never implies approval. Setup persists the automatic profile and starts no daemon.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.setup.operator-user",
+      "type": "string|null",
+      "default": null,
+      "meaning": "Evaluate a non-root operator authorized public key during discovery.",
+      "constraints": "Does not read private keys or prove tested login; public-key, service/configuration proof and explicit tested-key confirmation still required. Setup persists the automatic profile and starts no daemon.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.setup.synapcores-url",
+      "type": "URL|null",
+      "default": null,
+      "meaning": "Configure SynapCores SQL gateway and enable automatic triage.",
+      "constraints": "Origin-only authenticated HTTPS or literal loopback HTTP. If any backend flag given without URL, falls back to previous URL or http://127.0.0.1:8080. Models must already be installed. Setup persists the automatic profile and starts no daemon.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.setup.token-file",
+      "type": "path|null",
+      "default": null,
+      "meaning": "Read backend bearer token from owner-only credential file and enable triage.",
+      "constraints": "Do not put token contents in command. Automatic profiles persist path; explicit profile flags are temporary overrides. Setup persists the automatic profile and starts no daemon.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.setup.triage-model",
+      "type": "string|null",
+      "default": null,
+      "meaning": "Choose installed AGENT_RUN model and enable triage.",
+      "constraints": "GENERATE fallback uses backend generation model instead of this per-call override; no model downloaded. Setup persists the automatic profile and starts no daemon.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.scan.state-dir",
+      "type": "path|null",
+      "default": null,
+      "meaning": "Choose directory for environment and lockdown-plan artifacts.",
+      "constraints": "Same automatic default directory precedence as daemon. Read-only local discovery.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.scan.operator-user",
+      "type": "string|null",
+      "default": null,
+      "meaning": "Evaluate eligible non-root operator public-key proof.",
+      "constraints": "Missing, unsafe or unknown evidence remains unqualified.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.lockdown.show.plan",
+      "type": "path",
+      "default": null,
+      "meaning": "Display the exact typed lockdown plan.",
+      "constraints": "Required --plan; review concrete before/after content and manual findings.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.lockdown.apply.plan",
+      "type": "path",
+      "default": null,
+      "meaning": "Select reviewed plan for privileged application.",
+      "constraints": "Required --plan; Linux/root and unchanged host, file and runtime preconditions required.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.lockdown.apply.approve",
+      "type": "string",
+      "default": null,
+      "meaning": "Supply exact reviewed plan ID.",
+      "constraints": "Required --approve; mismatched ID rejected.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.lockdown.apply.operator-key-confirmed",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Confirm independent non-root SSH key login was successfully tested.",
+      "constraints": "Needed only for eligible SSH authentication changes; does not bypass key, service or tree proofs.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.lockdown.apply.backup-dir",
+      "type": "path",
+      "default": "/var/lib/sentineld-lockdown",
+      "meaning": "Select private root-controlled transaction backup directory.",
+      "constraints": "Trusted ancestors, ownership and permissions required.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.lockdown.rollback.manifest",
+      "type": "path",
+      "default": null,
+      "meaning": "Select saved backup transaction manifest.",
+      "constraints": "Required --manifest; later operator edits are never overwritten.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.lockdown.rollback.approve",
+      "type": "string",
+      "default": null,
+      "meaning": "Confirm saved plan ID to restore its reversible changes.",
+      "constraints": "Required --approve; original backups retained; incomplete recovery reported.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.report.audit",
+      "type": "path",
+      "default": null,
+      "meaning": "Verify journal and export normalized activity.",
+      "constraints": "Required positional audit path; chain verified before projection.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.report.output",
+      "type": "path",
+      "default": "./report",
+      "meaning": "Write activity.html and activity.json in output directory.",
+      "constraints": "Private atomic files; standalone branded HTML; raw credentials and model rationale excluded.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.report.json",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Also print normalized JSON snapshot.",
+      "constraints": "Without flag CLI prints generated HTML path. Exports written in either case.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.fleet.provision.directory",
+      "type": "path",
+      "default": null,
+      "meaning": "Create new private fleet CA, identities and reviewable profiles.",
+      "constraints": "Required positional; directory must not exist; starts no services. Command alias: fleet init.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.fleet.provision.hosts",
+      "type": "list<string>",
+      "default": null,
+      "meaning": "Supply comma-separated enrolled host IDs.",
+      "constraints": "Required --hosts; 1..64 unique IDs, each 1..64 ASCII characters, first alphanumeric then alphanumeric/dot/underscore/hyphen; hub/admin/ca reserved.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.fleet.provision.hub-name",
+      "type": "list<string>",
+      "default": [
+        "localhost"
+      ],
+      "meaning": "Set hub certificate DNS/IP Subject Alternative Names.",
+      "constraints": "Up to16 names <=253chars using ASCII alphanumeric/dot/hyphen/colon. Repeat flag for names; choose actual deployment name.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.fleet.provision.days",
+      "type": "u32",
+      "default": 7,
+      "meaning": "Choose short-lived certificate validity days.",
+      "constraints": "1..30; review credentials/pins and restart on renewal.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.fleet.status.config",
+      "type": "path",
+      "default": null,
+      "meaning": "Load administrator credentials to query authenticated hub.",
+      "constraints": "Required --config; mutual TLS role and certificate pin checks enforced.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.fleet.recommend.target",
+      "type": "IP address",
+      "default": null,
+      "meaning": "Publish a signed expiring single-address recommendation.",
+      "constraints": "Required positional IP; not subnet or unblock; receiving hosts require fresh local evidence and independent policy.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.fleet.recommend.config",
+      "type": "path",
+      "default": null,
+      "meaning": "Load administrator fleet credentials and signing seed path.",
+      "constraints": "Required --config; signing_key_file must be configured.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.fleet.recommend.ttl-secs",
+      "type": "u32",
+      "default": 600,
+      "meaning": "Set signed recommendation lifetime and requested response TTL.",
+      "constraints": "1..86400; receiving host retains lower policy caps and auto-action opt-in.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.fleet.recommend.reason",
+      "type": "string",
+      "default": null,
+      "meaning": "Attach operator explanation to signed recommendation.",
+      "constraints": "Required --reason; bounded typed reason in record.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.feeds.config",
+      "type": "path",
+      "default": "config/sentineld.toml",
+      "meaning": "Select feed source and private cache settings.",
+      "constraints": "Inspects configured feed status.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.feeds.refresh",
+      "type": "boolean",
+      "default": false,
+      "meaning": "Attempt due acquisition before printing feed status.",
+      "constraints": "Respects persistent publisher cooldowns; does not force bypass; may fetch public HTTPS sources.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.check-config.config",
+      "type": "path",
+      "default": "config/sentineld.toml",
+      "meaning": "Validate full TOML, feature bounds and backend connection settings.",
+      "constraints": "Optional positional, not --config; no runtime or hardening started.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.verify-audit.audit",
+      "type": "path",
+      "default": null,
+      "meaning": "Verify journal framing, sequence and SHA-256 chain.",
+      "constraints": "Required positional. A local chain alone cannot expose complete rewrite or suffix removal.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.verify-audit.expected-head",
+      "type": "string|null",
+      "default": null,
+      "meaning": "Compare verified current head with independently retained anchor.",
+      "constraints": "Best retained outside potentially compromised host.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.status.config",
+      "type": "path",
+      "default": "config/sentineld.toml",
+      "meaning": "Show mode, verified local audit summary and metrics URL.",
+      "constraints": "Evidence summary only; use /healthz to check daemon readiness.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.mine.audit",
+      "type": "path",
+      "default": null,
+      "meaning": "Group observed source IPs, rules, decoys, routes and actions.",
+      "constraints": "Required positional verified audit; no inference; source IP is not personal identity.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.replay.log",
+      "type": "path",
+      "default": null,
+      "meaning": "Replay existing local log through detector and dry-run policy.",
+      "constraints": "Required positional; no firewall request is ever sent.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.replay.parser",
+      "type": "enum(ssh,nginx,json)",
+      "default": "ssh",
+      "meaning": "Choose parser for local replay.",
+      "constraints": "JSON cannot assert completed-TCP source verification.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.replay.config",
+      "type": "path",
+      "default": "config/sentineld.toml",
+      "meaning": "Load replay thresholds and protected-source configuration.",
+      "constraints": "Mode always forced dry-run even if file says enforce.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.replay.step-ms",
+      "type": "u64",
+      "default": 0,
+      "meaning": "Advance synthetic monotonic time per parsed event.",
+      "constraints": "Zero places observations at same simulated time; does not sleep or trust event timestamps.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.triage.audit",
+      "type": "path",
+      "default": null,
+      "meaning": "Select verified stored evidence for one advisory classification.",
+      "constraints": "Required positional; no automatic enforcement.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.triage.sequence",
+      "type": "u64",
+      "default": null,
+      "meaning": "Pick audit sequence to analyze.",
+      "constraints": "Required --sequence >0 and existing verified record.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.triage.config",
+      "type": "path",
+      "default": "config/sentineld.toml",
+      "meaning": "Load authenticated SynapCores backend for manual triage.",
+      "constraints": "Backend required; output advisory only.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinelctl.triage.persona",
+      "type": "string",
+      "default": "aidb-assistant",
+      "meaning": "Select AGENT_RUN persona for manual classification.",
+      "constraints": "<=128bytes, no control characters;3 iterations/60second SQL options and strict verdict schema.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinel-enforcer.config",
+      "type": "path",
+      "default": "/etc/sentineld/config.toml",
+      "meaning": "Load independent privileged firewall/feed authority profile.",
+      "constraints": "Absolute root-owned file and trusted ancestors; Linux and mode=enforce required.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinel-enforcer.allowed-uid",
+      "type": "u32",
+      "default": null,
+      "meaning": "Authorize detector Unix-socket peer UID.",
+      "constraints": "Required --allowed-uid; actual separate detector user ID; not a browser login identity.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinel-enforcer.nft-path",
+      "type": "path",
+      "default": "/usr/sbin/nft",
+      "meaning": "Choose nftables executable.",
+      "constraints": "Absolute path; bounded operations and mutations to owned table only.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinel-enforcer.ip-path",
+      "type": "path",
+      "default": "/usr/sbin/ip",
+      "meaning": "Choose iproute2 executable for local/gateway protection discovery.",
+      "constraints": "Absolute path; no shell command protocol.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "CLI.sentinel-enforcer.intel-state-dir",
+      "type": "path",
+      "default": "/var/lib/sentinel-enforcer",
+      "meaning": "Choose independent privileged feed cache directory.",
+      "constraints": "Root-owned0700 with trusted ancestors; separate from detector-writable state.",
+      "group": "CLI",
+      "scope": "command line",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "ENV.SENTINEL_STATE_DIR",
+      "type": "path|null",
+      "default": null,
+      "meaning": "Highest-precedence automatic state directory override.",
+      "constraints": "Explicit --state-dir still overrides automatic selection.",
+      "group": "Environment",
+      "scope": "environment variable",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "ENV.XDG_STATE_HOME",
+      "type": "path|null",
+      "default": null,
+      "meaning": "Use XDG_STATE_HOME/sentineld for automatic state when no higher override.",
+      "constraints": "Existing directory privacy is checked; unrelated directories are not chmodded.",
+      "group": "Environment",
+      "scope": "environment variable",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "ENV.HOME",
+      "type": "path|null",
+      "default": null,
+      "meaning": "Fallback to HOME/.local/state/sentineld for automatic state.",
+      "constraints": "Standard account environment; if absent fall back to ./state.",
+      "group": "Environment",
+      "scope": "environment variable",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "ENV.SENTINEL_SYNAPCORES_TOKEN_FILE",
+      "type": "path|null",
+      "default": null,
+      "meaning": "On new automatic profile, configure owner-only backend token path and enable triage.",
+      "constraints": "Existing profile not silently changed; credentials are not discovered in other applications.",
+      "group": "Environment",
+      "scope": "environment variable",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "ENV.SENTINEL_SYNAPCORES_URL",
+      "type": "URL|null",
+      "default": "http://127.0.0.1:8080",
+      "meaning": "Choose automatic-profile SQL origin when token-file environment is supplied.",
+      "constraints": "Only consumed on new profile with SENTINEL_SYNAPCORES_TOKEN_FILE.",
+      "group": "Environment",
+      "scope": "environment variable",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    },
+    {
+      "key": "ENV.RUST_LOG",
+      "type": "tracing filter",
+      "default": "info",
+      "meaning": "Choose daemon logging filter through tracing EnvFilter.",
+      "constraints": "Default info; do not put credentials in logs. Enforcer fixes its own filter to info.",
+      "group": "Environment",
+      "scope": "environment variable",
+      "source": "crates/sentineld/src/main.rs; crates/sentinelctl/src/main.rs; crates/sentinel-enforce/src/main.rs; crates/sentineld/src/bootstrap.rs"
+    }
+  ],
+  "coverage": {
+    "runtime_toml_fields": 112,
+    "missing_runtime_fields": [],
+    "explicit_cli_arguments": 55,
+    "generated_help_version_arguments": 5,
+    "environment_variables": 6,
+    "total_reference_entries": 178
+  },
+  "sources": [
+    "crates/sentinel-core/src/lib.rs",
+    "crates/sentinel-core/src/features.rs",
+    "crates/sentineld/src/bootstrap.rs",
+    "crates/sentinel-intel/src/lib.rs",
+    "crates/sentinel-triage/src/lib.rs",
+    "crates/sentinel-fleet/src/lib.rs",
+    "crates/sentineld/src/main.rs",
+    "crates/sentinelctl/src/main.rs",
+    "crates/sentinel-enforce/src/main.rs"
+  ]
+}

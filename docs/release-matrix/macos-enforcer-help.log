@@ -1,0 +1,11 @@
+Privileged single-address nftables enforcer; no unblock protocol
+
+Usage: sentinel-enforcer [OPTIONS] --allowed-uid <ALLOWED_UID>
+
+Options:
+      --config <CONFIG>                    [default: /etc/sentineld/config.toml]
+      --allowed-uid <ALLOWED_UID>          
+      --nft-path <NFT_PATH>                [default: /usr/sbin/nft]
+      --ip-path <IP_PATH>                  [default: /usr/sbin/ip]
+      --intel-state-dir <INTEL_STATE_DIR>  [default: /var/lib/sentinel-enforcer]
+  -h, --help                               Print help

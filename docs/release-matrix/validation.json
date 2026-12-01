@@ -1,0 +1,73 @@
+{
+  "passed": true,
+  "targets": {
+    "linux-aarch64": {
+      "passed": true,
+      "binaries": {
+        "sentineld": "492c73f83f2b0e7fa5aafa84fa1afcb2a161348543190f84853616e284a7a7c8",
+        "sentinelctl": "d30c1f1028e19746dab4523b3284c8527d85a64714ae9ac59afc6c7a7950e9e0",
+        "sentinel-enforcer": "06289ee6612519ec57d8b9ff54da712b87cbdb5ef28177e7c5faedf71d4162c3"
+      },
+      "build_environment": "Ubuntu22.04 ARM64 / glibc2.35",
+      "execution": "native ARM64",
+      "rust_toolchain": "1.97.1",
+      "checks": [
+        "cargo test --workspace for target",
+        "version/help for all programs",
+        "complete configuration validation",
+        "1000-attempt loopback integration",
+        "first-run/environment/report integration",
+        "isolated real nftables IPv4/IPv6 drops and expiry"
+      ],
+      "native_x86_hardware_qualified": null,
+      "rust_tests_passed": 109
+    },
+    "linux-x86_64": {
+      "passed": true,
+      "binaries": {
+        "sentineld": "7144ca3e0c0e9a46e55c24f392ddd7139ec4348b79c82b988fbb36542799dcf4",
+        "sentinelctl": "246a78dc18eebc032a330ead58183f33dbbdd872bba81ec871f36bd2181b05fa",
+        "sentinel-enforcer": "ba4ec1d9f15d0ded4d1e670a7550c396d574f7384637f619bc2250f51b937888"
+      },
+      "build_environment": "Ubuntu22.04 ARM64 / glibc2.35",
+      "execution": "x86_64 GNU binaries under QEMU user emulation on Linux ARM64",
+      "rust_toolchain": "1.97.1",
+      "checks": [
+        "cargo test --workspace for target",
+        "version/help for all programs",
+        "complete configuration validation",
+        "1000-attempt loopback integration",
+        "first-run/environment/report integration",
+        "isolated real nftables IPv4/IPv6 drops and expiry"
+      ],
+      "native_x86_hardware_qualified": false,
+      "rust_tests_passed": 109
+    },
+    "macos-arm64": {
+      "passed": true,
+      "binaries": {
+        "sentineld": "cc105f51884b9ae5478bb756b2be1592424d2ac6c4056a0309c7dcd8d5147f31",
+        "sentinelctl": "c9a8e32fdc49600e4bc6cf685fc09d1249c46e94c95b246b2d0e50bc11cec2e3",
+        "sentinel-enforcer": "6d4870a65bfffc70892fe37423ba1293d958b6588734afda39ca7f46bf3e04ac"
+      },
+      "execution": "native Apple Silicon on macOS15.8.1",
+      "rust_toolchain": "1.97.1",
+      "rust_tests_passed": 109,
+      "checks": [
+        "cargo test --workspace",
+        "version/help",
+        "1000-attempt loopback integration",
+        "first-run/environment/report integration"
+      ],
+      "kernel_enforcement": "not supported on macOS; Linux-only backend"
+    }
+  },
+  "source_manifest_sha256": "47ae01992b812eba28c85fc1f3eb14560dd7a510c1ff4030c8d77124606e7551",
+  "source_unchanged_during_build": true,
+  "build_baseline": "Ubuntu22.04/glibc2.35",
+  "rust_minimum_in_source": "1.88",
+  "rust_toolchain_used": "1.97.1",
+  "architecture_matrix_matches_database": true,
+  "native_x86_hardware_qualification": "not performed; functional tests use QEMU user emulation",
+  "external_attack_target_contacted": false
+}

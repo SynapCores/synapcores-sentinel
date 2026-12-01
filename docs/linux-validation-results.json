@@ -1,0 +1,108 @@
+{
+  "passed": true,
+  "version": "0.2.0",
+  "tested_at_utc": "2026-12-01T04:29:09.526809+00:00",
+  "scope": "Exact frozen source and optimized Linux aarch64 release; local traffic plus real isolated nftables packet checks. No external attack target or host firewall mutation.",
+  "distribution": "Ubuntu 24.04.4 LTS",
+  "kernel": "6.8.0-117-generic",
+  "architecture": "aarch64",
+  "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+  "nftables": "nftables v1.0.9 (Old Doc Yak #3)",
+  "minimum_glibc_symbol_version": "2.39",
+  "glibc_by_binary": {
+    "sentineld": "2.39",
+    "sentinel-enforcer": "2.39",
+    "sentinelctl": "2.39"
+  },
+  "cargo_tests": {
+    "passed": true,
+    "tests": 109,
+    "command": "cargo test --locked --workspace"
+  },
+  "clippy": {
+    "passed": true,
+    "warnings_denied": true,
+    "command": "cargo clippy --locked --workspace --all-targets -- -D warnings"
+  },
+  "fmt": {
+    "passed": true,
+    "command": "cargo fmt --all -- --check"
+  },
+  "build_profiles": [
+    "release"
+  ],
+  "release_binary_sha256": {
+    "sentineld": "d067350ef3d2eaad57ed0f1ebe67a695c2585dd8f935f39fcaf4de6390b08d42",
+    "sentinel-enforcer": "ce7797ed1788c1537dcb9b23d3cfbe117b9c654c79d0225cbe7c44a89a8c4ef4",
+    "sentinelctl": "10d31c1fea2af6b489255c3242eb469e2e900336788646e899ffaf743a3e3ca0"
+  },
+  "source_manifest_sha256": "f78b61b740c1e6159da9e0239951c6192a8f36b2ddee3060c3da44006105ad74",
+  "source_manifest_file": "docs/rust-source-manifest.sha256",
+  "source_files_verified": 50,
+  "source_mismatches": [],
+  "ipv4": true,
+  "ipv6": true,
+  "drop_rule_packets_observed": 4,
+  "checks": [
+    "configured allowlist protected",
+    "local and discovered gateway addresses protected",
+    "loopback and mapped loopback protected",
+    "CIDR and unknown command schema refused",
+    "excessive TTL refused",
+    "existing block cannot be shortened by subsequent TTL1 command",
+    "five trusted SSH failures created kernel block",
+    "five real HTTP login attempts created separate kernel block",
+    "actual IPv4 and IPv6 traffic dropped",
+    "allowlisted control traffic stayed reachable",
+    "both daemon and enforcer killed with SIGKILL",
+    "block persisted after both processes died",
+    "kernel TTL expired without userspace cleanup",
+    "IPv4 and IPv6 traffic recovered",
+    "audit chain unchanged before and after SIGKILL"
+  ],
+  "audit": {
+    "records": 20,
+    "bytes": 13307,
+    "head": "5ed20c7eabade28783c2be5877c59aebdc1f1704f02c0faf810ff31bd270d5db"
+  },
+  "portable": {
+    "passed": true,
+    "attempts": 10000,
+    "queue_capacity": 16384,
+    "retained_events": 10084,
+    "overload_dropped_records": 0,
+    "overload_dropped_honeypot_events": 0,
+    "elapsed_seconds": 1.12,
+    "checks": [
+      "daemon readiness and loopback metrics",
+      "80 concurrent synthetic login attempts rejected",
+      "exploit route, proxy spoof, oversized header, slow client and banner exercised",
+      "10000 synthetic SSH failures drained without stalling",
+      "SSH brute-force threshold produced would_block",
+      "allowlist and loopback protected",
+      "all submitted secrets absent from audit",
+      "audit hash chain verified",
+      "tampered audit rejected",
+      "mining report grouped observed sources"
+    ],
+    "scope": "loopback decoy traffic and local synthetic logs; no live kernel firewall or live SynapCores"
+  },
+  "signed_feed_result": "docs/linux-feed-validation-results.json",
+  "onboarding_result": "docs/linux-onboarding-validation-results.json",
+  "flood_result": "docs/linux-flood-validation-results.json",
+  "lockdown_result": "docs/linux-lockdown-validation-results.json",
+  "lockdown_scope": "Previously recorded debug-build sysctl apply/rollback in this disposable VM. No SSH authentication change was applied. This separate proof predates final SSH service qualification and final main-policy commit changes; sysctl mutation logic was unchanged.",
+  "temporary_vm_only": true,
+  "existing_user_vm_profiles_modified": false,
+  "host_firewall_modified": false,
+  "temporary_vm_removed": true,
+  "fleet_result": "docs/linux-fleet-validation-results.json",
+  "triage_policy_result": "docs/linux-triage-policy-validation-results.json",
+  "temporary_lima_home_removed": true,
+  "cleanup_verified_at_utc": "2026-12-01T04:31:27.827911+00:00",
+  "existing_profiles_observed_after_cleanup": {
+    "colima": "Stopped",
+    "colima-scnative": "Running"
+  },
+  "existing_profile_scope": "This isolated Linux validation never started, stopped or altered either existing Colima profile. Their final status is recorded without changing it."
+}

@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "checks": [
+    "fresh setup generated a private configuration, environment profile and reviewable plan",
+    "actual daemon discovered the host and kept lockdown pending without interactive approval",
+    "live JSON and escaped HTML report showed sensor activity without submitted credentials",
+    "attacker Host was refused by the report server",
+    "periodic private JSON and standalone HTML exports were written",
+    "review, rejected approval, audit verification and offline report CLI passed",
+    "host SSH files, sysctl files and inspected kernel values remained unchanged"
+  ],
+  "os": "linux",
+  "distribution": "Ubuntu 22.04.5 LTS",
+  "lockdown_status": "pending_approval",
+  "scope": "Temporary setup/configuration, real read-only local discovery and loopback report/decoy traffic. No host hardening, public feed fetch, model inference or fleet connection."
+}
+

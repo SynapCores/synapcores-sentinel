@@ -1,0 +1,778 @@
+use crate::{
+    journal::{self, Heartbeat, Receipt, RecordBatch},
+    private_file, validate_config, verify_recommendation, HubHandle, HubSnapshot,
+    SignedRecommendation, GENESIS, MAX_BATCH,
+};
+use anyhow::{ensure, Context, Result};
+use rustls::pki_types::pem::PemObject;
+use rustls::{
+    pki_types::{CertificateDer, PrivateKeyDer},
+    server::WebPkiClientVerifier,
+    RootCertStore, ServerConfig,
+};
+use sentinel_core::{unix_ms, FleetConfig, FleetPeerConfig, FleetPeerRole, FleetRole};
+use sentinel_store::{AuditEntry, MAX_RECORD_BYTES};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::HashMap,
+    fs::{self, File},
+    io::{BufRead, BufReader, Read, Seek, SeekFrom},
+    net::SocketAddr,
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    },
+    time::{Duration, Instant},
+};
+use tokio::{
+    io::{AsyncRead, AsyncReadExt, AsyncWriteExt},
+    net::{TcpListener, TcpStream},
+    sync::{mpsc, Semaphore},
+    task::JoinSet,
+};
+use tokio_rustls::{server::TlsStream, TlsAcceptor};
+use tokio_util::sync::CancellationToken;
+
+#[derive(Default)]
+pub struct FleetStats {
+    pub records_sent: AtomicU64,
+    pub errors: AtomicU64,
+    pub heartbeat_ms: AtomicU64,
+    pub pending: AtomicU64,
+    pub suggestions: AtomicU64,
+    pub last_sync_ms: AtomicU64,
+}
+impl FleetStats {
+    pub fn snapshot(&self) -> Value {
+        json!({"records_sent":self.records_sent.load(Ordering::Relaxed),"errors":self.errors.load(Ordering::Relaxed),"heartbeat_ms":self.heartbeat_ms.load(Ordering::Relaxed),"pending":self.pending.load(Ordering::Relaxed),"suggestions":self.suggestions.load(Ordering::Relaxed),"last_sync_ms":self.last_sync_ms.load(Ordering::Relaxed)})
+    }
+}
+
+pub struct BoundHub {
+    listener: TcpListener,
+    acceptor: TlsAcceptor,
+    config: FleetConfig,
+    handle: HubHandle,
+}
+impl BoundHub {
+    pub fn local_addr(&self) -> Result<SocketAddr> {
+        Ok(self.listener.local_addr()?)
+    }
+    pub fn handle(&self) -> HubHandle {
+        self.handle.clone()
+    }
+    pub async fn run(self, shutdown: CancellationToken) -> Result<()> {
+        let limit = Arc::new(Semaphore::new(32));
+        let mut sessions = JoinSet::new();
+        let peers = Arc::new(
+            self.config
+                .peers
+                .iter()
+                .cloned()
+                .map(|p| (p.cert_sha256.to_ascii_lowercase(), p))
+                .collect::<HashMap<_, _>>(),
+        );
+        loop {
+            tokio::select! {
+                biased;
+                _=shutdown.cancelled()=>break,
+                Some(_)=sessions.join_next(),if !sessions.is_empty()=>{},
+                accepted=self.listener.accept()=>{
+                    let(socket,_)=accepted?;let Ok(permit)=limit.clone().try_acquire_owned()else{continue;};
+                    let acceptor=self.acceptor.clone();let peers=peers.clone();let state=self.handle.clone();let max=self.config.max_body_bytes;
+                    sessions.spawn(async move{let _permit=permit;let outcome=tokio::time::timeout(Duration::from_secs(10),async{
+                        let mut stream=acceptor.accept(socket).await?;
+                        let cert=stream.get_ref().1.peer_certificates().and_then(|c|c.first()).context("fleet peer certificate absent")?;
+                        let pin=hex::encode(Sha256::digest(cert.as_ref()));let peer=peers.get(&pin).context("unregistered fleet certificate")?;
+                        serve_request(&mut stream,peer,state,max).await
+                    }).await;
+                    if !matches!(outcome,Ok(Ok(()))){tracing::debug!("fleet connection refused or timed out");}
+                    });
+                }
+            }
+        }
+        sessions.abort_all();
+        while sessions.join_next().await.is_some() {}
+        Ok(())
+    }
+}
+
+pub async fn bind_hub(config: &FleetConfig, state_dir: &Path) -> Result<BoundHub> {
+    validate_config(config)?;
+    ensure!(
+        config.enabled && config.role == FleetRole::Hub,
+        "fleet hub role required"
+    );
+    let ca = read_public(config.ca_file.as_deref().context("fleet CA missing")?)?;
+    let cert = read_public(
+        config
+            .cert_file
+            .as_deref()
+            .context("fleet certificate missing")?,
+    )?;
+    let key = private_file(
+        config.key_file.as_deref().context("fleet key missing")?,
+        64 * 1024,
+    )?;
+    let mut roots = RootCertStore::empty();
+    for cert in CertificateDer::pem_slice_iter(&ca) {
+        roots.add(cert?)?;
+    }
+    ensure!(!roots.is_empty(), "fleet CA has no certificates");
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let verifier =
+        WebPkiClientVerifier::builder_with_provider(Arc::new(roots), provider.clone()).build()?;
+    let certs = CertificateDer::pem_slice_iter(&cert)
+        .collect::<std::result::Result<Vec<CertificateDer<'static>>, _>>()?;
+    let key: PrivateKeyDer<'static> = PrivateKeyDer::from_pem_slice(&key)?;
+    let server = ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()?
+        .with_client_cert_verifier(verifier)
+        .with_single_cert(certs, key)?;
+    let handle = journal::open(config, state_dir)?;
+    let listener = TcpListener::bind(config.bind).await?;
+    Ok(BoundHub {
+        listener,
+        acceptor: TlsAcceptor::from(Arc::new(server)),
+        config: config.clone(),
+        handle,
+    })
+}
+
+struct HttpRequest {
+    method: String,
+    path: String,
+    body: Vec<u8>,
+}
+async fn read_request<T: AsyncRead + Unpin>(
+    stream: &mut T,
+    max_body: usize,
+) -> Result<HttpRequest> {
+    let mut bytes = Vec::new();
+    let end;
+    loop {
+        ensure!(bytes.len() < 8192, "fleet HTTP headers too large");
+        let mut chunk = [0u8; 1024];
+        let n = stream.read(&mut chunk).await?;
+        ensure!(n > 0, "incomplete fleet HTTP headers");
+        bytes.extend_from_slice(&chunk[..n]);
+        if let Some(at) = bytes.windows(4).position(|w| w == b"\r\n\r\n") {
+            end = at + 4;
+            break;
+        }
+    }
+    ensure!(end <= 8192, "fleet HTTP headers too large");
+    let header = std::str::from_utf8(&bytes[..end])?;
+    let mut lines = header.split("\r\n");
+    let words = lines
+        .next()
+        .context("request line")?
+        .split(' ')
+        .collect::<Vec<_>>();
+    ensure!(
+        words.len() == 3 && words[2] == "HTTP/1.1" && matches!(words[0], "GET" | "POST"),
+        "invalid fleet request line"
+    );
+    let method = words[0].to_owned();
+    let path = words[1].to_owned();
+    let mut length = None;
+    for line in lines.filter(|l| !l.is_empty()) {
+        let (k, v) = line.split_once(':').context("malformed fleet header")?;
+        let k = k.to_ascii_lowercase();
+        ensure!(
+            k != "transfer-encoding" && k != "expect",
+            "unsupported fleet transfer framing"
+        );
+        if k == "content-length" {
+            ensure!(length.is_none(), "duplicate fleet content length");
+            length = Some(v.trim().parse::<usize>()?);
+        }
+    }
+    let length = length.unwrap_or(0);
+    ensure!(length <= max_body, "fleet request body too large");
+    ensure!(method != "GET" || length == 0, "GET body forbidden");
+    let total = end
+        .checked_add(length)
+        .context("fleet body length overflow")?;
+    while bytes.len() < total {
+        let mut chunk = [0u8; 8192];
+        let capacity = (total - bytes.len()).min(chunk.len());
+        let n = stream.read(&mut chunk[..capacity]).await?;
+        ensure!(n > 0, "incomplete fleet body");
+        bytes.extend_from_slice(&chunk[..n]);
+    }
+    ensure!(bytes.len() == total, "fleet pipelining forbidden");
+    Ok(HttpRequest {
+        method,
+        path,
+        body: bytes[end..].to_vec(),
+    })
+}
+
+async fn serve_request(
+    stream: &mut TlsStream<TcpStream>,
+    peer: &FleetPeerConfig,
+    state: HubHandle,
+    max: usize,
+) -> Result<()> {
+    let request = match read_request(stream, max).await {
+        Ok(r) => r,
+        Err(_) => {
+            return respond(stream, 400, json!({"error":"invalid bounded HTTP request"})).await;
+        }
+    };
+    let host = peer.host_id.clone();
+    let role = peer.role;
+    let result: Result<Value> = match (request.method.as_str(), request.path.as_str(), role) {
+        ("POST", "/v1/fleet/records", FleetPeerRole::Agent) => {
+            let parsed = serde_json::from_slice::<RecordBatch>(&request.body);
+            tokio::task::spawn_blocking(move || {
+                let batch = parsed?;
+                let receipt = state
+                    .inner
+                    .lock()
+                    .map_err(|_| anyhow::anyhow!("fleet state poisoned"))?
+                    .ingest(&host, batch)?;
+                Ok(serde_json::to_value(receipt)?)
+            })
+            .await?
+        }
+        ("POST", "/v1/fleet/heartbeat", FleetPeerRole::Agent) => {
+            let parsed = serde_json::from_slice::<Heartbeat>(&request.body);
+            tokio::task::spawn_blocking(move || {
+                let beat = parsed?;
+                let receipt = state
+                    .inner
+                    .lock()
+                    .map_err(|_| anyhow::anyhow!("fleet state poisoned"))?
+                    .heartbeat(&host, beat)?;
+                Ok(serde_json::to_value(receipt)?)
+            })
+            .await?
+        }
+        ("GET", "/v1/fleet/status", FleetPeerRole::Admin) => {
+            tokio::task::spawn_blocking(move || Ok(serde_json::to_value(state.snapshot()?)?))
+                .await?
+        }
+        ("GET", "/v1/fleet/recommendations", _) => {
+            tokio::task::spawn_blocking(move || {
+                Ok(serde_json::to_value(
+                    state
+                        .inner
+                        .lock()
+                        .map_err(|_| anyhow::anyhow!("fleet state poisoned"))?
+                        .recommendations(),
+                )?)
+            })
+            .await?
+        }
+        ("POST", "/v1/fleet/recommendations", FleetPeerRole::Admin) => {
+            let parsed = serde_json::from_slice::<SignedRecommendation>(&request.body);
+            tokio::task::spawn_blocking(move || {
+                state
+                    .inner
+                    .lock()
+                    .map_err(|_| anyhow::anyhow!("fleet state poisoned"))?
+                    .publish(parsed?)?;
+                Ok(json!({"accepted":true}))
+            })
+            .await?
+        }
+        _ => {
+            return respond(
+                stream,
+                403,
+                json!({"error":"certificate role cannot access this route"}),
+            )
+            .await
+        }
+    };
+    match result {
+        Ok(data) => respond(stream, 200, json!({"data":data})).await,
+        Err(error) => {
+            tracing::warn!(%error,host_id=%peer.host_id,"fleet request refused");
+            respond(stream,409,json!({"error":"fleet identity, chain, signature or capacity policy rejected request"})).await
+        }
+    }
+}
+async fn respond(stream: &mut TlsStream<TcpStream>, status: u16, value: Value) -> Result<()> {
+    let bytes = serde_json::to_vec(&value)?;
+    ensure!(
+        bytes.len() <= 2 * 1024 * 1024,
+        "fleet response exceeds bound"
+    );
+    let header=format!("HTTP/1.1 {status} Result\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",bytes.len());
+    stream.write_all(header.as_bytes()).await?;
+    stream.write_all(&bytes).await?;
+    stream.flush().await?;
+    Ok(())
+}
+fn read_public(path: &Path) -> Result<Vec<u8>> {
+    let metadata = fs::symlink_metadata(path)?;
+    ensure!(
+        metadata.is_file() && !metadata.file_type().is_symlink() && metadata.len() <= 64 * 1024,
+        "invalid fleet certificate file"
+    );
+    Ok(fs::read(path)?)
+}
+
+#[derive(Clone)]
+pub struct FleetClient {
+    http: reqwest::Client,
+    base: reqwest::Url,
+    max_body: usize,
+}
+impl FleetClient {
+    pub fn new(config: &FleetConfig) -> Result<Self> {
+        let ca_bytes = read_public(config.ca_file.as_deref().context("fleet CA required")?)?;
+
+        let mut builder = reqwest::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(Duration::from_secs(3))
+            .timeout(Duration::from_secs(8))
+            .https_only(true)
+            .tls_built_in_root_certs(false);
+        if config.key_provider == "tpm2" {
+            let mut roots = RootCertStore::empty();
+            for certificate in CertificateDer::pem_slice_iter(&ca_bytes) {
+                roots.add(certificate?)?;
+            }
+            let certs = CertificateDer::pem_slice_iter(&read_public(
+                config
+                    .cert_file
+                    .as_deref()
+                    .context("fleet client certificate required")?,
+            )?)
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+            let key = rustls::sign::CertifiedKey::new(
+                certs,
+                Arc::new(crate::TpmSigningKey::from_config(config)?),
+            );
+            let tls = rustls::ClientConfig::builder_with_provider(Arc::new(
+                rustls::crypto::ring::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()?
+            .with_root_certificates(roots)
+            .with_client_cert_resolver(Arc::new(rustls::sign::SingleCertAndKey::from(key)));
+            builder = builder.use_preconfigured_tls(tls);
+        } else {
+            ensure!(
+                config.key_provider == "file",
+                "unsupported fleet key provider"
+            );
+            for cert in CertificateDer::pem_slice_iter(&ca_bytes) {
+                builder =
+                    builder.add_root_certificate(reqwest::Certificate::from_der(cert?.as_ref())?);
+            }
+            let mut identity = read_public(
+                config
+                    .cert_file
+                    .as_deref()
+                    .context("fleet client certificate required")?,
+            )?;
+            identity.extend(private_file(
+                config
+                    .key_file
+                    .as_deref()
+                    .context("fleet client key required")?,
+                64 * 1024,
+            )?);
+            builder = builder.identity(reqwest::Identity::from_pem(&identity)?);
+        }
+        let base = reqwest::Url::parse(
+            config
+                .hub_url
+                .as_deref()
+                .context("fleet hub origin required")?,
+        )?;
+        ensure!(
+            base.scheme() == "https"
+                && base.username().is_empty()
+                && base.password().is_none()
+                && base.query().is_none()
+                && base.fragment().is_none()
+                && matches!(base.path(), "" | "/"),
+            "fleet origin must be HTTPS"
+        );
+        Ok(Self {
+            http: builder.build()?,
+            base,
+            max_body: config.max_body_bytes,
+        })
+    }
+    async fn call<T: serde::de::DeserializeOwned>(
+        &self,
+        path: &str,
+        body: Option<Value>,
+    ) -> Result<T> {
+        let mut url = self.base.clone();
+        url.set_path(path);
+        let request = if let Some(body) = body {
+            ensure!(
+                serde_json::to_vec(&body)?.len() <= self.max_body,
+                "fleet batch request too large"
+            );
+            self.http.post(url).json(&body)
+        } else {
+            self.http.get(url)
+        };
+        let mut response = request.send().await?.error_for_status()?;
+        ensure!(
+            response
+                .content_length()
+                .is_none_or(|n| n <= 2 * 1024 * 1024),
+            "fleet response exceeds bound"
+        );
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await? {
+            ensure!(
+                bytes.len() + chunk.len() <= 2 * 1024 * 1024,
+                "fleet response exceeds bound"
+            );
+            bytes.extend_from_slice(&chunk);
+        }
+        let result: Value = serde_json::from_slice(&bytes)?;
+        ensure!(
+            result.get("error").is_none(),
+            "fleet server rejected request"
+        );
+        Ok(serde_json::from_value(
+            result
+                .get("data")
+                .context("fleet response data missing")?
+                .clone(),
+        )?)
+    }
+    pub async fn write_records(&self, host_id: &str, records: &[AuditEntry]) -> Result<Receipt> {
+        self.call(
+            "/v1/fleet/records",
+            Some(serde_json::to_value(RecordBatch {
+                host_id: host_id.into(),
+                records: records.to_vec(),
+            })?),
+        )
+        .await
+    }
+    pub async fn heartbeat(&self, host_id: &str, seq: u64, head: &str) -> Result<Receipt> {
+        self.call(
+            "/v1/fleet/heartbeat",
+            Some(serde_json::to_value(Heartbeat {
+                host_id: host_id.into(),
+                seq,
+                head: head.into(),
+            })?),
+        )
+        .await
+    }
+    pub async fn status(&self) -> Result<HubSnapshot> {
+        self.call("/v1/fleet/status", None).await
+    }
+    pub async fn recommendations(&self) -> Result<Vec<SignedRecommendation>> {
+        self.call("/v1/fleet/recommendations", None).await
+    }
+    pub async fn publish(&self, signed: &SignedRecommendation) -> Result<()> {
+        let _: Value = self
+            .call(
+                "/v1/fleet/recommendations",
+                Some(serde_json::to_value(signed)?),
+            )
+            .await?;
+        Ok(())
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AgentCursor {
+    seq: u64,
+    head: String,
+    offset: u64,
+}
+impl Default for AgentCursor {
+    fn default() -> Self {
+        Self {
+            seq: 0,
+            head: GENESIS.into(),
+            offset: 0,
+        }
+    }
+}
+struct AgentJournal {
+    audit_path: PathBuf,
+    cursor_path: PathBuf,
+    cursor: AgentCursor,
+    _lock: File,
+}
+impl AgentJournal {
+    fn open(state_dir: &Path, audit_path: &Path) -> Result<Self> {
+        crate::private_dir(state_dir)?;
+        let lock = journal::private_open(&state_dir.join("fleet-agent.lock"), true)?;
+        fs2::FileExt::try_lock_exclusive(&lock).context("fleet agent cursor already active")?;
+        let cursor_path = state_dir.join("fleet.cursor");
+        if let Ok(meta) = fs::symlink_metadata(&cursor_path) {
+            ensure!(
+                meta.is_file() && !meta.file_type().is_symlink() && meta.len() < 1024,
+                "invalid fleet cursor"
+            );
+        }
+        let cursor = match fs::read(&cursor_path) {
+            Ok(bytes) => {
+                ensure!(bytes.len() < 1024, "fleet cursor too large");
+                serde_json::from_slice(&bytes)?
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => AgentCursor::default(),
+            Err(e) => return Err(e.into()),
+        };
+        let value = Self {
+            audit_path: audit_path.into(),
+            cursor_path,
+            cursor,
+            _lock: lock,
+        };
+        value.validate_cursor()?;
+        Ok(value)
+    }
+    fn validate_cursor(&self) -> Result<()> {
+        let mut seq = 0;
+        let mut head = GENESIS.into();
+        let mut offset = 0;
+        read_committed(&self.audit_path, 0, |entry, bytes| {
+            if seq < self.cursor.seq {
+                ensure!(
+                    entry.seq == seq + 1
+                        && entry.previous_hash == head
+                        && crate::entry_hash(&entry)? == entry.hash
+                        && entry.id == entry.hash,
+                    "invalid local fleet journal chain"
+                );
+                seq = entry.seq;
+                head = entry.hash;
+                offset += bytes as u64;
+            }
+            Ok(seq >= self.cursor.seq)
+        })?;
+        ensure!(
+            seq == self.cursor.seq && head == self.cursor.head && offset == self.cursor.offset,
+            "fleet cursor does not match local audit chain"
+        );
+        Ok(())
+    }
+    fn pending(&self, max_body: usize) -> Result<Vec<AuditEntry>> {
+        let mut pending = Vec::new();
+        let mut seq = self.cursor.seq;
+        let mut head = self.cursor.head.clone();
+        let mut size = 256;
+        read_committed(&self.audit_path, self.cursor.offset, |entry, bytes| {
+            ensure!(
+                entry.seq == seq + 1
+                    && entry.previous_hash == head
+                    && crate::entry_hash(&entry)? == entry.hash
+                    && entry.id == entry.hash,
+                "invalid local audit chain during fleet replay"
+            );
+            if size + bytes > max_body {
+                ensure!(
+                    !pending.is_empty(),
+                    "one audit record exceeds configured fleet request limit"
+                );
+                return Ok(true);
+            }
+            seq = entry.seq;
+            head = entry.hash.clone();
+            size += bytes;
+            pending.push(entry);
+            Ok(pending.len() == MAX_BATCH)
+        })?;
+        Ok(pending)
+    }
+    fn advance(&mut self, receipt: &Receipt) -> Result<()> {
+        ensure!(
+            receipt.seq >= self.cursor.seq,
+            "fleet server cursor regressed"
+        );
+        let mut cursor = self.cursor.clone();
+        read_committed(&self.audit_path, cursor.offset, |entry, bytes| {
+            if cursor.seq >= receipt.seq {
+                return Ok(true);
+            }
+            ensure!(
+                entry.seq == cursor.seq + 1
+                    && entry.previous_hash == cursor.head
+                    && entry.id == entry.hash
+                    && crate::entry_hash(&entry)? == entry.hash,
+                "fleet receipt conflicts with local chain"
+            );
+            cursor.seq = entry.seq;
+            cursor.head = entry.hash;
+            cursor.offset += bytes as u64;
+            Ok(cursor.seq == receipt.seq)
+        })?;
+        ensure!(
+            cursor.seq == receipt.seq && cursor.head == receipt.head,
+            "fleet receipt does not match committed local evidence"
+        );
+        journal::atomic_json(&self.cursor_path, &cursor)?;
+        self.cursor = cursor;
+        Ok(())
+    }
+}
+fn read_committed(
+    path: &Path,
+    offset: u64,
+    mut visit: impl FnMut(AuditEntry, usize) -> Result<bool>,
+) -> Result<()> {
+    if let Ok(meta) = fs::symlink_metadata(path) {
+        ensure!(
+            meta.is_file() && !meta.file_type().is_symlink(),
+            "fleet audit source must be a regular file"
+        );
+    }
+    let mut file = match File::open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            ensure!(offset == 0, "fleet audit missing for nonzero cursor");
+            return Ok(());
+        }
+        Err(e) => return Err(e.into()),
+    };
+    ensure!(
+        file.metadata()?.len() >= offset,
+        "fleet audit truncated behind durable cursor"
+    );
+    file.seek(SeekFrom::Start(offset))?;
+    let mut reader = BufReader::new(file);
+    loop {
+        let mut bytes = Vec::new();
+        let count = (&mut reader)
+            .take((MAX_RECORD_BYTES + 1) as u64)
+            .read_until(b'\n', &mut bytes)?;
+        if count == 0 {
+            break;
+        }
+        ensure!(
+            count <= MAX_RECORD_BYTES,
+            "fleet source record exceeds bound"
+        );
+        if bytes.last() != Some(&b'\n') {
+            break;
+        }
+        let entry = serde_json::from_slice(&bytes)?;
+        if visit(entry, count)? {
+            break;
+        }
+    }
+    Ok(())
+}
+
+/// Independent cursor leaves SynapCores replay untouched. No disk/database wait
+/// is introduced into the detector path. Returned suggestions are still subject
+/// to the receiving host's local verified-source/allowlist/TTL/circuit policy.
+pub async fn run_agent(
+    config: FleetConfig,
+    state_dir: PathBuf,
+    audit_path: PathBuf,
+    suggestions: mpsc::Sender<SignedRecommendation>,
+    stats: Arc<FleetStats>,
+    shutdown: CancellationToken,
+) -> Result<()> {
+    validate_config(&config)?;
+    ensure!(
+        config.enabled && config.role == FleetRole::Agent,
+        "fleet agent role required"
+    );
+    let client = FleetClient::new(&config)?;
+    let state = state_dir.clone();
+    let source = audit_path.clone();
+    let journal = Arc::new(std::sync::Mutex::new(
+        tokio::task::spawn_blocking(move || AgentJournal::open(&state, &source)).await??,
+    ));
+    let mut seen: HashMap<String, u64> = HashMap::new();
+    let mut last_heartbeat = Instant::now() - Duration::from_secs(config.heartbeat_secs);
+    let mut delay = config.interval_secs;
+    loop {
+        tokio::select! {_=shutdown.cancelled()=>return Ok(()),_=tokio::time::sleep(Duration::from_secs(delay))=>{}}
+        let cycle: Result<bool> = async {
+            let cap = config.max_body_bytes;
+            let log = journal.clone();
+            let pending = tokio::task::spawn_blocking(move || {
+                log.lock()
+                    .map_err(|_| anyhow::anyhow!("fleet agent lock poisoned"))?
+                    .pending(cap)
+            })
+            .await??;
+            stats.pending.store(pending.len() as u64, Ordering::Relaxed);
+            let full = pending.len() == MAX_BATCH;
+            if !pending.is_empty() {
+                let receipt = client.write_records(&config.host_id, &pending).await?;
+                ensure!(
+                    receipt.host_id == config.host_id,
+                    "fleet hub returned another host's receipt"
+                );
+                let log = journal.clone();
+                tokio::task::spawn_blocking(move || {
+                    log.lock()
+                        .map_err(|_| anyhow::anyhow!("fleet agent lock poisoned"))?
+                        .advance(&receipt)
+                })
+                .await??;
+                stats
+                    .records_sent
+                    .fetch_add(pending.len() as u64, Ordering::Relaxed);
+                stats.last_sync_ms.store(unix_ms(), Ordering::Relaxed);
+            }
+            if last_heartbeat.elapsed() >= Duration::from_secs(config.heartbeat_secs) {
+                let cursor = journal
+                    .lock()
+                    .map_err(|_| anyhow::anyhow!("fleet agent lock poisoned"))?
+                    .cursor
+                    .clone();
+                client
+                    .heartbeat(&config.host_id, cursor.seq, &cursor.head)
+                    .await?;
+                stats.heartbeat_ms.store(unix_ms(), Ordering::Relaxed);
+                last_heartbeat = Instant::now();
+            }
+            if let Some(key) = &config.recommendations_public_key {
+                for signed in client.recommendations().await? {
+                    verify_recommendation(&signed, key, unix_ms())?;
+                    if seen.contains_key(&signed.recommendation.id) {
+                        continue;
+                    }
+                    if seen.len() >= 1024 {
+                        seen.retain(|_, until| *until > unix_ms());
+                    }
+                    ensure!(
+                        seen.len() < 1024,
+                        "fleet recommendation receive cap reached"
+                    );
+                    let id = signed.recommendation.id.clone();
+                    let expires = signed.recommendation.expires_ms;
+                    match suggestions.try_send(signed) {
+                        Ok(()) => {
+                            seen.insert(id, expires);
+                            stats.suggestions.fetch_add(1, Ordering::Relaxed);
+                        }
+                        Err(_) => break,
+                    }
+                }
+            }
+            stats
+                .pending
+                .store(if full { MAX_BATCH as u64 } else { 0 }, Ordering::Relaxed);
+            Ok(full)
+        }
+        .await;
+        match cycle {
+            Ok(full) => delay = if full { 0 } else { config.interval_secs },
+            Err(error) => {
+                stats.errors.fetch_add(1, Ordering::Relaxed);
+                tracing::warn!(%error,"fleet synchronization deferred; local audit retained");
+                delay = (delay.max(1) * 2).min(30);
+            }
+        }
+    }
+}

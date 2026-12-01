@@ -1,0 +1,17 @@
+configuration valid; mode=Enforce
+PASS: local, configured allowlist, discovered gateway, loopback, CIDR, TTL and schema guards
+PASS: a later short-TTL command did not shorten the existing kernel block
+PASS: real nft drop rules counted 4 packets
+{
+  "records": 20,
+  "bytes": 13307,
+  "head": "8c8702ed5ff2807378673a153981c00076c597573bd55f7ddbfdf564008fd7cf"
+}
+scripts/linux-netns-validation.sh: line 359: 22692 Killed                  "$ip_bin" netns exec "$server_ns" "$bin_dir/sentinel-enforcer" --config "$work/config.toml" --allowed-uid "$(id -u)" --nft-path "$nft_bin" --ip-path "$ip_bin" --intel-state-dir "$work/enforcer-intel" > "$work/enforcer.log" 2>&1
+{
+  "records": 20,
+  "bytes": 13307,
+  "head": "8c8702ed5ff2807378673a153981c00076c597573bd55f7ddbfdf564008fd7cf"
+}
+PASS: daemon-to-enforcer blocks, real packet drops, allowlist, and kernel expiry after both processes were killed.
+IPv6 exercised: 1. No host firewall rules were changed.

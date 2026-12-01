@@ -1,0 +1,38 @@
+SYNAPCORES SENTINEL — PUBLISHING COPY
+
+Main campaign hook
+Don't get hacked. Protect your data.
+
+Product film title
+Don't Get Hacked: Protect Your Server with SynapCores Sentinel
+
+Deployment film title
+Install, Protect, Monitor: SynapCores Sentinel on Linux x86-64 and ARM64
+
+Product Short title
+Password guesses don't take a break. Your server protection shouldn't either.
+
+Deployment Short title
+Your first protected server: install, configure, monitor
+
+Suggested description
+Your server is always online. So are automated password guesses and web probes.
+SynapCores Sentinel helps you recognize those patterns, temporarily block sources
+on Linux, and see the response through sensors, reports and metrics. Download a
+matching x86-64 or ARM64 binary, review the first-run scan, configure your trusted
+logs and management addresses, then test the protection. Optional HTTP decoys,
+threat feeds, SynapCores triage and fleet reporting add layers as you grow.
+
+Get your free copy: ADD THE PUBLISHED SENTINEL RELEASE URL HERE.
+Learn more: https://synapcores.com
+
+Use the supplied chapter list and upload the matching English SRT caption file.
+The voice is AI-generated with Fish Audio's Luminous Expressive Female voice.
+
+Publication note
+The videos and artwork have not been published. Replace the release-URL line
+above with the actual Sentinel download destination before posting. The verified
+brand homepage is used in the video; no product-specific URL has been invented.
+Keep the distinction between the 15-second isolated demo and the 600-second
+production default if cutting additional clips. Native x86 hardware validation
+has not been claimed: the x86-64 release was executed under QEMU.

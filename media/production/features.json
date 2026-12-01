@@ -1,0 +1,359 @@
+{
+  "schema_version": 1,
+  "title": "SynapCores Sentinel — From Signals to Controlled Response",
+  "subtitle": "Technical product demonstration and capability tour",
+  "audience": "Linux operators, security engineers, infrastructure teams and technical buyers",
+  "voice_direction": "Warm, clear professional female OpenAI voice. Confident and measured rather than breathless. Technical terms pronounced carefully. Read SynapCores as sin-ap cores, nftables as N F tables, mTLS as mutual T L S. Slow slightly for constraints and commands. No impersonation.",
+  "disclosure": "AI-generated narration. Live local demonstrations, recorded laboratory results and deployment diagrams must be labeled separately.",
+  "download_destination": {
+    "url": "https://synapcores.com",
+    "kind": "brand_homepage",
+    "verified_sentinel_download_page": false,
+    "instruction": "Do not claim a public Sentinel-specific download page is already live; owner may replace with approved release URL."
+  },
+  "narration_word_count": 1126,
+  "estimated_narration_minutes_at_145_wpm": 7.77,
+  "target_duration_seconds": 499,
+  "visual_style": {
+    "aspect_ratio": "16:9",
+    "resolution": "1920x1080",
+    "palette": [
+      "#09111f",
+      "#72dfc5",
+      "#80b8fa",
+      "#a697ef"
+    ],
+    "brand_asset": "crates/sentinel-report/assets/synapcores-logo.png",
+    "style": "Actual product captures, legible terminal output, restrained diagrams and clearly sourced evidence cards; no fictional attack footage."
+  },
+  "production_rules": [
+    "Keep all credentials and unrelated host inventory out of public captures.",
+    "Use synthetic fixtures or sanitized local demo output for terminals.",
+    "Never depict dry-run as applied firewall protection.",
+    "Do not depict laboratory load results as Internet-scale DDoS capacity.",
+    "Do not imply native model accuracy, physical TPM qualification or built-in dashboard login.",
+    "Use recorded proof labels and original supporting report paths for Linux and engine tests.",
+    "Retain original logo artwork without crop or repaint."
+  ],
+  "scenes": [
+    {
+      "id": "feature-01",
+      "title": "Turn scattered signals into a defensible response",
+      "eyebrow": "SYNAPCORES SENTINEL",
+      "bullets": [
+        "Know the host",
+        "Observe attacks",
+        "Review evidence",
+        "Respond within policy"
+      ],
+      "narration": "Security teams lose time connecting host settings, login failures, suspicious requests, and disconnected alerts. SynapCores Sentinel brings discovery, deterministic detection, controlled response, and inspectable evidence together. We will show the live local console and clearly labeled Linux validation results. Start with visibility. Arm protection only after reviewing the environment.",
+      "visual_hint": "Branded opening with original SynapCores logo. Transition to actual local dashboard; show persistent LIVE MACOS / DRY-RUN label.",
+      "evidence_file": "README.md"
+    },
+    {
+      "id": "feature-02",
+      "title": "A first run that starts with the environment",
+      "eyebrow": "DISCOVER BEFORE YOU ENFORCE",
+      "bullets": [
+        "OS, kernel, architecture and container hints",
+        "Local listeners and available logs",
+        "Known gaps stay visible",
+        "Dry-run on first launch"
+      ],
+      "narration": "A protection tool should understand the host before changing it. Sentinel inventories the operating system, kernel, local listeners, available logs, and supported configuration checks. It creates a private profile and selects observation sources. Unreadable checks stay unknown. This is a local posture scan, not a complete package vulnerability assessment.",
+      "visual_hint": "Actual first-run console output followed by expanded Environment scan section. Use only a sanitized capture; do not publish private host identifiers or unrelated listener details.",
+      "code": "./bin/sentineld --state-dir ./sentinel-demo --no-prompt",
+      "evidence_file": "docs/FIRST_RUN.md"
+    },
+    {
+      "id": "feature-03",
+      "title": "See what is active, and what happened",
+      "eyebrow": "ONE READ-ONLY OPERATIONS VIEW",
+      "bullets": [
+        "Sensor state and last activity",
+        "Events, rules and observed sources",
+        "Proposals versus applied blocks",
+        "Feed, triage and fleet health"
+      ],
+      "narration": "The dashboard connects sensor health with incoming observations. Inspect recent rules and proposed responses, and distinguish a proposal from a confirmed firewall result. Feed age, model queues, fleet status, and evidence loss appear alongside the environment report. Dry-run is explicit: a dashboard does not substitute for proof that enforcement is armed.",
+      "visual_hint": "Actual branded live dashboard, sensor rows, activity table, mode banner and component details. Show genuine local event counts only.",
+      "evidence_file": "docs/REPORTS.md"
+    },
+    {
+      "id": "feature-04",
+      "title": "Detection stays independent of the model",
+      "eyebrow": "DETERMINISTIC RULES",
+      "bullets": [
+        "Brute force and credential stuffing",
+        "Exploit paths and error scans",
+        "Port observations and decoy activity",
+        "Bounded source state and windows"
+      ],
+      "narration": "Obvious rule matches should not wait for a model. Trusted SSH, nginx, journald, and normalized observations feed bounded rules. The default SSH threshold is five failures in sixty seconds, proposing a ten-minute block before configured escalation. Database, model, and fleet calls stay outside that deterministic decision path.",
+      "visual_hint": "Actual trusted test-log replay in console, then its dry-run decision. Label trusted replay as SYNTHETIC LOG FIXTURE, not live attacker traffic.",
+      "code": "sentinelctl replay demo-ssh.log --parser ssh --config demo.toml",
+      "evidence_file": "crates/sentinel-detect/src/lib.rs"
+    },
+    {
+      "id": "feature-05",
+      "title": "Protect the operator as well as the service",
+      "eyebrow": "SOURCE TRUST AND RESPONSE GUARDS",
+      "bullets": [
+        "Management allowlists and local-address guards",
+        "Shared NAT sources remain advisory",
+        "Verified local evidence required",
+        "Single IP, bounded TTL, global budget"
+      ],
+      "narration": "Automatic response can cause an outage if it trusts the wrong source. Sentinel preserves management exemptions and treats configured shared addresses as advisory rate-limit cases. Untrusted JSON cannot declare TCP verification, and forwarding headers cannot choose a decoy peer. Responses still pass local policy, lifetime bounds, and the global attempt budget.",
+      "visual_hint": "Policy diagram from verified source through allowlist/shared-source/TTL/budget gates. Beside it show actual protected-source validation lines.",
+      "evidence_file": "docs/SECURITY_REVIEW.md"
+    },
+    {
+      "id": "feature-06",
+      "title": "Let the decoy attract the probe",
+      "eyebrow": "PASSIVE HONEYPOTS",
+      "bullets": [
+        "Apache/2.2.22 identity on HTTP replies",
+        "Legacy-style success and error pages",
+        "Actual TCP peer attribution",
+        "No uploaded code or command execution"
+      ],
+      "narration": "The HTTP decoy advertises Apache two point two point twenty-two with legacy-style pages, inviting probes through bounded Rust handlers. It never installs old Apache, executes uploads, opens a shell, or fetches attacker URLs. Generic TCP banners are also available; they are not full SSH servers. Public exposure is an explicit deployment choice.",
+      "visual_hint": "Actual loopback curl response headers and a decoy page capture, then dashboard event. Label LOCAL DEMONSTRATION. Preserve exact Apache identity.",
+      "code": "curl -i http://127.0.0.1:8088/\ncurl -i http://127.0.0.1:8088/.env",
+      "evidence_file": "docs/DDOS.md"
+    },
+    {
+      "id": "feature-07",
+      "title": "Collect useful evidence without keeping passwords",
+      "eyebrow": "NORMALIZE, REDACT, MINE",
+      "bullets": [
+        "Bounded route and scanner labels",
+        "Credentials, cookies and query strings excluded",
+        "Observed source and behavior summaries",
+        "An IP is an endpoint, not a person"
+      ],
+      "narration": "Useful honeypot intelligence does not require storing stolen credentials. Sentinel retains bounded behavior metadata while excluding sensitive bodies, passwords, authorization, cookies, and query strings. Its mining command groups sources, rules, decoys, and fingerprints without a model. These are network observations: an IP address does not establish the identity of a person.",
+      "visual_hint": "Actual mining output from a synthetic audit; highlight rule/decoy/source groups, then show credential-redaction assertion from test results. Never display even demo passwords as captured evidence.",
+      "code": "sentinelctl mine ./sentinel-demo/audit.jsonl",
+      "evidence_file": "scripts/validate.py"
+    },
+    {
+      "id": "feature-08",
+      "title": "Overload should be bounded and visible",
+      "eyebrow": "FLOOD RESILIENCE",
+      "bullets": [
+        "Global and per-source admission budgets",
+        "Connection, byte and deadline caps",
+        "Counted refusals and telemetry losses",
+        "Upstream protection for uplink saturation"
+      ],
+      "narration": "Decoys need limits before traffic becomes expensive. Admission, concurrency, input size, and session deadlines are bounded globally and per source. In the recorded thousand-client local drill, another source still received service and the decoy recovered. Refusals and losses are counted. Uplink-saturating DDoS still requires upstream filtering or scrubbing.",
+      "visual_hint": "Recorded test-result card labeled LOCAL 1,000-CLIENT VALIDATION, not live public DDoS. Show independent-source=true and recovered=true; avoid extrapolating requests per second.",
+      "evidence_file": "docs/flood-validation-results.json"
+    },
+    {
+      "id": "feature-09",
+      "title": "Intelligence with validation, not blind ingestion",
+      "eyebrow": "THREAT FEEDS",
+      "bullets": [
+        "Spamhaus DROP IPv4 and IPv6; blocklist.de",
+        "IP/CIDR, Spamhaus JSON and domain adapters",
+        "TLS, publisher intervals and change limits",
+        "Optional digest or Ed25519 authentication"
+      ],
+      "narration": "Automatic profiles enable Spamhaus DROP for IPv4 and IPv6, plus blocklist dot de. Adapters also accept IP lists and domain intelligence. Bounded downloads validate entries, prefixes, protected ranges, population, and suspicious changes. Publisher timing and attribution remain visible. Optional digests or Ed25519 signatures authenticate artifacts; publisher trust remains an operator decision. Domain matches are investigative outbound indicators, not automatic host blocks.",
+      "visual_hint": "Actual feed status in dashboard or CLI with publisher names and freshness. Use local configured cache inspection; do not force unnecessary repeated public downloads.",
+      "code": "sentinelctl feeds --config ./sentinel-demo/config.toml",
+      "evidence_file": "docs/THREAT_FEEDS.md"
+    },
+    {
+      "id": "feature-10",
+      "title": "A feed outage does not rewrite your policy",
+      "eyebrow": "LAST-KNOWN-GOOD AND ROOT AUTHORITY",
+      "bullets": [
+        "Verified private cache and absolute expiry",
+        "Failed updates keep prior valid data",
+        "Enforcer fetches its own configured kernel feeds",
+        "Daemon IPC cannot choose bulk victim ranges"
+      ],
+      "narration": "Validated snapshots and a private last-known-good cache survive outage and restart until their original expiry. In enforce mode, the privileged helper acquires its own configured kernel feeds; detector IPC cannot select arbitrary bulk ranges. The Linux signed-feed test verified real drops, protected controls, outage recovery, and kernel timeout recovery after process death.",
+      "visual_hint": "Recorded Linux evidence panel: signature verified, control reachable, raw bulk IPC refused, expiry unchanged, kernel recovery passed. Mark RECORDED LINUX LAB VALIDATION.",
+      "evidence_file": "docs/linux-feed-validation-results.json"
+    },
+    {
+      "id": "feature-11",
+      "title": "Triage ambiguous evidence behind SynapCores",
+      "eyebrow": "AUTOMATIC MODEL ASSISTANCE",
+      "bullets": [
+        "Bounded, coalesced, durable queue",
+        "Parameterized AGENT_RUN SQL",
+        "Optional constrained GENERATE fallback",
+        "Unavailable results become review items",
+        "Optional incident recall and signature lessons"
+      ],
+      "narration": "Ambiguous verified incidents can enter a bounded, coalesced, durable queue for SynapCores SQL triage. Parameter-bound evidence produces a closed typed verdict; an explicit constrained-generation fallback is available. Retries have deadlines and backoff, then become human-review items. The model assists local policy. It is not a command interpreter. Optional memory can recall prior incidents and store signature lessons.",
+      "visual_hint": "Architecture animation: trusted ambiguous event → durable queue → authenticated SynapCores SQL → closed verdict schema → local policy. Use actual native result artifact with NATIVE INTEGRATION TEST label.",
+      "evidence_file": "docs/TRIAGE.md"
+    },
+    {
+      "id": "feature-12",
+      "title": "Confidence is not permission",
+      "eyebrow": "MODEL SAFETY AND DURABILITY",
+      "bullets": [
+        "Automatic model blocking defaults off",
+        "Local identity, age, confidence and policy gates",
+        "Commit disposition before action",
+        "Old verdict replay does not repeat a response"
+      ],
+      "narration": "Model-driven blocking defaults off. Qualify your model first: the small native test model misclassified a scan despite high confidence. Enabled actions need an eligible recommendation, recent local evidence, and full host policy. Dispositions commit before response. Recovery avoids repeating old actions; a crash between commit and dispatch can omit an action.",
+      "visual_hint": "Split panel: actual native-test quality limitation plus actual adversarial-policy result. Highlight auto_block=false and committed proposal before response. Clearly distinguish real-model qualification from mock-gateway policy validation.",
+      "evidence_file": "docs/native-triage-validation-results.json"
+    },
+    {
+      "id": "feature-13",
+      "title": "Keep protection working through evidence faults",
+      "eyebrow": "FAILURE IS PART OF THE DEMO",
+      "bullets": [
+        "Disk and queue capacities are explicit",
+        "Audit loss and worker failure are visible",
+        "Full audit spool withholds model action",
+        "Deterministic protection remains available"
+      ],
+      "narration": "The failure path matters. In the full-spool regression, Sentinel withheld the model response and retained its durable result without inventing an active block. Later deterministic attacks still produced responses. Optional worker failures are reported while deterministic detection remains available. Disk caps still require a deliberate archival policy.",
+      "visual_hint": "Recorded adversarial result: max_spool4096, prefill4000, model responses0, deterministic responses2, resolved result retained. Do not re-enact a host-wide full disk.",
+      "evidence_file": "docs/triage-policy-validation-results.json"
+    },
+    {
+      "id": "feature-14",
+      "title": "From one host to an authenticated fleet",
+      "eyebrow": "MUTUAL TLS AND EXPLICIT ROLES",
+      "bullets": [
+        "Separate agent and administrator identities",
+        "Certificate possession plus explicit pins",
+        "Agents append only their own chain",
+        "Private provisioning and reviewable profiles"
+      ],
+      "narration": "Fleet visibility should not grant every host administrative power. Mutual TLS, explicit certificate pins, and roles bind agents to their own history and heartbeat. Administrators inspect activity and publish signed recommendations. Provisioning creates short-lived identities and reviewable profiles, not a silently installed service. Hosts receive only their required credentials and trust material.",
+      "visual_hint": "Fleet trust diagram with hub, edge-a, edge-b and separate admin. Pair with sanitized real two-agent validation output, never private keys or tokens.",
+      "code": "sentinelctl fleet provision ./fleet-pki --hosts edge-a,edge-b --hub-name hub.example.net --days 7",
+      "evidence_file": "docs/FLEET.md"
+    },
+    {
+      "id": "feature-15",
+      "title": "Recover the history, constrain shared action",
+      "eyebrow": "FLEET RECOVERY AND QUORUM",
+      "bullets": [
+        "Durable cursors replay through outages",
+        "Independent remote anchors expose rollback",
+        "Signed, expiring single-IP recommendations",
+        "Two-host quorum plus local evidence gates"
+      ],
+      "narration": "Durable fleet cursors replay through outages without duplicate acknowledged records. Independent hub anchors expose host-history rollback. Signed, expiring recommendations can use a two-host quorum, while receiving hosts still require fresh local evidence and their own policy before opt-in action. The recorded two-agent test recovered each host’s exact record IDs.",
+      "visual_hint": "Recorded fleet result card: agent-a31/31, agent-b11/11, role guards and local allowlist gates true. Mark local-process mTLS validation; not a public Internet or physical-TPM demonstration.",
+      "evidence_file": "docs/linux-fleet-validation-results.json"
+    },
+    {
+      "id": "feature-16",
+      "title": "Real packet enforcement, with an expiry",
+      "eyebrow": "LINUX NFTABLES",
+      "bullets": [
+        "Unprivileged detector, separate privileged helper",
+        "Typed single-IP requests and peer UID checks",
+        "Only Sentinel-owned nftables objects",
+        "Kernel timeouts survive userspace death"
+      ],
+      "narration": "On Linux, an unprivileged detector sends typed requests to a separate helper controlling only Sentinel’s nftables objects. It independently checks the peer, protected addresses, scope, and lifetime. Real IPv4 and IPv6 counters proved packet drops. After both Rust processes were killed, kernel timeouts restored traffic without userspace cleanup.",
+      "visual_hint": "Use actual release-netns log and recorded result values. Timeline: baseline reachable → packet counter/drop → SIGKILL → kernel TTL expiry → recovered. Persistent RECORDED LINUX LAB label; do not imply current Mac kernel enforcement.",
+      "evidence_file": "docs/linux-validation-results.json"
+    },
+    {
+      "id": "feature-17",
+      "title": "Harden through an approved, reversible plan",
+      "eyebrow": "ENVIRONMENT LOCKDOWN",
+      "bullets": [
+        "Exact plan ID and current preimage checks",
+        "Typed sysctl and qualified SSH changes",
+        "Tested operator key required for SSH restrictions",
+        "Private backups and postimage-aware rollback"
+      ],
+      "narration": "Hardening requires a concrete reviewed plan. Supported Linux actions include selected network sysctls and narrowly qualified SSH changes. Applying requires the exact plan and unchanged prerequisites; SSH restrictions also require tested operator-key access. Private backups support rollback without overwriting later edits. The live VM test restored eleven sysctls; it changed no SSH authentication.",
+      "visual_hint": "Show actual read-only plan output, then recorded sysctl rollback proof. Never approve a plan on the presentation host. Label macOS scan as review-only and Linux apply proof as separate prior validation.",
+      "code": "sentinelctl lockdown show --plan ./sentinel-demo/lockdown-plan.json",
+      "evidence_file": "docs/linux-lockdown-validation-results.json"
+    },
+    {
+      "id": "feature-18",
+      "title": "Evidence remains useful when the backend is down",
+      "eyebrow": "HASH-CHAIN JOURNAL AND SQL OUTBOX",
+      "bullets": [
+        "Fsynced bounded JSONL evidence",
+        "Verified replay and independently saved heads",
+        "Idempotent SynapCores writes",
+        "Outage and restart recovery"
+      ],
+      "narration": "The bounded local journal uses fsync and a SHA-256 chain. Preserve a separately trusted head or remote anchor: root compromise can otherwise rewrite local history. Independent outboxes replay evidence to SynapCores and fleet. The authenticated engine test recovered twenty-three unique records after outage and daemon restart, with no duplicate IDs.",
+      "visual_hint": "Actual verify-audit output from synthetic demo, then recorded authenticated-engine recovery result23/23. Do not display raw event payloads or any backend credentials.",
+      "code": "sentinelctl verify-audit ./sentinel-demo/audit.jsonl --expected-head SAVED_TRUSTED_HEAD",
+      "evidence_file": "docs/synapcores-validation-results.json"
+    },
+    {
+      "id": "feature-19",
+      "title": "Reports you can take out of the live console",
+      "eyebrow": "EXPORTS AND OPERATOR TOOLKIT",
+      "bullets": [
+        "Self-contained HTML and JSON exports",
+        "Current and daily snapshots",
+        "Offline reports from verified audit",
+        "Status, replay, mine and advisory triage commands"
+      ],
+      "narration": "Investigation stays available without a live model or database. Sentinel writes private current and daily HTML and JSON snapshots, and can rebuild reports from a verified journal. Status, replay, mining, feed inspection, and advisory triage support tuning. Monitoring counters expose queue pressure and evidence loss; keep their process and replay scope in view.",
+      "visual_hint": "Actual exported branded HTML and JSON, plus sanitized command help. Small bottom strip lists /report, /api/report, /metrics and /healthz.",
+      "code": "sentinelctl report ./sentinel-demo/audit.jsonl --output ./activity-report\nsentinelctl status --config ./sentinel-demo/config.toml",
+      "evidence_file": "docs/REPORTS.md"
+    },
+    {
+      "id": "feature-20",
+      "title": "Deploy deliberately, administer securely",
+      "eyebrow": "OPERATIONAL BOUNDARIES",
+      "bullets": [
+        "Dry-run first, then reviewed Linux enforcement",
+        "Loopback dashboard; no built-in login",
+        "SSH tunnel or authenticated HTTPS gateway",
+        "Optional TPM interface needs hardware qualification"
+      ],
+      "narration": "The dashboard has no built-in login and stays on loopback. Use approved SSH forwarding or a reviewed HTTPS gateway with SSO and MFA. Linux service templates separate privileges and bound resources. TPM signing has TLS-interface fixture coverage; physical hardware needs separate qualification. macOS supports console workflows, while nftables enforcement requires Linux.",
+      "visual_hint": "Remote-access diagram, deployment-unit snippets and PLATFORM LIMITS card. Clearly label SSO gateway as deployment architecture, not built-in Sentinel authentication.",
+      "evidence_file": "docs/REMOTE_ACCESS.md"
+    },
+    {
+      "id": "feature-21",
+      "title": "Test the response, not just the alert",
+      "eyebrow": "REPEATABLE ACCEPTANCE",
+      "bullets": [
+        "109 Rust tests on each qualified platform",
+        "Six portable release workflows",
+        "Real Linux packet and signed-feed labs",
+        "Explicit skipped tests and exact binary hashes"
+      ],
+      "narration": "Test the response, not just the alert. The acceptance runner exercises sensing, overload, first-run reporting, fleet recovery, adversarial triage, and decoy floods. The qualified release passed one hundred and nine Rust tests on each tested platform, plus separate Linux packet and signed-feed labs. Reports retain exact hashes and explicit skips, not a promise of no undiscovered defects.",
+      "visual_hint": "Actual consolidated JSON/test checklist. Use appropriate build labels: recorded0.2release qualification versus current UI branding build; do not relabel old hashes as freshly tested current build.",
+      "code": "python3 scripts/validate-complete.py --skip-build --bin-dir bin",
+      "evidence_file": "docs/release-complete-validation-results.json"
+    },
+    {
+      "id": "feature-22",
+      "title": "Start with visibility. Earn the right to automate.",
+      "eyebrow": "GET YOUR FREE COPY",
+      "bullets": [
+        "Download the free release bundle",
+        "Start locally in dry-run",
+        "Review your environment and protected sources",
+        "Qualify your model before automatic blocking"
+      ],
+      "narration": "Get your free copy of SynapCores Sentinel. Start locally in dry-run, review your management allowlists, investigate the evidence, and repeat the acceptance tests before arming Linux enforcement. Add SynapCores triage and fleet as needed. Visit SynapCores dot com to learn more and start an evidence-driven security workflow.",
+      "visual_hint": "Branded end card with supplied logo, FREE COPY and synapcores.com. Do not invent a published Sentinel download URL or show an unverified download button; replace the brand destination only after owner provides the real release URL.",
+      "evidence_file": "README.md"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "provider": "Fish Audio",
+  "selection_status": "user_requested_official_stock_verified",
+  "user_requested_name": "Kai",
+  "api_verification_passed": true,
+  "api_source": "https://api.fish.audio/model?title=Kai&language=en",
+  "verified_model": {
+    "id": "0db6e93af420470b9d9b9a886dbaa954",
+    "title": "Kai",
+    "author": "Fish Official",
+    "author_id": "d8b0991f96b44e489422ca2ddf0bd31d",
+    "languages": [
+      "en"
+    ],
+    "description": "A friendly English man's voice for companion apps and everyday conversation.",
+    "tags": [
+      "conversational",
+      "english",
+      "male",
+      "companion"
+    ],
+    "source": "voice_design",
+    "licensed": false,
+    "visibility": "public",
+    "dmca_taken_down": false,
+    "state": "trained",
+    "public_url": "https://fish.audio/m/0db6e93af420470b9d9b9a886dbaa954/"
+  },
+  "license_note": "The API licensed flag is false and is preserved honestly. This is Fish Official’s voice_design stock voice, explicitly selected by the user by name; no human voice recording or clone was uploaded."
+}

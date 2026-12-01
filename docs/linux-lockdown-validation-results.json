@@ -1,0 +1,49 @@
+{
+  "passed": true,
+  "scope": "Explicitly approved sysctl-only apply and rollback inside the disposable Lima VM. No SSH, network address/link, route or firewall-rule changes; no Mac host or existing VM profile changes.",
+  "plan_id": "c127770c056182a39f2fde5a096f240fa7e6349fc7532b7455704e80a805f48c",
+  "changed_path": "/etc/sysctl.d/60-sentineld.conf",
+  "controls": 11,
+  "before": {
+    "net.ipv4.conf.all.accept_redirects": "0",
+    "net.ipv4.conf.all.send_redirects": "1",
+    "net.ipv4.conf.default.accept_redirects": "1",
+    "net.ipv4.conf.default.send_redirects": "1",
+    "net.ipv4.tcp_syncookies": "1",
+    "net/ipv4/conf/docker0/accept_redirects": "1",
+    "net/ipv4/conf/docker0/send_redirects": "1",
+    "net/ipv4/conf/eth0/accept_redirects": "1",
+    "net/ipv4/conf/eth0/send_redirects": "1",
+    "net/ipv4/conf/lo/accept_redirects": "1",
+    "net/ipv4/conf/lo/send_redirects": "1"
+  },
+  "after_apply": {
+    "net.ipv4.conf.all.accept_redirects": "0",
+    "net.ipv4.conf.all.send_redirects": "0",
+    "net.ipv4.conf.default.accept_redirects": "0",
+    "net.ipv4.conf.default.send_redirects": "0",
+    "net.ipv4.tcp_syncookies": "1",
+    "net/ipv4/conf/docker0/accept_redirects": "0",
+    "net/ipv4/conf/docker0/send_redirects": "0",
+    "net/ipv4/conf/eth0/accept_redirects": "0",
+    "net/ipv4/conf/eth0/send_redirects": "0",
+    "net/ipv4/conf/lo/accept_redirects": "0",
+    "net/ipv4/conf/lo/send_redirects": "0"
+  },
+  "after_rollback": {
+    "net.ipv4.conf.all.accept_redirects": "0",
+    "net.ipv4.conf.all.send_redirects": "1",
+    "net.ipv4.conf.default.accept_redirects": "1",
+    "net.ipv4.conf.default.send_redirects": "1",
+    "net.ipv4.tcp_syncookies": "1",
+    "net/ipv4/conf/docker0/accept_redirects": "1",
+    "net/ipv4/conf/docker0/send_redirects": "1",
+    "net/ipv4/conf/eth0/accept_redirects": "1",
+    "net/ipv4/conf/eth0/send_redirects": "1",
+    "net/ipv4/conf/lo/accept_redirects": "1",
+    "net/ipv4/conf/lo/send_redirects": "1"
+  },
+  "backup_private_root_owned": true,
+  "dropin_absent_before_and_after_rollback": true,
+  "binary_sha256": "ad1eea9aaec6b507294645929e18bc6b240cbb53c29608740b9cddd452e6b5ef"
+}

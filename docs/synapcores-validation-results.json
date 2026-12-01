@@ -1,0 +1,32 @@
+{
+  "passed": true,
+  "tested_at_utc": "2026-12-01T04:22:28.294135+00:00",
+  "scope": "Live SQL storage and actual sentineld adapter/outage/restart recovery; no kernel enforcement or LLM inference.",
+  "authentication_enabled": true,
+  "telemetry_enabled": false,
+  "auto_pull": false,
+  "ai_warmup_disabled": true,
+  "listeners": "temporary loopback HTTP only; MySQL/Ollama disabled",
+  "engine": "2.5.1-ce",
+  "engine_binary_sha256": "1fd467b84c4b4abf2c74c56338cd9dceb0a703d4e3015a83bf128a08e52059f8",
+  "openapi_sha256": "059fd86896f059a0ef0f0865927a63f73986532d98eeb203d351625be92941ac",
+  "storage_contract": true,
+  "daemon_e2e": {
+    "online_events": 5,
+    "outage_events": 17,
+    "outage_pending": 12,
+    "restart_outage_pending": 17,
+    "recovered_pending": 0,
+    "audit_records": 23,
+    "stored_unique_ids": 23,
+    "duplicate_ids": 0,
+    "password_redacted": true,
+    "restart_during_outage": true,
+    "audit_errors": 0,
+    "audit_dropped": 0,
+    "snapshot_before_final_shutdown": true
+  },
+  "model_files": [],
+  "daemon_stopped": true,
+  "backend_stopped": true
+}

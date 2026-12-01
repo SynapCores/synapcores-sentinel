@@ -1,0 +1,4 @@
+   Compiling sentinel-report v0.2.0 (/tmp/sentineld-v2-src/crates/sentinel-report)
+   Compiling sentineld v0.2.0 (/tmp/sentineld-v2-src/crates/sentineld)
+   Compiling sentinelctl v0.2.0 (/tmp/sentineld-v2-src/crates/sentinelctl)
+    Finished `release` profile [optimized] target(s) in 41.24s

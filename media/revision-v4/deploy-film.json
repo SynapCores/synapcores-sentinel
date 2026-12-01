@@ -1,0 +1,339 @@
+{
+  "schema_version": 4,
+  "title": "SynapCores Sentinel — Install, Protect, Monitor",
+  "format": "16:9",
+  "status": "script frozen for energetic Fish Audio recording; voice direction and pronunciation revised",
+  "audience": "Server administrators, technicians, MSP operators and infrastructure owners",
+  "narration_word_count": 600,
+  "estimated_seconds_at_140_wpm": 257.6,
+  "target_seconds": 270,
+  "voice_direction": "Energetic, confident female technical guide. Hit ‘Don’t get hacked!’ with a sharp, decisive punch, pause briefly, then deliver ‘Protect your data’ with conviction. Brisk, varied rhythm and genuine urgency; persuasive and clear, never angry or a monotone announcer. Pronounce the company name as exactly ‘Sinap Cores’, two spoken words. Keep the on-screen spelling SynapCores. Give commands clear emphasis and build to an inviting free-copy call to action.",
+  "scene_gap_seconds": 0.1,
+  "download_destination": "https://synapcores.com",
+  "download_destination_scope": "Verified brand homepage. Add the actual owner-approved Sentinel release download URL to the publishing description. Do not invent a Sentinel-specific endpoint.",
+  "reference_handout": "media/production/configuration-reference.html",
+  "companion_runbook": "media/revision-v3/deployment-runbook.md",
+  "production_rules": [
+    "Use ready-to-run Linux x86-64 and ARM64 release packages; matching binary must actually exist and be tested before recording availability claims.",
+    "Every shot is one idea: real product/terminal or sparse kinetic type. Do not render scenes as bullet lists or paired cards.",
+    "Commands are operator instructions unless a shot cites actual recorded output. Do not simulate command success.",
+    "Live blocking footage is the actual isolated Linux demo. The shortened15-second demo lifetime must stay visible; default lifetime is600seconds.",
+    "Keep recorded Linux outcomes distinct from optional capability explanations. Model, fleet and feed counters were not active in this lab.",
+    "Do not claim native Windows or macOS kernel blocking. The implemented nftables enforcer requires Linux.",
+    "Keep AI-generated voice disclosure in the opening/closing metadata and a quiet on-screen line.",
+    "All178configuration entries stay in the companion handout. Never narrate the option catalog."
+  ],
+  "sources": [
+    {
+      "publisher": "Microsoft Security",
+      "url": "https://www.microsoft.com/en-us/security/blog/2026/10/01/insights-from-the-2026-microsoft-digital-defense-report/",
+      "supports": "AI can accelerate and scale familiar attack workflows; no numerical growth rate or AI-origin attribution."
+    },
+    {
+      "publisher": "UK NCSC",
+      "url": "https://www.ncsc.gov.uk/collection/annual-review-2026/understanding-threat/ai-impact-cyber-threat",
+      "supports": "AI is expected to increase the speed and scale of existing techniques."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "d01",
+      "title": "From exposed server to configured response",
+      "narration": "Don’t get hacked! Protect your data. AI-assisted attacks move fast. Get a response working on your server. In this walkthrough, we’ll install SynapCores Sentinel, connect the right signals, configure Linux source blocking, and show you exactly where to monitor the results.",
+      "shots": [
+        {
+          "kind": "hero",
+          "headline": "DON’T GET HACKED!",
+          "weight": 0.8,
+          "hero_key": "deployment",
+          "subline": "Protect your data."
+        },
+        {
+          "kind": "dashboard",
+          "headline": "INSTALL → PROTECT → MONITOR",
+          "weight": 1.2,
+          "source_path": "media/revision-v2/captures/linux-dashboard-overview.jpg",
+          "focus": "overview_counters"
+        }
+      ]
+    },
+    {
+      "id": "d02",
+      "title": "Download the matching binary",
+      "narration": "Pick the ready-to-run binary for your server. Linux packages cover Intel and AMD x86-64, plus ARM64. Verify the checksum, extract the archive, and you’re ready to install. Inside are the daemon, the command-line tool, and the Linux enforcer. No compiler required.",
+      "shots": [
+        {
+          "kind": "kinetic",
+          "headline": "CHOOSE YOUR BINARY.",
+          "weight": 0.8,
+          "subline": "Linux x86-64 + ARM64 · macOS Apple Silicon"
+        },
+        {
+          "kind": "code",
+          "headline": "VERIFY. EXTRACT.",
+          "weight": 1.2,
+          "code": "sha256sum -c \\\n  sentineld-0.2.0-linux-x86_64.tar.gz.sha256\n# Use your matching archive and checksum file.",
+          "code_label": "Example: Linux x86-64 release · ARM64 has its own checksum"
+        }
+      ]
+    },
+    {
+      "id": "d03",
+      "title": "Install the programs and service account",
+      "narration": "Install the three programs, then follow the runbook to create the dedicated service account and private state directories. The detector watches activity without firewall privileges. The separate enforcer applies permitted Linux blocks. Keep that helper and its policy under root control.",
+      "shots": [
+        {
+          "kind": "code",
+          "headline": "INSTALL THE PROGRAMS.",
+          "weight": 1.1,
+          "code": "sudo install -m 0755 \\\n  bin/sentineld bin/sentinelctl \\\n  bin/sentinel-enforcer /usr/local/bin/",
+          "code_label": "Inside the extracted release bundle"
+        },
+        {
+          "kind": "kinetic",
+          "headline": "DETECTOR → ENFORCER → LINUX",
+          "weight": 0.9,
+          "subline": "Separate service accounts and permissions"
+        }
+      ]
+    },
+    {
+      "id": "d04",
+      "title": "Let setup inspect the local environment",
+      "narration": "Run first-time setup as the service account. Now see the host you’re protecting: platform, supported logs and readable settings. Review the generated profile and findings. Supported hardening changes come back for your approval. You choose the changes before Sentinel applies them.",
+      "shots": [
+        {
+          "kind": "code",
+          "headline": "RUN FIRST-TIME SETUP.",
+          "weight": 0.8,
+          "code": "sudo -u sentineld sentinelctl setup \\\n  --state-dir /var/lib/sentineld --no-prompt"
+        },
+        {
+          "kind": "terminal",
+          "headline": "SEE THE HOST YOU ARE PROTECTING.",
+          "weight": 1.2,
+          "source_path": "media/revision-v2/captures/linux-first-run-excerpt.txt",
+          "capture_label": "Actual Linux setup output · local read-only checks"
+        }
+      ]
+    },
+    {
+      "id": "d05",
+      "title": "Keep your management path available",
+      "narration": "Protect your way back in. Before enabling blocks, allowlist your real administrator or VPN range and approved monitoring systems. If an office or customer gateway serves many people, mark it as a shared source. One noisy user shouldn’t automatically disconnect everyone.",
+      "shots": [
+        {
+          "kind": "code",
+          "headline": "PROTECT YOUR WAY BACK IN.",
+          "weight": 1.1,
+          "code": "allowlist = [\"YOUR_REAL_MANAGEMENT_CIDR\"]\nshared_sources = [\"YOUR_REAL_SHARED_CIDR\"]",
+          "code_label": "Configuration excerpts · replace with your actual ranges"
+        },
+        {
+          "kind": "kinetic",
+          "headline": "MANAGEMENT STAYS REACHABLE.",
+          "weight": 0.9,
+          "subline": "Allowlist operators · Review shared gateways"
+        }
+      ]
+    },
+    {
+      "id": "d06",
+      "title": "Connect SSH login events",
+      "narration": "Connect the SSH service your host actually runs. This Ubuntu example uses the journal unit shown. Give the service account read access, then check the sensor in the dashboard. Look for active input and incoming events. That’s how you know the detector is listening.",
+      "shots": [
+        {
+          "kind": "code",
+          "headline": "WATCH THE REAL SSH SERVICE.",
+          "weight": 1,
+          "code": "[[sensors]]\nkind = \"journald\"\nunits = [\"ssh.service\"]\nparser = \"ssh\""
+        },
+        {
+          "kind": "dashboard",
+          "headline": "CHECK THE SENSOR.",
+          "weight": 1,
+          "source_path": "media/revision-v2/captures/linux-dashboard-sensors.jpg",
+          "focus": "sensor_health",
+          "capture_label": "Actual Linux lab · SSH, NGINX and decoy active"
+        }
+      ]
+    },
+    {
+      "id": "d07",
+      "title": "Connect trusted web traffic",
+      "narration": "Next, connect NGINX’s trusted combined-style access log. Make sure its first address identifies the actual connection peer, especially behind a proxy. Sentinel recognizes configured exploit paths and error-scan bursts. Get the source identity right, and your response targets the right address.",
+      "shots": [
+        {
+          "kind": "code",
+          "headline": "CONNECT YOUR WEB LOG.",
+          "weight": 1.2,
+          "code": "[[sensors]]\nkind = \"file_tail\"\npath = \"/var/log/nginx/access.log\"\nparser = \"nginx\"\nfrom_start = false"
+        },
+        {
+          "kind": "kinetic",
+          "headline": "TRUSTED LOG. CORRECT SOURCE.",
+          "weight": 0.8,
+          "subline": "Review proxies and shared addresses"
+        }
+      ]
+    },
+    {
+      "id": "d08",
+      "title": "Set an understandable response",
+      "narration": "Set a policy you can explain. Five SSH failures within sixty seconds. An initial ten-minute block. Review the lifetime cap and block budget. Repeated HTTP errors trigger scan review in this profile; a recognized exploit path can cross the blocking threshold and stop subsequent traffic.",
+      "shots": [
+        {
+          "kind": "code",
+          "headline": "SET THE RESPONSE.",
+          "weight": 1.1,
+          "code": "[policy]\nssh_failures = 5\nblock_score = 100\nbase_ttl_secs = 600\nmax_blocks_per_minute = 200"
+        },
+        {
+          "kind": "kinetic",
+          "headline": "TEMPORARY BLOCKS. CLEAR LIMITS.",
+          "weight": 0.9,
+          "subline": "Tune thresholds to your normal traffic"
+        }
+      ]
+    },
+    {
+      "id": "d09",
+      "title": "Review in dry-run",
+      "narration": "Install the reviewed root-owned profile and supplied systemd services. Start in dry-run. Open the printed dashboard address. Check sensors, source identities and proposed actions against normal traffic. Make your adjustments here, before the policy starts sending real block requests to the helper.",
+      "shots": [
+        {
+          "kind": "code",
+          "headline": "START IN DRY-RUN.",
+          "weight": 1,
+          "code": "sudo systemctl enable --now sentineld",
+          "code_label": "After setting mode = \"dry-run\" in the reviewed profile"
+        },
+        {
+          "kind": "kinetic",
+          "headline": "REVIEW WHAT WOULD HAPPEN.",
+          "weight": 1,
+          "subline": "Sensors · Protected sources · Proposed actions"
+        }
+      ]
+    },
+    {
+      "id": "d10",
+      "title": "Arm Linux protection",
+      "narration": "Ready to arm protection? Stop the daemon. Set the shared profile to enforce mode and validate it. Start the enforcer, wait for its socket, then restart the daemon. Both services must use the same reviewed configuration. Matching attacks can now trigger temporary Linux source blocks.",
+      "shots": [
+        {
+          "kind": "code",
+          "headline": "SWITCH TO ENFORCE.",
+          "weight": 1,
+          "code": "sudo systemctl stop sentineld\n# Set mode = \"enforce\" in the shared profile.\nsudo -u sentineld sentineld --check-config \\\n  --config /etc/sentineld/config.toml"
+        },
+        {
+          "kind": "code",
+          "headline": "START PROTECTION.",
+          "weight": 1,
+          "code": "sudo systemctl enable --now sentinel-enforcer\n# Wait for /run/sentinel-enforcer/enforcer.sock.\nsudo systemctl start sentineld",
+          "code_label": "The runbook includes the bounded readiness check"
+        }
+      ]
+    },
+    {
+      "id": "d11",
+      "title": "Watch a real block and recovery",
+      "narration": "Watch the response. Five genuine failed SSH logins reach the threshold. The next connection times out. The allowlisted control still connects. Our isolated demo uses a fifteen-second block so you can see access return automatically. The production default starts at ten minutes.",
+      "shots": [
+        {
+          "kind": "terminal",
+          "headline": "FIVE FAILURES → SOURCE BLOCKED",
+          "weight": 1.2,
+          "source_path": "media/revision-v2/captures/linux-ssh-block-demo.txt",
+          "excerpt": "SSH failed-password attempt 5 of 5 (invalid demo account)\nsentinel-invalid-demo@198.18.0.1: Permission denied (password).\nAfter the fifth failure: same source retries the web service.\nHTTP 000\nAllowlisted control source stays connected:\nHTTP 200",
+          "capture_label": "Recorded Linux lab · 15s demo block · 600s production default"
+        },
+        {
+          "kind": "terminal",
+          "headline": "ACCESS RETURNS AFTER EXPIRY.",
+          "weight": 0.8,
+          "source_path": "media/revision-v2/captures/linux-expiry-console.txt",
+          "capture_label": "Actual automatic expiry · no manual unblock"
+        }
+      ]
+    },
+    {
+      "id": "d12",
+      "title": "Monitor the outcome",
+      "narration": "Now check the result. Open the dashboard for sensor health, source addresses, rules and confirmed applied blocks. Here: three blocks applied, zero enforcement errors. Export HTML or JSON for daily review, and connect the metrics endpoint to your operational monitoring. Keep the outcome visible.",
+      "shots": [
+        {
+          "kind": "dashboard",
+          "headline": "SEE THE APPLIED RESPONSE.",
+          "weight": 1,
+          "source_path": "media/revision-v2/captures/linux-dashboard-overview.jpg",
+          "focus": "overview_counters",
+          "capture_label": "Recorded Linux lab · 3 applied blocks · 0 enforcement failures"
+        },
+        {
+          "kind": "dashboard",
+          "headline": "FIND THE SOURCE AND RULE.",
+          "weight": 1,
+          "source_path": "media/revision-v2/captures/linux-dashboard-activity.jpg",
+          "focus": "activity_rules"
+        },
+        {
+          "kind": "terminal",
+          "headline": "EXPORT THE REPORT.",
+          "weight": 0.8,
+          "source_path": "media/revision-v2/captures/linux-report-export-console.txt",
+          "capture_label": "Actual standalone HTML and JSON export"
+        }
+      ]
+    },
+    {
+      "id": "d13",
+      "title": "Reach the report remotely and add optional layers",
+      "narration": "Bring the console to your workstation through an authenticated SSH tunnel or HTTPS gateway. Keep its listener private; there’s no built-in web login. Want AI in your defense? Add optional SynapCores triage for ambiguous incidents, with model-driven blocking off until qualification. Add decoys, feeds and fleet reporting as needed.",
+      "shots": [
+        {
+          "kind": "code",
+          "headline": "YOUR CONSOLE. PRIVATE ACCESS.",
+          "weight": 1.2,
+          "code": "ssh -N -T \\\n  -L 127.0.0.1:9789:127.0.0.1:9789 \\\n  approved-user@your-server",
+          "code_label": "Open http://127.0.0.1:9789/report locally"
+        },
+        {
+          "kind": "kinetic",
+          "headline": "PUT AI TO WORK ON DEFENSE.",
+          "weight": 0.8,
+          "subline": "Optional AI triage · Model blocking off until qualified"
+        }
+      ]
+    },
+    {
+      "id": "d14",
+      "title": "Start with one protected server",
+      "narration": "Download. Scan. Configure. Test. Monitor. The runbook gives you the full commands, and the companion reference explains every setting. Start with one server and put the response to work. Get SynapCores Sentinel free at SynapCores dot com. Don’t get hacked! Protect your data.",
+      "shots": [
+        {
+          "kind": "hero",
+          "headline": "PUT PROTECTION TO WORK.",
+          "weight": 0.8,
+          "hero_key": "deployment"
+        },
+        {
+          "kind": "cta",
+          "headline": "DON’T GET HACKED!",
+          "weight": 1.2,
+          "subline": "Get your free copy · synapcores.com",
+          "platform_line": "Linux x86-64 + ARM64 · macOS Apple Silicon"
+        }
+      ]
+    }
+  ],
+  "campaign_hook": "Don’t get hacked! Protect your data.",
+  "pronunciation": {
+    "display": "SynapCores",
+    "spoken": "Sinap Cores",
+    "words": 2,
+    "request_only_alias": true
+  },
+  "estimated_seconds_at_150_wpm": 240.0
+}

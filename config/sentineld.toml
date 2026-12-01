@@ -1,0 +1,60 @@
+# Explicit minimal dry-run profile. Run sentineld without --config for a generated
+# profile with environment-selected sensors and default threat feeds.
+mode = "dry-run"
+state_dir = "./state"
+enforcer_socket = "/run/sentineld/enforcer.sock"
+max_spool_bytes = 67108864
+queue_capacity = 16384
+metrics_bind = "127.0.0.1:9789"
+
+# Add operator/VPN/management networks before arming. Loopback is always exempt.
+allowlist = []
+# Shared NAT or office egress: advisory rate-limit only, never an automatic block.
+shared_sources = []
+
+[policy]
+block_score = 100
+triage_score = 40
+base_ttl_secs = 600
+max_ttl_secs = 86400
+max_blocks_per_minute = 200
+max_sources = 65536
+ssh_failures = 5
+http_scan_requests = 30
+stuffing_users = 10
+
+[[honeypots]]
+name = "web-decoy"
+protocol = "http"
+bind = "127.0.0.1:8088"
+max_connections = 64
+read_timeout_ms = 2000
+max_bytes = 8192
+public_bind = false
+
+[[honeypots]]
+name = "legacy-admin-decoy"
+protocol = "http"
+bind = "127.0.0.1:8089"
+max_connections = 32
+read_timeout_ms = 2000
+max_bytes = 4096
+public_bind = false
+
+# Append trusted local logs as needed. nginx must log the TCP peer address.
+# [[sensors]]
+# kind = "file_tail"
+# path = "/var/log/auth.log"
+# parser = "ssh"
+# from_start = false
+#
+# [[sensors]]
+# kind = "journald"
+# units = ["ssh.service"]
+# parser = "ssh"
+
+# Current engine transport, optional: keep credentials in a mode-0600 file.
+# [synapcores]
+# url = "http://127.0.0.1:8080"
+# token_file = "/etc/sentineld/synapcores.token"
+# timeout_secs = 30

@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "version": "0.2.0",
+  "tested_at_utc": "2026-12-01T04:25:29.089144+00:00",
+  "platform": "macOS-15.8.1-arm64-arm-64bit-Mach-O",
+  "rust_toolchain": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+  "unit_and_socket_tests": 109,
+  "rustfmt": "passed",
+  "strict_clippy": "passed",
+  "locked_release_build": "passed",
+  "rust_source_manifest_sha256": "f78b61b740c1e6159da9e0239951c6192a8f36b2ddee3060c3da44006105ad74",
+  "binary_sha256": {
+    "sentineld": "21eeeee3724bacebabf704608eb0ff97c45d5ee8e23876ae8f5b44a2ea89f322",
+    "sentinelctl": "f0a0c01e869c8dbd32e5077d552a9be314d728c5991a4cbd6465e653f0568c69",
+    "sentinel-enforcer": "6d4870a65bfffc70892fe37423ba1293d958b6588734afda39ca7f46bf3e04ac"
+  },
+  "scope": "Actual macOS ARM64 build, Rust tests and loopback/socket regression suite. Linux packet enforcement tested separately.",
+  "prior_binary_sha256": {
+    "sentineld": "7ed52557c631b74acd2e3eb9bdd7b107fefd08072309a237ae434676288b4b9c",
+    "sentinelctl": "3f3640f3920bbe36883309ef4640f6b6a7195ae6a3aef1865cf0edfec2b260a5",
+    "sentinel-enforcer": "a2d127436701dfa64bb30118dd37771106c098ef38b81bc55fd2c04809e4a057"
+  },
+  "rebuild_after_missing_output": {
+    "all_frozen_source_inputs_verified": true,
+    "rebuild_staging_directory_changed": true,
+    "requalified_release_suite": "docs/release-complete-validation-results.json",
+    "release_suite_passed": true
+  }
+}

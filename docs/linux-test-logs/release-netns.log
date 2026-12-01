@@ -1,0 +1,17 @@
+configuration valid; mode=Enforce
+PASS: local, configured allowlist, discovered gateway, loopback, CIDR, TTL and schema guards
+PASS: a later short-TTL command did not shorten the existing kernel block
+PASS: real nft drop rules counted 4 packets
+{
+  "records": 20,
+  "bytes": 13307,
+  "head": "5ed20c7eabade28783c2be5877c59aebdc1f1704f02c0faf810ff31bd270d5db"
+}
+{
+  "records": 20,
+  "bytes": 13307,
+  "head": "5ed20c7eabade28783c2be5877c59aebdc1f1704f02c0faf810ff31bd270d5db"
+}
+PASS: daemon-to-enforcer blocks, real packet drops, allowlist, and kernel expiry after both processes were killed.
+IPv6 exercised: 1. No host firewall rules were changed.
+Lab artifacts: /tmp/sentinel-netns.tHyHOu

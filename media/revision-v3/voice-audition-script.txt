@@ -1,0 +1,1 @@
+Your server is online around the clock. So are tools trying passwords and probing exposed files. SynapCores Sentinel watches for those patterns, temporarily blocks repeat offenders, and shows you what happened. Let’s get one server protected.

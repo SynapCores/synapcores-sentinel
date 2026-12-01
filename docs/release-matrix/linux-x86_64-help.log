@@ -1,0 +1,15 @@
+Defensive log detection and bounded passive honeypots
+
+Usage: sentineld [OPTIONS]
+
+Options:
+      --config <CONFIG>                  
+      --state-dir <STATE_DIR>            
+      --no-prompt                        
+      --operator-user <OPERATOR_USER>    
+      --synapcores-url <SYNAPCORES_URL>  
+      --token-file <TOKEN_FILE>          
+      --triage-model <TRIAGE_MODEL>      
+      --check-config                     
+  -h, --help                             Print help
+  -V, --version                          Print version

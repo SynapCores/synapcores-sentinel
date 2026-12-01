@@ -1,0 +1,481 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling libc v0.2.191
+   Compiling syn v3.0.10
+   Compiling smallvec v1.16.6
+   Compiling cfg-if v1.0.5
+   Compiling stable_deref_trait v1.2.1
+   Compiling serde_core v1.0.229
+   Compiling synstructure v0.14.0
+   Compiling serde v1.0.229
+   Compiling itoa v1.0.19
+   Compiling writeable v0.6.4
+   Compiling utf_types v1.0.0
+   Compiling litemap v0.8.3
+   Compiling utf8_iter v1.1.0
+   Compiling icu_properties_data v2.4.0
+   Compiling icu_normalizer_data v2.4.0
+   Compiling percent-encoding v2.3.2
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+   Compiling zerofrom v0.1.8
+   Compiling yoke v0.8.4
+   Compiling displaydoc v0.2.7
+   Compiling serde_derive v1.0.229
+   Compiling zerovec v0.11.9
+   Compiling tinystr v0.8.5
+   Compiling icu_locale_core v2.4.0
+   Compiling potential_utf v0.1.6
+   Compiling zerotrie v0.2.5
+   Compiling icu_provider v2.4.0
+   Compiling icu_collections v2.4.0
+   Compiling memchr v2.8.3
+   Compiling pin-project-lite v0.2.18
+   Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling bytes v1.12.2
+   Compiling parking_lot_core v0.9.12
+   Compiling idna_adapter v1.2.2
+   Compiling form_urlencoded v1.2.3
+   Compiling zmij v1.0.23
+   Compiling scopeguard v1.2.0
+   Compiling lock_api v0.4.14
+   Compiling idna v1.1.0
+   Compiling ipnet v2.12.3
+   Compiling errno v0.3.15
+   Compiling serde_json v1.0.154
+   Compiling equivalent v1.0.3
+   Compiling hashbrown v0.17.2
+   Compiling signal-hook-registry v1.4.8
+   Compiling url v2.5.9
+   Compiling indexmap v2.14.2
+   Compiling parking_lot v0.12.5
+   Compiling serde_spanned v0.6.9
+   Compiling toml_datetime v0.6.11
+   Compiling tokio-macros v2.7.2
+   Compiling mio v1.2.5
+   Compiling socket2 v0.6.5
+   Compiling toml_write v0.1.2
+   Compiling anyhow v1.0.105
+   Compiling winnow v0.7.15
+   Compiling tokio v1.54.1
+   Compiling toml_edit v0.22.27
+   Compiling futures-core v0.3.34
+   Compiling toml v0.8.23
+   Compiling sentinel-core v0.2.0 (/tmp/sentinel-release-src/crates/sentinel-core)
+   Compiling typenum v1.20.1
+   Compiling once_cell v1.21.4
+   Compiling find-msvc-tools v0.1.16
+   Compiling futures-sink v0.3.34
+   Compiling version_check v0.9.5
+   Compiling shlex v2.0.1
+   Compiling generic-array v0.14.7
+   Compiling cc v1.12.0
+   Compiling tokio-util v0.7.20
+   Compiling zeroize v1.9.2
+   Compiling syn v2.0.114
+   Compiling ring v0.17.14
+   Compiling http v1.5.0
+   Compiling http-body v1.1.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling tracing-core v0.1.36
+   Compiling getrandom v0.2.17
+   Compiling slab v0.4.12
+   Compiling httparse v1.10.1
+   Compiling bitflags v2.13.2
+   Compiling untrusted v0.9.0
+   Compiling futures-task v0.3.34
+   Compiling subtle v2.6.1
+   Compiling futures-util v0.3.34
+   Compiling tracing-attributes v0.1.31
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling try-lock v0.2.5
+   Compiling tower-service v0.3.3
+   Compiling rustls v0.23.46
+   Compiling want v0.3.2
+   Compiling digest v0.10.7
+   Compiling rustls-webpki v0.103.17
+   Compiling tracing v0.1.44
+   Compiling cpufeatures v0.2.17
+   Compiling atomic-waker v1.1.2
+   Compiling sha2 v0.10.9
+   Compiling hyper v1.13.0
+   Compiling sync_wrapper v1.0.2
+   Compiling futures-channel v0.3.34
+   Compiling hex v0.4.3
+   Compiling base64 v0.23.1
+   Compiling tower-layer v0.3.3
+   Compiling log v0.4.35
+   Compiling tower v0.5.3
+   Compiling hyper-util v0.1.21
+   Compiling tokio-rustls v0.26.6
+   Compiling webpki-roots v1.0.12
+   Compiling ryu v1.0.23
+   Compiling serde_urlencoded v0.7.1
+   Compiling hyper-rustls v0.27.10
+   Compiling tower-http v0.6.11
+   Compiling http-body-util v0.1.5
+   Compiling base64 v0.22.1
+   Compiling reqwest v0.12.28
+   Compiling getrandom v0.3.4
+   Compiling rustix v1.1.6
+   Compiling linux-raw-sys v0.12.1
+   Compiling rand_core v0.10.1
+   Compiling hybrid-array v0.4.15
+   Compiling fastrand v2.3.0
+   Compiling tempfile v3.24.0
+   Compiling semver v1.0.28
+   Compiling crypto-common v0.2.2
+   Compiling rustc_version v0.4.1
+   Compiling block-buffer v0.12.1
+   Compiling digest v0.11.3
+   Compiling curve25519-dalek v5.1.0
+   Compiling signature v3.0.0
+   Compiling aho-corasick v1.1.5
+   Compiling fs2 v0.4.3
+   Compiling cpufeatures v0.3.1
+   Compiling regex-syntax v0.8.12
+   Compiling regex-automata v0.4.19
+   Compiling sha2 v0.11.3
+   Compiling ed25519 v3.0.0
+   Compiling ed25519-dalek v3.0.0
+   Compiling sentinel-store v0.2.0 (/tmp/sentinel-release-src/crates/sentinel-store)
+   Compiling rustversion v1.0.22
+   Compiling arc-swap v1.9.5
+   Compiling utf8parse v0.2.2
+   Compiling anstyle-parse v0.2.7
+   Compiling regex v1.13.2
+   Compiling anstyle v1.0.13
+   Compiling colorchoice v1.0.4
+   Compiling anstyle-query v1.1.5
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling anstream v0.6.21
+   Compiling sentinel-intel v0.2.0 (/tmp/sentinel-release-src/crates/sentinel-intel)
+   Compiling strsim v0.11.1
+   Compiling lazy_static v1.5.0
+   Compiling clap_lex v0.7.6
+   Compiling heck v0.5.0
+   Compiling clap_derive v4.5.49
+   Compiling clap_builder v4.5.54
+   Compiling sharded-slab v0.1.7
+   Compiling matchers v0.2.0
+   Compiling tracing-log v0.2.0
+   Compiling thread_local v1.1.9
+   Compiling nu-ansi-term v0.50.3
+   Compiling tracing-subscriber v0.3.22
+   Compiling clap v4.5.54
+   Compiling sentinel-fleet v0.2.0 (/tmp/sentinel-release-src/crates/sentinel-fleet)
+   Compiling sentinel-honeypot v0.2.0 (/tmp/sentinel-release-src/crates/sentinel-honeypot)
+   Compiling sentinel-enforce v0.2.0 (/tmp/sentinel-release-src/crates/sentinel-enforce)
+   Compiling sentinel-detect v0.2.0 (/tmp/sentinel-release-src/crates/sentinel-detect)
+   Compiling sentinel-triage v0.2.0 (/tmp/sentinel-release-src/crates/sentinel-triage)
+   Compiling sentinel-sensors v0.2.0 (/tmp/sentinel-release-src/crates/sentinel-sensors)
+   Compiling sentinel-report v0.2.0 (/tmp/sentinel-release-src/crates/sentinel-report)
+   Compiling sentinel-discovery v0.2.0 (/tmp/sentinel-release-src/crates/sentinel-discovery)
+   Compiling sentineld v0.2.0 (/tmp/sentinel-release-src/crates/sentineld)
+   Compiling sentinelctl v0.2.0 (/tmp/sentinel-release-src/crates/sentinelctl)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 56.95s
+     Running unittests src/lib.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/sentinel_core-fba93cdb65923ca5)
+
+running 5 tests
+test tests::external_honeypot_is_explicit ... ok
+test tests::default_config_is_safe_and_unknown_fields_are_rejected ... ok
+test tests::verdict_schema_and_range_are_closed ... ok
+test tests::synapcores_transport_must_be_explicit_and_unambiguous ... ok
+test tests::bounded_utf8_controls_and_deserialization ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/sentinel_detect-81cde85e446b0465)
+
+running 8 tests
+test tests::failed_enforcement_is_retried_without_false_escalation ... ok
+test tests::outbound_and_shared_nat_cannot_be_blocked ... ok
+test tests::exploit_scan_stuffing_and_honeypot_rules ... ok
+test tests::allowlist_and_unverified_always_win ... ok
+test tests::ttl_escalation_saturates_and_duplicate_events_do_not_extend ... ok
+test tests::fifth_failure_blocks_and_window_boundary_resets ... ok
+test tests::state_is_bounded_and_rate_cap_cannot_be_evicted ... ok
+test tests::randomized_campaign_preserves_authorization_and_memory_invariants ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/adversarial.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/adversarial-97b9d6d409bae151)
+
+running 6 tests
+test operator_limits_reject_zero_or_unbounded_counter_budgets ... ok
+test overlapping_external_failures_preserve_the_confirmed_deadline ... ok
+test stale_enforcement_failure_cannot_release_a_newer_reservation ... ok
+test changing_ipv4_wire_encoding_does_not_reset_attack_counters ... ok
+test expired_capacity_recovers_without_evicting_live_counter_state ... ok
+test evidence_wall_clock_never_changes_the_sixty_second_window ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/sentinel_discovery-576a7aa625154907)
+
+running 15 tests
+test tests::custom_ssh_configuration_options_environment_or_unit_require_manual_review ... ok
+test tests::exact_approval_and_current_preimage_are_required ... ok
+test tests::arbitrary_plan_contents_and_symlinks_are_refused ... ok
+test tests::listener_formats_classify_exposure_without_network_scan ... ok
+test tests::interface_redirects_include_vlan_names_and_stale_kernel_values_refuse_apply ... ok
+test tests::new_ssh_dropin_invalidates_the_reviewed_tree ... ok
+test tests::os_release_links_are_read_only_and_fixture_links_cannot_escape ... ok
+test tests::password_changes_need_effective_settings_and_nonroot_key_proof ... ok
+test tests::macos_profile_is_reviewable_but_never_applied ... ok
+test tests::rollback_refuses_new_operator_changes_and_plan_cannot_move_hosts ... ok
+test tests::standard_active_ssh_launch_is_qualified_without_custom_options ... ok
+test tests::state_permissions_are_never_changed_on_existing_directories ... ok
+test tests::failed_validation_restores_every_file_and_mode ... ok
+test tests::fixture_apply_and_rollback_restore_original ... ok
+test tests::scan_is_read_only_and_first_run_state_is_private ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+
+     Running unittests src/lib.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/sentinel_enforce-a26c1de088563600)
+
+running 15 tests
+test feeds::tests::protected_overlaps_width_and_lifetime_are_enforced ... ok
+test feeds::tests::timed_partition_explosion_is_refused_before_kernel_mutation ... ok
+test feeds::tests::longer_narrow_lifetime_survives_without_extending_broad_protection ... ok
+test tests::gateway_discovery_includes_multipath_policy_routes_and_nexthop_objects ... ok
+test tests::guard_protects_config_host_shared_and_mapped_addresses ... ok
+test tests::guard_rejects_special_addresses_and_invalid_ttl_without_spending_budget ... ok
+test tests::ipv6_mapped_transactions_use_ipv4_set_and_seconds ... ok
+test tests::mapped_loopback_normalizes ... ok
+test tests::generated_transactions_only_touch_owned_objects ... ok
+test tests::nft_schema_rejects_dormancy_wrong_policy_or_extra_rules ... ok
+test tests::protocol_is_single_ip_only_and_closed ... ok
+test tests::raw_feed_frames_cannot_gain_firewall_authority ... ok
+test tests::existing_block_cannot_be_shortened_by_privileged_protocol ... ok
+test feeds::tests::a_large_first_fetch_cannot_cover_most_of_the_internet ... ok
+test tests::nft_deadline_includes_a_child_that_never_reads_stdin ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.01s
+
+     Running unittests src/main.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/sentinel_enforcer-929d84c2d937b70c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/sentinel_fleet-5e604d94cd8a6b4c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/fleet.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/fleet-0d86722afcff1e68)
+
+running 5 tests
+test expired_mtls_identity_is_refused ... ok
+test quorum_recommendations_are_signed_expiring_and_idempotent ... ok
+test symlinked_hub_state_is_rejected_without_touching_target ... ok
+test mtls_roles_identity_and_original_hash_chains_are_enforced ... ok
+test offline_agent_replays_after_restart_and_anchors_remote_head ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.19s
+
+     Running tests/tpm.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/tpm-555eea1afc39f8f3)
+
+running 2 tests
+test external_signer_proves_possession_in_real_mutual_tls_without_pem_identity ... ok
+test tpm_signer_rejects_unsafe_executable_and_bounds_a_hung_tool ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.01s
+
+     Running unittests src/lib.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/sentinel_honeypot-11f65f54fec210ae)
+
+running 5 tests
+test tests::every_http_response_has_the_constant_apache_identity_and_safe_length ... ok
+test tests::mapped_addresses_share_admission_and_drop_releases_source_capacity ... ok
+test tests::strict_framing_and_sensitive_field_removal ... ok
+test tests::source_rate_rejection_does_not_spend_global_tokens_and_time_refills ... ok
+test tests::source_cache_is_bounded_and_active_entries_cannot_be_evicted ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/flood.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/flood-d92ac524c92e5737)
+
+running 3 tests
+test apache_facade_covers_root_head_and_every_reachable_error_status ... ok
+test one_source_flood_cannot_hold_all_sessions_and_a_second_source_is_served ... ok
+test connection_rate_flood_is_counted_and_recovers_after_refill ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.13s
+
+     Running tests/network.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/network-c78389f60cda3061)
+
+running 4 tests
+test banner_discards_payload_and_public_binding_requires_opt_in ... ok
+test shutdown_reaps_sessions_and_overloaded_queue_is_counted ... ok
+test credentials_are_discarded_and_peer_cannot_be_spoofed ... ok
+test size_deadline_and_capacity_are_enforced_and_connections_recover ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running unittests src/lib.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/sentinel_intel-a415f1a4205ad5a4)
+
+running 8 tests
+test tests::failed_attempt_schedule_survives_restart_without_retrying_early ... ok
+test tests::protected_overlaps_reserved_and_broad_networks_never_publish ... ok
+test tests::disabled_cache_cannot_match_and_forged_expiry_is_rejected ... ok
+test tests::spamhaus_metadata_domains_and_string_bounds_are_strict ... ok
+test tests::signatures_and_pins_are_authenticated_before_parsing ... ok
+test tests::transport_credentials_limits_and_feed_frequency_are_validated ... ok
+test tests::mass_feed_replacement_is_rejected_and_cache_tampering_does_not_load ... ok
+test tests::poisoned_update_preserves_last_good_and_304_cache_survives_restart ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/sentinel_report-86a7fbc26ace1bc4)
+
+running 4 tests
+test tests::component_secrets_and_model_rationale_are_excluded ... ok
+test tests::attacker_html_is_text_and_secrets_are_never_projected ... ok
+test tests::verified_replay_and_private_atomic_exports ... ok
+test tests::bounded_aggregates_and_distinct_proposal_and_enforcement ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/sentinel_sensors-9423089be9bd2ab2)
+
+running 6 tests
+test tests::json_cannot_claim_verified_source ... ok
+test tests::oversized_lines_resynchronize_without_unbounded_memory ... ok
+test tests::ssh_username_cannot_frame_a_different_peer ... ok
+test tests::ssh_and_nginx_bound_and_redact ... ok
+test tests::non_regular_and_symlink_logs_fail_without_stranding_shutdown ... ok
+test tests::follows_rotation_and_truncation ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
+
+     Running unittests src/lib.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/sentinel_store-9b366d921ebbc6cb)
+
+running 9 tests
+test tests::batch_spool_capacity_is_checked_before_any_record_is_written ... ok
+test tests::audit_survives_restart_and_detects_edits ... ok
+test tests::io_failure_poisons_writer_and_invalid_acks_do_not_advance_cursor ... ok
+test tests::lock_allows_only_one_writer_and_releases_on_drop ... ok
+test tests::batch_commit_is_durable_and_validation_never_writes_partial_batches ... ok
+test tests::remote_plaintext_and_redirect_credentials_are_rejected ... ok
+test tests::outage_preserves_cursor_and_replay_uses_parameters ... ok
+test tests::cursor_offset_survives_restart_and_advances_linearly ... ok
+test tests::partial_tail_and_full_spool_are_explicit_errors ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/sentinel_triage-54897d3ebcf3ca85)
+
+running 7 tests
+test tests::incident_coalescing_is_independent_of_attacker_text ... ok
+test tests::explicit_generation_fallback_is_constrained_and_reports_its_method ... ok
+test tests::model_evidence_is_parameterized_and_unknown_fields_are_rejected ... ok
+test tests::queue_caps_and_single_writer_are_enforced ... ok
+test tests::restart_during_last_attempt_does_not_exceed_retry_budget ... ok
+test tests::durable_result_is_redelivered_after_crash_and_acknowledgement_is_idempotent ... ok
+test tests::null_and_invalid_verdict_retry_then_require_human_without_any_action ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.52s
+
+     Running unittests src/main.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/sentinelctl-fa3ad155fba8b72b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/sentineld-01ea09aac8696245)
+
+running 6 tests
+test dispositions::tests::duplicate_outlives_block_and_capacity_never_evicts_it ... ok
+test http_guard::tests::dns_rebinding_and_duplicate_host_are_refused ... ok
+test response_policy::tests::model_identity_and_policy_cannot_be_overridden ... ok
+test sensor_instances::tests::same_parser_and_basename_at_different_paths_have_distinct_stable_ids ... ok
+test dispositions::tests::restart_recovers_committed_ids_and_overflow_fails_closed ... ok
+test sensor_instances::tests::one_failed_instance_cannot_look_healthy_due_to_another_instances_events ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/main.rs (/tmp/sentinel-release-target/aarch64-unknown-linux-gnu/debug/deps/sentineld-ee8706d9ab0df51a)
+
+running 1 test
+test tests::oversized_audit_metadata_does_not_poison_neighboring_records ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests sentinel_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sentinel_detect
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sentinel_discovery
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sentinel_enforce
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sentinel_fleet
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sentinel_honeypot
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sentinel_intel
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sentinel_report
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sentinel_sensors
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sentinel_store
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sentinel_triage
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sentineld
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

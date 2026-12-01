@@ -1,0 +1,18 @@
+[package]
+name = "sentinel-report"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+sentinel-core = { path = "../sentinel-core" }
+sentinel-store = { path = "../sentinel-store" }
+
+[dev-dependencies]
+tempfile.workspace = true

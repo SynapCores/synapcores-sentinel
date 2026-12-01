@@ -1,0 +1,657 @@
+#![forbid(unsafe_code)]
+
+mod features;
+pub use features::*;
+
+use anyhow::{bail, Context, Result};
+use ipnet::IpNet;
+use serde::{Deserialize, Deserializer, Serialize};
+use std::{
+    fmt,
+    net::{IpAddr, SocketAddr},
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+/// A UTF-8 byte-bounded string, sanitized at every construction/deserialization boundary.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize)]
+#[serde(transparent)]
+pub struct BoundedStr<const N: usize>(String);
+
+impl<const N: usize> BoundedStr<N> {
+    pub fn new(input: impl AsRef<str>) -> Self {
+        let mut out = String::new();
+        for ch in input.as_ref().chars().filter(|c| !c.is_control()) {
+            if out.len() + ch.len_utf8() > N {
+                break;
+            }
+            out.push(ch);
+        }
+        Self(out)
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl<const N: usize> fmt::Display for BoundedStr<N> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl<'de, const N: usize> Deserialize<'de> for BoundedStr<N> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        Ok(Self::new(value))
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Service {
+    Ssh,
+    Http,
+    Smtp,
+    Db,
+    Synapcores,
+    Dns,
+    Net,
+    #[default]
+    Host,
+    Honeypot,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EventKind {
+    AuthFail,
+    AuthOk,
+    Request,
+    Scan,
+    #[default]
+    Probe,
+    OutboundHit,
+    HoneypotTouch,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HttpMeta {
+    pub method: BoundedStr<16>,
+    pub path: BoundedStr<512>,
+    pub status: u16,
+    pub user_agent: BoundedStr<256>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Event {
+    pub ts_ms: u64,
+    pub sensor: BoundedStr<64>,
+    pub service: Service,
+    pub kind: EventKind,
+    pub src: Option<IpAddr>,
+    pub dst_port: Option<u16>,
+    pub user: Option<BoundedStr<64>>,
+    pub http: Option<HttpMeta>,
+    #[serde(default)]
+    pub domain: Option<BoundedStr<253>>,
+    pub verified_src: bool,
+    pub raw: BoundedStr<2048>,
+}
+
+impl Event {
+    pub fn new(
+        sensor: impl AsRef<str>,
+        service: Service,
+        kind: EventKind,
+        src: Option<IpAddr>,
+    ) -> Self {
+        Self {
+            ts_ms: unix_ms(),
+            sensor: BoundedStr::new(sensor),
+            service,
+            kind,
+            src,
+            dst_port: None,
+            user: None,
+            http: None,
+            domain: None,
+            verified_src: false,
+            raw: BoundedStr::default(),
+        }
+    }
+}
+
+pub fn unix_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+        .min(u64::MAX as u128) as u64
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Mode {
+    #[default]
+    DryRun,
+    Enforce,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Config {
+    pub mode: Mode,
+    pub state_dir: PathBuf,
+    pub enforcer_socket: PathBuf,
+    pub max_spool_bytes: u64,
+    pub queue_capacity: usize,
+    pub metrics_bind: SocketAddr,
+    pub allowlist: Vec<IpNet>,
+    pub shared_sources: Vec<IpNet>,
+    pub policy: PolicyConfig,
+    pub sensors: Vec<SensorConfig>,
+    pub honeypots: Vec<HoneypotConfig>,
+    pub synapcores: Option<SynapcoresConfig>,
+    pub intel: IntelConfig,
+    pub triage: TriageConfig,
+    pub fleet: FleetConfig,
+    pub discovery: DiscoveryConfig,
+    pub reporting: ReportingConfig,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            mode: Mode::DryRun,
+            state_dir: PathBuf::from("./state"),
+            enforcer_socket: PathBuf::from("/run/sentineld/enforcer.sock"),
+            max_spool_bytes: 64 * 1024 * 1024,
+            queue_capacity: 16_384,
+            metrics_bind: "127.0.0.1:9789".parse().expect("constant address"),
+            allowlist: Vec::new(),
+            shared_sources: Vec::new(),
+            policy: PolicyConfig::default(),
+            sensors: Vec::new(),
+            honeypots: Vec::new(),
+            synapcores: None,
+            intel: IntelConfig::default(),
+            triage: TriageConfig::default(),
+            fleet: FleetConfig::default(),
+            discovery: DiscoveryConfig::default(),
+            reporting: ReportingConfig::default(),
+        }
+    }
+}
+
+impl Config {
+    pub fn load(path: impl AsRef<Path>) -> Result<Self> {
+        let body = std::fs::read_to_string(path.as_ref()).context("read config")?;
+        if body.len() > 1024 * 1024 {
+            bail!("configuration exceeds 1 MiB");
+        }
+        let cfg: Self = toml::from_str(&body).context("parse config")?;
+        cfg.validate()?;
+        Ok(cfg)
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        if self.triage.enabled && self.synapcores.is_none() {
+            bail!("automatic triage requires [synapcores]");
+        }
+        if !(1..=4096).contains(&self.reporting.max_recent)
+            || !(5..=86400).contains(&self.reporting.export_interval_secs)
+        {
+            bail!("report max_recent must be 1..4096 and export interval 5..86400 seconds");
+        }
+        if !(60..=604800).contains(&self.discovery.rescan_secs) {
+            bail!("discovery rescan interval must be 60..604800 seconds");
+        }
+        let p = &self.policy;
+        if p.triage_score == 0 || p.block_score < p.triage_score {
+            bail!("policy requires 0 < triage_score <= block_score");
+        }
+        if p.base_ttl_secs == 0 || p.max_ttl_secs < p.base_ttl_secs || p.max_ttl_secs > 86_400 {
+            bail!("policy TTLs require 0 < base <= max <= 86400");
+        }
+        if p.max_blocks_per_minute == 0 || p.max_blocks_per_minute > 10_000 {
+            bail!("max_blocks_per_minute must be between 1 and 10000");
+        }
+        if p.max_sources == 0 || p.max_sources > 1_000_000 {
+            bail!("max_sources must be between 1 and 1000000");
+        }
+        if !(1..=256).contains(&p.ssh_failures)
+            || !(1..=256).contains(&p.http_scan_requests)
+            || !(1..=128).contains(&p.stuffing_users)
+        {
+            bail!("failure/scan thresholds must be 1..256 and stuffing_users 1..128");
+        }
+        if self.max_spool_bytes < 4096 || self.max_spool_bytes > 1024 * 1024 * 1024 {
+            bail!("max_spool_bytes must be between 4096 and 1GiB");
+        }
+        if self.queue_capacity == 0
+            || self.queue_capacity > 65_536
+            || !self.metrics_bind.ip().is_loopback()
+        {
+            bail!("queue_capacity must be 1..65536 and metrics_bind must be loopback");
+        }
+        if self.sensors.len() > 64 || self.honeypots.len() > 16 {
+            bail!("at most 64 sensors and 16 honeypots are supported");
+        }
+        let mut names = std::collections::HashSet::new();
+        for hp in &self.honeypots {
+            if hp.name.is_empty() || hp.name.len() > 64 || !names.insert(&hp.name) {
+                bail!("honeypot names must be unique and 1..64 bytes");
+            }
+            if hp.bind.port() == 0 {
+                bail!("honeypot must use a fixed nonzero port");
+            }
+            if !hp.bind.ip().is_loopback() && !hp.public_bind {
+                bail!(
+                    "non-loopback honeypot {} requires public_bind = true",
+                    hp.name
+                );
+            }
+            if hp.max_connections == 0 || hp.max_connections > 1024 {
+                bail!("honeypot max_connections must be 1..1024");
+            }
+            if !(1..=1024).contains(&hp.max_connections_per_source)
+                || !(1..=100000).contains(&hp.max_new_connections_per_sec)
+                || !(1..=10000).contains(&hp.max_new_connections_per_source_per_sec)
+                || !(1..=65536).contains(&hp.max_tracked_sources)
+            {
+                bail!("honeypot source/rate limits outside bounded range");
+            }
+            if !(100..=30_000).contains(&hp.read_timeout_ms)
+                || !(512..=65_536).contains(&hp.max_bytes)
+            {
+                bail!("honeypot timeout must be 100..30000 ms and max_bytes 512..65536");
+            }
+            if hp.banner.len() > 256 || hp.banner.contains('\0') {
+                bail!("honeypot banner exceeds limit or contains NUL");
+            }
+        }
+        for sensor in &self.sensors {
+            match sensor.kind {
+                SensorKind::FileTail if sensor.path.is_none() => bail!("file_tail requires path"),
+                SensorKind::Journald if sensor.units.is_empty() => bail!("journald requires units"),
+                _ => {}
+            }
+            if sensor.units.len() > 32
+                || sensor
+                    .units
+                    .iter()
+                    .any(|u| u.len() > 128 || u.starts_with('-'))
+            {
+                bail!("invalid journal unit list");
+            }
+        }
+        if let Some(store) = &self.synapcores {
+            if store.socket.is_some() == store.url.is_some()
+                || !(1..=120).contains(&store.timeout_secs)
+            {
+                bail!("SynapCores requires exactly one socket or url and timeout 1..120");
+            }
+            if store
+                .socket
+                .as_ref()
+                .is_some_and(|s| s.as_os_str().is_empty())
+            {
+                bail!("SynapCores socket is empty");
+            }
+            if let Some(url) = &store.url {
+                let url = url::Url::parse(url).context("invalid SynapCores URL")?;
+                if url.host_str().is_none()
+                    || !url.username().is_empty()
+                    || url.password().is_some()
+                    || url.query().is_some()
+                    || url.fragment().is_some()
+                    || !matches!(url.path(), "" | "/")
+                {
+                    bail!(
+                        "SynapCores URL must be an origin without credentials, query or fragment"
+                    );
+                }
+                let loopback = url
+                    .host_str()
+                    .and_then(|host| host.trim_matches(['[', ']']).parse::<IpAddr>().ok())
+                    .is_some_and(|ip| ip.is_loopback());
+                if url.scheme() != "https" && !(url.scheme() == "http" && loopback) {
+                    bail!("SynapCores url requires HTTPS or HTTP loopback");
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn is_allowlisted(&self, ip: IpAddr) -> bool {
+        is_allowlisted(ip, &self.allowlist)
+    }
+}
+
+pub fn canonical_ip(ip: IpAddr) -> IpAddr {
+    match ip {
+        IpAddr::V6(v6) => v6.to_ipv4_mapped().map(IpAddr::V4).unwrap_or(ip),
+        _ => ip,
+    }
+}
+
+pub fn is_allowlisted(ip: IpAddr, allowlist: &[IpNet]) -> bool {
+    let ip = canonical_ip(ip);
+    ip.is_loopback() || ip.is_unspecified() || allowlist.iter().any(|net| contains_ip(net, ip))
+}
+
+/// Compare both wire encodings of IPv4 to prevent mapped-IPv6 policy bypasses.
+pub fn contains_ip(net: &IpNet, ip: IpAddr) -> bool {
+    let ip = canonical_ip(ip);
+    net.contains(&ip)
+        || match ip {
+            IpAddr::V4(ip) => net.contains(&IpAddr::V6(ip.to_ipv6_mapped())),
+            _ => false,
+        }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PolicyConfig {
+    pub block_score: u32,
+    pub triage_score: u32,
+    pub base_ttl_secs: u32,
+    pub max_ttl_secs: u32,
+    pub max_blocks_per_minute: usize,
+    pub max_sources: usize,
+    pub ssh_failures: usize,
+    pub http_scan_requests: usize,
+    pub stuffing_users: usize,
+}
+
+impl Default for PolicyConfig {
+    fn default() -> Self {
+        Self {
+            block_score: 100,
+            triage_score: 40,
+            base_ttl_secs: 600,
+            max_ttl_secs: 86_400,
+            max_blocks_per_minute: 200,
+            max_sources: 65_536,
+            ssh_failures: 5,
+            http_scan_requests: 30,
+            stuffing_users: 10,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SensorKind {
+    #[default]
+    FileTail,
+    Journald,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ParserKind {
+    #[default]
+    Ssh,
+    Nginx,
+    Json,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SensorConfig {
+    pub kind: SensorKind,
+    pub path: Option<PathBuf>,
+    pub parser: ParserKind,
+    pub units: Vec<String>,
+    pub from_start: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HoneypotProtocol {
+    #[default]
+    Http,
+    Banner,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct HoneypotConfig {
+    pub name: String,
+    pub protocol: HoneypotProtocol,
+    pub bind: SocketAddr,
+    pub banner: String,
+    pub max_connections: usize,
+    pub max_connections_per_source: usize,
+    pub max_new_connections_per_sec: usize,
+    pub max_new_connections_per_source_per_sec: usize,
+    pub max_tracked_sources: usize,
+    pub read_timeout_ms: u64,
+    pub max_bytes: usize,
+    pub public_bind: bool,
+}
+
+impl Default for HoneypotConfig {
+    fn default() -> Self {
+        Self {
+            name: "web-decoy".to_owned(),
+            protocol: HoneypotProtocol::Http,
+            bind: "127.0.0.1:8088".parse().expect("constant address"),
+            banner: "SSH-2.0-OpenSSH_9.2".to_owned(),
+            max_connections: 64,
+            max_connections_per_source: 16,
+            max_new_connections_per_sec: 2000,
+            max_new_connections_per_source_per_sec: 100,
+            max_tracked_sources: 4096,
+            read_timeout_ms: 2000,
+            max_bytes: 8192,
+            public_bind: false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SynapcoresConfig {
+    pub socket: Option<PathBuf>,
+    pub url: Option<String>,
+    pub token_file: Option<PathBuf>,
+    pub triage_model: String,
+    pub timeout_secs: u64,
+}
+
+impl Default for SynapcoresConfig {
+    fn default() -> Self {
+        Self {
+            socket: None,
+            url: None,
+            token_file: None,
+            triage_model: "qwen2.5:7b".into(),
+            timeout_secs: 120,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Finding {
+    pub score: u32,
+    pub rules: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ActionKind {
+    Ignore,
+    WouldBlock,
+    Block,
+    RateLimit,
+    Notify,
+    Refused,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Decision {
+    pub action: ActionKind,
+    pub target: Option<IpAddr>,
+    pub ttl_secs: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposal_id: Option<u64>,
+    pub reason: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Class {
+    Benign,
+    Suspicious,
+    Malicious,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Category {
+    BruteForce,
+    Scan,
+    Exploit,
+    Stuffing,
+    C2,
+    Other,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Recommend {
+    None,
+    Extend,
+    BlockSubnet,
+    Notify,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Verdict {
+    pub verdict: Class,
+    pub confidence: f32,
+    pub category: Category,
+    pub recommend: Recommend,
+    pub ttl_secs: Option<u32>,
+    pub rationale: BoundedStr<600>,
+}
+
+impl Verdict {
+    pub fn parse(json: &str) -> Result<Self> {
+        if json.len() > 4096 {
+            bail!("verdict too large");
+        }
+        let verdict: Self = serde_json::from_str(json)?;
+        if !verdict.confidence.is_finite() || !(0.0..=1.0).contains(&verdict.confidence) {
+            bail!("confidence out of range");
+        }
+        if verdict.ttl_secs.is_some_and(|ttl| ttl == 0 || ttl > 86_400) {
+            bail!("verdict TTL out of range");
+        }
+        Ok(verdict)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bounded_utf8_controls_and_deserialization() {
+        let value = BoundedStr::<7>::new("a\n\r\0é🦀xyz");
+        assert_eq!(value.as_str(), "aé🦀");
+        let value: BoundedStr<3> = serde_json::from_str("\"é🦀\"").unwrap();
+        assert_eq!(value.as_str(), "é");
+        for n in 0..10_000 {
+            let value = BoundedStr::<64>::new(format!("{}\u{001b}\n", "🦀".repeat(n % 100)));
+            assert!(value.as_str().len() <= 64);
+            assert!(!value.as_str().chars().any(char::is_control));
+        }
+    }
+
+    #[test]
+    fn default_config_is_safe_and_unknown_fields_are_rejected() {
+        let cfg: Config = toml::from_str("").unwrap();
+        cfg.validate().unwrap();
+        assert_eq!(cfg.mode, Mode::DryRun);
+        assert!(toml::from_str::<Config>("mod = 'enforce'").is_err());
+        assert!(cfg.is_allowlisted("127.0.0.2".parse().unwrap()));
+        assert!(cfg.is_allowlisted("::ffff:127.0.0.1".parse().unwrap()));
+        assert!(cfg.is_allowlisted("::1".parse().unwrap()));
+    }
+
+    #[test]
+    fn external_honeypot_is_explicit() {
+        let mut cfg = Config::default();
+        let hp = HoneypotConfig {
+            bind: "0.0.0.0:8088".parse().unwrap(),
+            ..Default::default()
+        };
+        cfg.honeypots.push(hp);
+        assert!(cfg.validate().is_err());
+        cfg.honeypots[0].public_bind = true;
+        cfg.validate().unwrap();
+    }
+
+    #[test]
+    fn synapcores_transport_must_be_explicit_and_unambiguous() {
+        let socket: Config =
+            toml::from_str("[synapcores]\nsocket = '/run/sentinel/aidb.sock'\n").unwrap();
+        socket.validate().unwrap();
+        let missing: Config = toml::from_str("[synapcores]\n").unwrap();
+        assert!(missing.validate().is_err());
+        let both: Config =
+            toml::from_str("[synapcores]\nsocket='/run/a.sock'\nurl='http://127.0.0.1:8080'\n")
+                .unwrap();
+        assert!(both.validate().is_err());
+        for url in [
+            "http://127.0.0.1:80@remote.example",
+            "http://localhost:8080",
+            "https://example.com/query",
+            "https://example.com?token=secret",
+            "file:///etc/passwd",
+        ] {
+            let cfg = Config {
+                synapcores: Some(SynapcoresConfig {
+                    url: Some(url.into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            };
+            assert!(cfg.validate().is_err(), "{url}");
+        }
+        for url in [
+            "http://127.0.0.1",
+            "http://127.0.0.2:8080",
+            "http://[::1]:8080",
+            "https://backend.example.com",
+        ] {
+            let cfg = Config {
+                synapcores: Some(SynapcoresConfig {
+                    url: Some(url.into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            };
+            cfg.validate().unwrap();
+        }
+    }
+
+    #[test]
+    fn verdict_schema_and_range_are_closed() {
+        let good = r#"{"verdict":"malicious","confidence":0.9,"category":"scan","recommend":"notify","ttl_secs":600,"rationale":"evidence"}"#;
+        assert!(Verdict::parse(good).is_ok());
+        assert!(Verdict::parse(&good.replace("0.9", "1.1")).is_err());
+        assert!(Verdict::parse(&good.replace("600", "86401")).is_err());
+        assert!(Verdict::parse(&good.replace("\"rationale\"", "\"command\"")).is_err());
+    }
+}

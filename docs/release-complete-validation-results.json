@@ -1,0 +1,356 @@
+{
+  "passed": true,
+  "started_at_utc": "2026-12-01T04:29:54.238435+00:00",
+  "scope": "Portable daemon acceptance; optional checks are listed explicitly. Passing this suite does not qualify model accuracy or volumetric DDoS capacity.",
+  "platform": {
+    "system": "Darwin",
+    "release": "24.6.0",
+    "machine": "arm64",
+    "python": "3.15.2"
+  },
+  "bin_dir": "/Users/workcomputer/IP/Galileo/target/release",
+  "artifacts_dir": "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571",
+  "public_feed_downloads_requested": false,
+  "native_inference_requested": false,
+  "linux_kernel_labs_requested": false,
+  "checks": [
+    {
+      "name": "build",
+      "status": "skipped",
+      "reason": "--skip-build selected; existing executable hashes are recorded"
+    },
+    {
+      "name": "rustfmt",
+      "status": "skipped",
+      "reason": "not selected; add --rust-checks"
+    },
+    {
+      "name": "clippy",
+      "status": "skipped",
+      "reason": "not selected; add --rust-checks"
+    },
+    {
+      "name": "rust_tests",
+      "status": "skipped",
+      "reason": "not selected; add --rust-checks"
+    },
+    {
+      "name": "binaries",
+      "status": "passed",
+      "sha256": {
+        "sentineld": "21eeeee3724bacebabf704608eb0ff97c45d5ee8e23876ae8f5b44a2ea89f322",
+        "sentinelctl": "f0a0c01e869c8dbd32e5077d552a9be314d728c5991a4cbd6465e653f0568c69",
+        "sentinel-enforcer": "6d4870a65bfffc70892fe37423ba1293d958b6588734afda39ca7f46bf3e04ac"
+      }
+    },
+    {
+      "name": "local",
+      "status": "passed",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/workcomputer/IP/Galileo/scripts/validate.py",
+        "--bin-dir",
+        "/Users/workcomputer/IP/Galileo/target/release",
+        "--attempts",
+        "10000",
+        "--output",
+        "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/local.json"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 2.003,
+      "log": "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/local.log",
+      "report": "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/local.json",
+      "result": {
+        "passed": true,
+        "attempts": 10000,
+        "queue_capacity": 16384,
+        "retained_events": 10084,
+        "overload_dropped_records": 0,
+        "overload_dropped_honeypot_events": 0,
+        "elapsed_seconds": 1.89,
+        "checks": [
+          "daemon readiness and loopback metrics",
+          "80 concurrent synthetic login attempts rejected",
+          "exploit route, proxy spoof, oversized header, slow client and banner exercised",
+          "10000 synthetic SSH failures drained without stalling",
+          "SSH brute-force threshold produced would_block",
+          "allowlist and loopback protected",
+          "all submitted secrets absent from audit",
+          "audit hash chain verified",
+          "tampered audit rejected",
+          "mining report grouped observed sources"
+        ],
+        "scope": "loopback decoy traffic and local synthetic logs; no live kernel firewall or live SynapCores"
+      }
+    },
+    {
+      "name": "overload",
+      "status": "passed",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/workcomputer/IP/Galileo/scripts/validate.py",
+        "--bin-dir",
+        "/Users/workcomputer/IP/Galileo/target/release",
+        "--attempts",
+        "10000",
+        "--queue-capacity",
+        "64",
+        "--output",
+        "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/overload.json"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 0.958,
+      "log": "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/overload.log",
+      "report": "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/overload.json",
+      "result": {
+        "passed": true,
+        "attempts": 10000,
+        "queue_capacity": 64,
+        "retained_events": 1304,
+        "overload_dropped_records": 8780,
+        "overload_dropped_honeypot_events": 0,
+        "elapsed_seconds": 0.91,
+        "checks": [
+          "daemon readiness and loopback metrics",
+          "80 concurrent synthetic login attempts rejected",
+          "exploit route, proxy spoof, oversized header, slow client and banner exercised",
+          "10000 synthetic SSH failures drained without stalling",
+          "SSH brute-force threshold produced would_block",
+          "allowlist and loopback protected",
+          "all submitted secrets absent from audit",
+          "audit hash chain verified",
+          "tampered audit rejected",
+          "mining report grouped observed sources"
+        ],
+        "scope": "loopback decoy traffic and local synthetic logs; no live kernel firewall or live SynapCores"
+      }
+    },
+    {
+      "name": "onboarding",
+      "status": "passed",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/workcomputer/IP/Galileo/scripts/validate-onboarding.py",
+        "--bin-dir",
+        "/Users/workcomputer/IP/Galileo/target/release",
+        "--output",
+        "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/onboarding.json"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 5.275,
+      "log": "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/onboarding.log",
+      "report": "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/onboarding.json",
+      "result": {
+        "passed": true,
+        "checks": [
+          "fresh setup generated a private configuration, environment profile and reviewable plan",
+          "actual daemon discovered the host and kept lockdown pending without interactive approval",
+          "live JSON and escaped HTML report showed sensor activity without submitted credentials",
+          "attacker Host was refused by the report server",
+          "periodic private JSON and standalone HTML exports were written",
+          "review, rejected approval, audit verification and offline report CLI passed",
+          "host SSH files, sysctl files and inspected kernel values remained unchanged"
+        ],
+        "os": "macos",
+        "distribution": "macos",
+        "lockdown_status": "review_only",
+        "scope": "Temporary setup/configuration, real read-only local discovery and loopback report/decoy traffic. No host hardening, public feed fetch, model inference or fleet connection."
+      }
+    },
+    {
+      "name": "fleet",
+      "status": "passed",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/workcomputer/IP/Galileo/scripts/validate-fleet.py",
+        "--bin-dir",
+        "/Users/workcomputer/IP/Galileo/target/release",
+        "--output",
+        "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/fleet.json"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 6.927,
+      "log": "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/fleet.log",
+      "report": "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/fleet.json",
+      "result": {
+        "passed": true,
+        "scope": "Actual hub and two agent daemons over loopback mutual TLS; dry-run host policy; no external target or physical TPM.",
+        "replay_progress": {
+          "agent-a": {
+            "remote": 31,
+            "local": 31
+          },
+          "agent-b": {
+            "remote": 11,
+            "local": 11
+          }
+        },
+        "two_host_quorum": true,
+        "local_verified_evidence_and_allowlist_gates": true,
+        "certificate_role_and_host_spoof_guards": true,
+        "offline_restart_recovery_exact_ids": true,
+        "remote_anchor_records": 11,
+        "fleet_report_visible": true,
+        "hosts": [
+          {
+            "host_id": "agent-a",
+            "records": 31,
+            "stale": false
+          },
+          {
+            "host_id": "agent-b",
+            "records": 11,
+            "stale": false
+          }
+        ],
+        "processes_stopped": true,
+        "elapsed_seconds": 6.87
+      }
+    },
+    {
+      "name": "triage_policy",
+      "status": "passed",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/workcomputer/IP/Galileo/scripts/validate-triage-policy.py",
+        "--bin-dir",
+        "/Users/workcomputer/IP/Galileo/target/release",
+        "--output",
+        "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/triage_policy.json"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 6.658,
+      "log": "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/triage_policy.log",
+      "report": "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/triage_policy.json",
+      "result": {
+        "passed": true,
+        "scope": "Actual daemon automatic triage and durable audit/queue against a deterministic mock SynapCores SQL gateway; no live model, external target, or kernel mutation.",
+        "checks": [
+          "300 real log sensor observations processed",
+          "eight deterministic automatic triage replies bound to local evidence",
+          "high-confidence malicious verdict released only after committed proposal",
+          "model TTL capped by host policy",
+          "invalid confidence, unknown target field and zero TTL required human review",
+          "subnet and benign verdicts notified without block",
+          "allowlisted and forged-JSON sources never reached model",
+          "shared-source range was never blocked",
+          "SQL task/evidence passed only as positional parameters",
+          "durable queue completed only after audit evidence committed",
+          "live report exposed triage counts without active injected markup",
+          "resolved verdict redelivery after TTL and daemon restart did not reapply enforcement",
+          "full audit spool withheld model response and acknowledgement without suppressing later deterministic blocks"
+        ],
+        "durable_ack_crash_window_fixture": "temporary queue restored after daemon stop; audit unchanged",
+        "model_requests": 8,
+        "invalid_schema_results": 3,
+        "native_audit_triage_records": 9,
+        "committed_model_responses": 2,
+        "audit_capacity_failure_fixture": {
+          "max_spool_bytes": 4096,
+          "verified_prefill_bytes": 4000,
+          "model_responses_released": 0,
+          "deterministic_responses_after_fault": 2,
+          "resolved_result_retained": true
+        },
+        "model_requests_including_fault_fixture": 9,
+        "process_stopped": true,
+        "mock_backend_stopped": true,
+        "elapsed_seconds": 6.59
+      }
+    },
+    {
+      "name": "flood",
+      "status": "passed",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/workcomputer/IP/Galileo/scripts/validate-flood.py",
+        "--bin-dir",
+        "/Users/workcomputer/IP/Galileo/target/release",
+        "--connections",
+        "1000",
+        "--output",
+        "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/flood.json"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 3.811,
+      "log": "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/flood.log",
+      "report": "/Users/workcomputer/IP/Galileo/validation-results/run-20261201T042954Z-16995571/flood.json",
+      "result": {
+        "passed": true,
+        "connections": 1000,
+        "scope": "loopback connection/request/slow-client flood and bounded-resource recovery; no volumetric DDoS claim",
+        "apache_statuses_tested": [
+          200,
+          200,
+          404,
+          401,
+          400,
+          413,
+          431
+        ],
+        "independent_source_served_during_flood": true,
+        "recovered": true,
+        "response_bytes_max": 484,
+        "flood_http_replies": 0,
+        "metrics": {
+          "sentinel_events_total": 33.0,
+          "sentinel_would_blocks_total": 0.0,
+          "sentinel_block_proposals_total": 0.0,
+          "sentinel_blocks_applied_total": 0.0,
+          "sentinel_enforcement_errors_total": 0.0,
+          "sentinel_audit_dropped_total": 0.0,
+          "sentinel_audit_errors_total": 0.0,
+          "sentinel_audit_queue_depth": 1.0,
+          "sentinel_audit_bytes": 24129.0,
+          "sentinel_audit_records": 33.0,
+          "sentinel_outbox_pending": 33.0,
+          "sentinel_synapcores_synced_total": 0.0,
+          "sentinel_synapcores_errors_total": 0.0,
+          "sentinel_detector_sources": 0.0,
+          "sentinel_honeypot_accepted_total": 33.0,
+          "sentinel_honeypot_capacity_refused_total": 1000.0,
+          "sentinel_honeypot_events_dropped_total": 0.0,
+          "sentinel_honeypot_timeouts_total": 4.0,
+          "sentinel_honeypot_oversized_total": 2.0,
+          "sentinel_honeypot_rate_refused_total": 60.0,
+          "sentinel_honeypot_source_cache_refused_total": 0.0,
+          "sentinel_honeypot_active_connections": 0.0,
+          "sentinel_honeypot_peak_connections_sum_upper_bound": 5.0,
+          "sentinel_honeypot_tracked_sources": 2.0
+        },
+        "elapsed_seconds": 3.722,
+        "daemon_cpu_seconds": 0.026,
+        "daemon_peak_rss_kib": 7168,
+        "resource_budget_scope": "this fixed local workload only; OS service CPU/memory quotas apply separately"
+      }
+    },
+    {
+      "name": "native_triage",
+      "status": "skipped",
+      "reason": "not selected; requires explicit --native-triage and installed engine/model paths; no model download"
+    },
+    {
+      "name": "live_feeds",
+      "status": "skipped",
+      "reason": "not selected; requires explicit --live-feeds to permit public publisher requests"
+    },
+    {
+      "name": "linux_netns",
+      "status": "skipped",
+      "reason": "not selected; --linux-kernel requires disposable Linux root/network-namespace capabilities"
+    },
+    {
+      "name": "linux_signed_feeds",
+      "status": "skipped",
+      "reason": "not selected; signed-fixture kernel test requires --linux-kernel; no public feed requests"
+    }
+  ],
+  "elapsed_seconds": 25.654,
+  "interrupted": false,
+  "finished_at_utc": "2026-12-01T04:30:19.889491+00:00",
+  "counts": {
+    "passed": 7,
+    "failed": 0,
+    "skipped": 8
+  }
+}

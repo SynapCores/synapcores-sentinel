@@ -1,0 +1,25 @@
+{
+  "version": "0.2.0",
+  "archives": [
+    {
+      "file": "sentineld-0.2.0-linux-x86_64.tar.gz",
+      "sha256": "06fd70619b053585df355285200be4c07bd6c5aa56c0599d4d5af012ed49ac15",
+      "bytes": 9645629
+    },
+    {
+      "file": "sentineld-0.2.0-linux-aarch64.tar.gz",
+      "sha256": "10e94914d28389d18796b21634fac96351f7ce3084c34708780adbc500271fed",
+      "bytes": 8960052
+    },
+    {
+      "file": "sentineld-0.2.0-macos-arm64.tar.gz",
+      "sha256": "0fb3a5520d1bc66bc30eec9a4f3b0515aa969c6132f5461a2dfaa840e0a4e089",
+      "bytes": 8316695
+    },
+    {
+      "file": "sentineld-0.2.0-source.tar.gz",
+      "sha256": "7ce107b4e9e914f8698f8312ed4099029f402a8a30d7096c53e3ad4adc5e893f",
+      "bytes": 531192
+    }
+  ]
+}

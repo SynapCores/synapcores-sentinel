@@ -1,0 +1,35 @@
+{
+  "passed": true,
+  "scope": "Actual daemon automatic triage and durable audit/queue against a deterministic mock SynapCores SQL gateway; no live model, external target, or kernel mutation.",
+  "checks": [
+    "300 real log sensor observations processed",
+    "eight deterministic automatic triage replies bound to local evidence",
+    "high-confidence malicious verdict released only after committed proposal",
+    "model TTL capped by host policy",
+    "invalid confidence, unknown target field and zero TTL required human review",
+    "subnet and benign verdicts notified without block",
+    "allowlisted and forged-JSON sources never reached model",
+    "shared-source range was never blocked",
+    "SQL task/evidence passed only as positional parameters",
+    "durable queue completed only after audit evidence committed",
+    "live report exposed triage counts without active injected markup",
+    "resolved verdict redelivery after TTL and daemon restart did not reapply enforcement",
+    "full audit spool withheld model response and acknowledgement without suppressing later deterministic blocks"
+  ],
+  "durable_ack_crash_window_fixture": "temporary queue restored after daemon stop; audit unchanged",
+  "model_requests": 8,
+  "invalid_schema_results": 3,
+  "native_audit_triage_records": 9,
+  "committed_model_responses": 2,
+  "audit_capacity_failure_fixture": {
+    "max_spool_bytes": 4096,
+    "verified_prefill_bytes": 4000,
+    "model_responses_released": 0,
+    "deterministic_responses_after_fault": 2,
+    "resolved_result_retained": true
+  },
+  "model_requests_including_fault_fixture": 9,
+  "process_stopped": true,
+  "mock_backend_stopped": true,
+  "elapsed_seconds": 6.59
+}

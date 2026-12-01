@@ -1,0 +1,23 @@
+mode = "dry-run"
+state_dir = "/var/lib/sentineld"
+enforcer_socket = "/run/sentinel-enforcer/enforcer.sock"
+metrics_bind = "127.0.0.1:9789"
+max_spool_bytes = 268435456
+queue_capacity = 16384
+# Replace with actual operator/VPN/management CIDRs before enabling enforcement.
+allowlist = []
+shared_sources = []
+
+[[sensors]]
+kind = "journald"
+units = ["ssh.service"]
+parser = "ssh"
+
+[[honeypots]]
+name = "web-decoy"
+protocol = "http"
+bind = "127.0.0.1:8088"
+public_bind = false
+max_connections = 64
+read_timeout_ms = 2000
+max_bytes = 8192

@@ -1,0 +1,103 @@
+{
+  "schema_version": 3,
+  "title": "SynapCores Sentinel — Your First Protected Server",
+  "format": "9:16",
+  "status": "creative draft; narration voice pending audition; advertised builds require actual binary validation",
+  "audience": "Server administrators, technicians, MSP operators and infrastructure owners",
+  "narration_word_count": 83,
+  "estimated_seconds_at_140_wpm": 33.0,
+  "target_seconds": 42,
+  "voice_direction": "One capable female engineer speaking to one administrator. Warm, clear and assured. Natural contractions and thought groups. Pace varies with the action. Avoid a radio announcer, dramatic sales pitch and evenly spaced sentence cadence. Pronounce SynapCores as sin-ap-cores.",
+  "scene_gap_seconds": 0.1,
+  "download_destination": "https://synapcores.com",
+  "download_destination_scope": "Verified brand homepage. Add the actual owner-approved Sentinel release download URL to the publishing description. Do not invent a Sentinel-specific endpoint.",
+  "reference_handout": "media/production/configuration-reference.html",
+  "companion_runbook": "media/revision-v3/deployment-runbook.md",
+  "production_rules": [
+    "Use ready-to-run Linux x86-64 and ARM64 release packages; matching binary must actually exist and be tested before recording availability claims.",
+    "Every shot is one idea: real product/terminal or sparse kinetic type. Do not render scenes as bullet lists or paired cards.",
+    "Commands are operator instructions unless a shot cites actual recorded output. Do not simulate command success.",
+    "Live blocking footage is the actual isolated Linux demo. The shortened15-second demo lifetime must stay visible; default lifetime is600seconds.",
+    "Keep recorded Linux outcomes distinct from optional capability explanations. Model, fleet and feed counters were not active in this lab.",
+    "Do not claim native Windows or macOS kernel blocking. The implemented nftables enforcer requires Linux.",
+    "Keep AI-generated voice disclosure in the opening/closing metadata and a quiet on-screen line.",
+    "All178configuration entries stay in the companion handout. Never narrate the option catalog."
+  ],
+  "sources": [
+    {
+      "publisher": "Microsoft Security",
+      "url": "https://www.microsoft.com/en-us/security/blog/2026/10/01/insights-from-the-2026-microsoft-digital-defense-report/",
+      "supports": "AI can accelerate and scale familiar attack workflows; no numerical growth rate or AI-origin attribution."
+    },
+    {
+      "publisher": "UK NCSC",
+      "url": "https://www.ncsc.gov.uk/collection/annual-review-2026/understanding-threat/ai-impact-cyber-threat",
+      "supports": "AI is expected to increase the speed and scale of existing techniques."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "sd01",
+      "title": "A practical way to start",
+      "narration": "Don’t get hacked. Protect your data. Want a clearer response to repeated server attacks? Download the Sentinel binary for Linux x86-64 or ARM64. Run setup and review the local environment scan.",
+      "shots": [
+        {
+          "kind": "hero",
+          "headline": "DON’T GET HACKED.",
+          "weight": 1,
+          "hero_key": "deployment",
+          "subline": "Protect your data."
+        },
+        {
+          "kind": "terminal",
+          "headline": "RUN THE FIRST SCAN.",
+          "weight": 1,
+          "source_path": "media/revision-v2/captures/linux-first-run-excerpt.txt",
+          "capture_label": "Actual Linux setup · selected output",
+          "excerpt": "Status: pending_approval\n  \"mode\": \"dry-run\",\n  \"monitoring_url\": \"http://127.0.0.1:9789/report\","
+        }
+      ]
+    },
+    {
+      "id": "sd02",
+      "title": "Configure and arm",
+      "narration": "Protect your administrator addresses. Connect trusted SSH and web logs. Review the policy in dry-run, then enable Linux enforcement. You're choosing which activity should trigger a temporary block.",
+      "shots": [
+        {
+          "kind": "kinetic",
+          "headline": "ALLOWLIST → LOGS → POLICY",
+          "weight": 1,
+          "subline": "Review in dry-run first"
+        },
+        {
+          "kind": "result",
+          "headline": "ENABLE THE RESPONSE.",
+          "weight": 1,
+          "subline": "Linux enforcement · Temporary source blocks"
+        }
+      ]
+    },
+    {
+      "id": "sd03",
+      "title": "Monitor and download",
+      "narration": "Open the dashboard to see sensors, rules and confirmed blocks. Get SynapCores Sentinel free, and follow the complete deployment walkthrough at SynapCores dot com.",
+      "shots": [
+        {
+          "kind": "dashboard",
+          "headline": "WATCH THE RESULTS.",
+          "weight": 1,
+          "source_path": "media/revision-v2/captures/linux-dashboard-overview.jpg",
+          "focus": "overview_counters"
+        },
+        {
+          "kind": "cta",
+          "headline": "PROTECT YOUR DATA.",
+          "weight": 1,
+          "subline": "Get your free copy · synapcores.com",
+          "platform_line": "Linux x86-64 + ARM64"
+        }
+      ]
+    }
+  ],
+  "campaign_hook": "Don’t get hacked. Protect your data."
+}

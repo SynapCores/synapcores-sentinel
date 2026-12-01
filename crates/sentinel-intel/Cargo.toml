@@ -1,0 +1,24 @@
+[package]
+name = "sentinel-intel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+ipnet.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+arc-swap = "1.7"
+ed25519-dalek = "3"
+sentinel-core = { path = "../sentinel-core" }
+
+[dev-dependencies]
+tempfile.workspace = true

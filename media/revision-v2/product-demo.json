@@ -1,0 +1,286 @@
+{
+  "schema_version": 1,
+  "title": "SynapCores Sentinel — Protect Your Linux Server",
+  "subtitle": "Attacks, deployment, configuration and day-to-day reporting",
+  "audience": "Server administrators, Linux technicians, MSP operators and infrastructure owners",
+  "voice_direction": "Warm, conversational professional American female voice. Sound like an experienced technician explaining a useful tool to a colleague. Use natural emphasis and sentence rhythm, not a compliance checklist. Contractions should sound natural. Do not add claims or read labels, bullets or provenance notes aloud.",
+  "disclosure": "AI-generated narration. Actual captures and Linux laboratory demonstrations retain honest lower-third labels.",
+  "download_destination": {
+    "url": "https://synapcores.com",
+    "kind": "brand_homepage",
+    "verified_sentinel_download_page": false,
+    "publishing_instruction": "Add the owner-approved direct free-release URL to the published video description when available. Do not invent a public product download page."
+  },
+  "narration_word_count": 725,
+  "estimated_minutes_at_145_wpm": 5.0,
+  "production_notes": [
+    "Protection outcomes and practical operations are the main story.",
+    "Do not read source/provenance or qualification receipts aloud.",
+    "The detailed deployment video owns full installation and configuration; this feature video shows the path and result.",
+    "Avoid the generic OBSERVE / VERIFY / DECIDE / RECORD diagram. Use attack → configured threshold → timed source block and actual reports.",
+    "The AI-urgency line uses a parent-verified current Microsoft source, with NCSC forecast context. Keep the citation in a quiet lower-third and never imply AI-origin attack detection."
+  ],
+  "scenes": [
+    {
+      "id": "product-01",
+      "title": "Protect the server you’re responsible for",
+      "eyebrow": "SYNAPCORES SENTINEL",
+      "bullets": [
+        "Repeated SSH password guessing",
+        "Web exploit-path probes",
+        "Suspicious scans and decoy abuse"
+      ],
+      "narration": "Your server is online around the clock. So are tools trying passwords and probing exposed files. SynapCores Sentinel helps spot those patterns and temporarily blocks verified sources on Linux. If you’re responsible for uptime, here’s what it protects, what you configure, and how you see the results.",
+      "visual_hint": "Open with a branded attack-to-protection graphic, then current actual dashboard. Keep this focused on server protection, with no research or audit proof card.",
+      "workflow_steps": [
+        "Your Linux server",
+        "Trusted host signals",
+        "Temporary source blocks",
+        "Clear activity reports"
+      ]
+    },
+    {
+      "id": "product-02",
+      "title": "Faster attacks need a faster response",
+      "eyebrow": "THE OPERATOR’S PROBLEM",
+      "bullets": [
+        "Automation keeps trying",
+        "Manual log review takes time",
+        "Respond to patterns you define"
+      ],
+      "narration": "AI is helping attackers work faster and scale familiar techniques. If you’re responsible for uptime, slow manual response becomes a problem. Sentinel turns selected host signals into bounded automatic blocking, then tells you what happened. You set the thresholds and protected addresses, so the response fits your environment.",
+      "visual_hint": "Show a restrained timeline: repeated attempts → rule threshold → temporary IP block. Put the short Microsoft source note in a quiet lower-third; never turn the source into a narrated research segment. Do not imply Sentinel identifies AI-origin attacks.",
+      "source_note": "Microsoft Digital Defense Report 2026 · October 1, 2026",
+      "claim_sources": [
+        {
+          "url": "https://www.microsoft.com/en-us/security/blog/2026/10/01/insights-from-the-2026-microsoft-digital-defense-report/",
+          "publisher": "Microsoft Security",
+          "scope": "Observed use of AI by threat actors in reconnaissance and exploit development, enabling greater speed and scale. Parent verified current source."
+        },
+        {
+          "url": "https://www.ncsc.gov.uk/collection/annual-review-2026/understanding-threat/ai-impact-cyber-threat",
+          "publisher": "UK NCSC",
+          "scope": "Forecast that AI will accelerate existing tactics and techniques. Supporting context; not an observed numerical growth rate. Parent verified current source."
+        }
+      ],
+      "workflow_steps": [
+        "Repeated attempts",
+        "Rule threshold",
+        "Temporary source block",
+        "Operator visibility"
+      ]
+    },
+    {
+      "id": "product-03",
+      "title": "Stop repeated SSH password guessing",
+      "eyebrow": "SSH BRUTE FORCE",
+      "bullets": [
+        "Read trusted SSH failures",
+        "Default: five failures in sixty seconds",
+        "Default block lifetime: ten minutes"
+      ],
+      "narration": "Start with repeated SSH password failures. Sentinel reads trusted local SSH logs. The default threshold is five failures within sixty seconds. With Linux enforcement enabled, the source can receive a temporary ten-minute block. That gives you a response while you investigate, instead of another alert waiting in a queue.",
+      "visual_hint": "Actual Linux demonstration or recorded Linux packet-lab capture. Show source attempts, matching SSH rule, temporary set membership and the independent control staying available. Label source quietly as a lab demo.",
+      "workflow_steps": [
+        "Trusted SSH failures",
+        "Five failed logins",
+        "Temporary source block",
+        "Control stays reachable"
+      ]
+    },
+    {
+      "id": "product-04",
+      "title": "Catch web probes before they become background noise",
+      "eyebrow": "SUSPICIOUS WEB REQUESTS",
+      "bullets": [
+        "Exposed .env and .git paths",
+        "Traversal and exploit-path patterns",
+        "Repeated error scans"
+      ],
+      "narration": "For web servers, connect a trusted nginx log that records the actual TCP peer. Sentinel recognizes configured exploit-path patterns, including exposed environment files, repository paths, and traversal attempts. It also flags repeated error scans. Strong rule matches can trigger a temporary source block; ambiguous bursts can stay available for review or optional triage.",
+      "visual_hint": "Show an actual trusted nginx fixture and report rules. Use a short excerpt with synthetic addresses. Do not show this as request-body inspection or a WAF.",
+      "workflow_steps": [
+        "NGINX records the peer",
+        "Exploit path matched",
+        "Policy checks the source",
+        "Temporary source block"
+      ]
+    },
+    {
+      "id": "product-05",
+      "title": "Put the detector and firewall in the right places",
+      "eyebrow": "HOW PROTECTION WORKS",
+      "bullets": [
+        "Unprivileged detector watches logs",
+        "Separate helper updates nftables",
+        "Temporary blocks expire in the kernel"
+      ],
+      "narration": "The detector watches the signals. A separate privileged helper applies permitted IP blocks through nftables. Those blocks have an expiry in the kernel, so they can time out even if the userspace processes stop. Your management addresses and discovered local protections are checked before a response is sent.",
+      "visual_hint": "Simple service topology with detector → local Unix socket → enforcer → timed nftables entry. Keep diagram specific; do not use the generic OBSERVE/VERIFY/DECIDE/RECORD card.",
+      "workflow_steps": [
+        "Detector reads logs",
+        "Local Unix socket",
+        "Enforcer applies nftables",
+        "Kernel entry expires"
+      ]
+    },
+    {
+      "id": "product-06",
+      "title": "Deploy safely, then turn on the protection you need",
+      "eyebrow": "FIRST RUN",
+      "bullets": [
+        "Start in dry-run",
+        "Inspect the environment scan",
+        "Review the generated profile"
+      ],
+      "narration": "Launch Sentinel in dry-run first. It scans the local environment, finds supported log sources, and prepares a profile. Open the printed dashboard address and check that the sensors you need are active. On a Linux server, review the proposed hardening changes separately. Starting the program doesn’t silently approve an SSH or kernel configuration change.",
+      "visual_hint": "Actual first-run console and current dashboard. A macOS capture must retain its dry-run label; Linux enforcement is shown in the Linux segment.",
+      "workflow_steps": [
+        "Start in dry-run",
+        "Scan this host",
+        "Choose trusted logs",
+        "Review before arming"
+      ]
+    },
+    {
+      "id": "product-07",
+      "title": "Configure around your server and your access",
+      "eyebrow": "THE THREE SETTINGS TO GET RIGHT",
+      "bullets": [
+        "Protect operator and VPN addresses",
+        "Select trusted SSH and nginx sources",
+        "Choose thresholds and block lifetimes"
+      ],
+      "narration": "Before arming enforcement, add your operator and VPN addresses to the allowlist. Mark shared office or NAT addresses as shared sources. Then select the trusted SSH and nginx inputs for this host. Finally, review the failure thresholds and block lifetimes. These are the practical controls that connect Sentinel’s protection to the way your server is actually used.",
+      "visual_hint": "Show relevant configuration excerpts next to a real config file. Do not present a fragment as a complete ready-to-run profile.",
+      "code": "# Example excerpt: replace both placeholders with real CIDRs\nallowlist = [\"YOUR_REAL_MANAGEMENT_CIDR\"]\nshared_sources = [\"YOUR_SHARED_SOURCE_CIDR\"]\n# Use shared_sources = [] if no shared range is needed.\n\n[policy]\nssh_failures = 5\nbase_ttl_secs = 600",
+      "code_note": "TEST-NET example addresses only; replace with actual management networks. The excerpt is not a full deployment profile."
+    },
+    {
+      "id": "product-08",
+      "title": "Arm Linux enforcement deliberately",
+      "eyebrow": "FROM MONITORING TO BLOCKING",
+      "bullets": [
+        "Review the protected-source list",
+        "Configure the enforcer’s allowed UID",
+        "Start the helper and detector services"
+      ],
+      "narration": "When dry-run behavior looks right, configure the root-controlled deployment profile and the helper’s allowed daemon UID. Switch the profile to enforce mode, then start the supplied Linux services. Now check an attack fixture and an allowlisted control. You want the attack source to be blocked while your operator path stays reachable. The deployment walkthrough shows those steps in detail.",
+      "visual_hint": "Show the actual reviewed systemd template and safe Linux lab sequence. Use commands from the deployment guide; do not imply the local Mac is enforcing nftables.",
+      "code": "sudo systemctl stop sentineld\n# Set mode = \"enforce\" in the shared root-owned profile.\nsudoedit /etc/sentineld/config.toml\nsudo -u sentineld sentineld \\\n  --check-config \\\n  --config /etc/sentineld/config.toml\nsudo systemctl start sentinel-enforcer\n# Wait for /run/sentinel-enforcer/enforcer.sock.\nsudo systemctl start sentineld",
+      "code_note": "Install and review the supplied service templates first; set allowed UID and protected networks. This sequence is not an installer."
+    },
+    {
+      "id": "product-09",
+      "title": "See the response, not just the attempt",
+      "eyebrow": "A PROTECTION DEMONSTRATION",
+      "bullets": [
+        "Generate a bounded test attack",
+        "Watch the source block",
+        "Verify service recovery after expiry"
+      ],
+      "narration": "Here’s the result you’re looking for: repeated failures reach the threshold, the source enters the temporary block set, and its next connection is dropped. A protected control still connects. After the block expires, access returns. Test this path in an isolated environment before you rely on it for production response.",
+      "visual_hint": "Use the actual Linux packet-demo material with a clear attack → blocked → expired sequence. Put validation provenance in a quiet lower-third, not the main narration or headline.",
+      "workflow_steps": [
+        "Bounded test attack",
+        "Source is blocked",
+        "Control remains reachable",
+        "Expiry restores access"
+      ]
+    },
+    {
+      "id": "product-10",
+      "title": "Know what was blocked and why",
+      "eyebrow": "DAILY OPERATIONS",
+      "bullets": [
+        "Sensor health",
+        "Source and matching rule",
+        "Proposed versus applied response",
+        "HTML, JSON and metrics"
+      ],
+      "narration": "The dashboard is where you check the outcome. See whether sensors are healthy, which sources triggered rules, and whether an action was proposed or actually applied. Inspect feed and optional triage status in the same console. Export HTML or JSON reports when you need to share a summary, and use the metrics endpoint for operational monitoring.",
+      "visual_hint": "Actual active-sensor and activity captures. Highlight a source, rule and applied-result counter. Never display a dry-run proposal as an applied block.",
+      "workflow_steps": [
+        "Source and rule",
+        "Proposed or applied",
+        "Sensor health",
+        "Export the report"
+      ]
+    },
+    {
+      "id": "product-11",
+      "title": "Add threat intelligence to your host policy",
+      "eyebrow": "THREAT FEEDS",
+      "bullets": [
+        "Validated IP intelligence",
+        "Protected ranges remain exempt",
+        "Cached lists survive an outage"
+      ],
+      "narration": "Threat feeds add another layer. Configured IP intelligence can supply timed Linux feed blocks, with protected ranges and size limits checked before use. Valid cached intelligence can keep working through an update outage until its original expiry. You can inspect publisher status and freshness, so an unavailable feed doesn’t become an invisible operational problem.",
+      "visual_hint": "Actual cached feed status with source names and freshness. Pair with a small timed-set diagram. Keep signature/cache engineering in the guide, not the sales headline.",
+      "workflow_steps": [
+        "Fetch reviewed feeds",
+        "Check protected ranges",
+        "Apply timed entries",
+        "Show publisher freshness"
+      ]
+    },
+    {
+      "id": "product-12",
+      "title": "Make scanners show their hand",
+      "eyebrow": "BOUNDED HONEYPOTS",
+      "bullets": [
+        "Legacy Apache-style HTTP decoys",
+        "Record probe behavior safely",
+        "Limit decoy connection cost"
+      ],
+      "narration": "Sentinel’s HTTP decoys present a legacy Apache identity and record the behavior of clients that probe them. The handlers don’t execute attacker uploads or commands. Connection budgets, byte limits, and timeouts bound the decoys’ cost. Use upstream protection for large network floods, and keep your real applications patched and configured for their own traffic.",
+      "visual_hint": "Actual HTTP response headers and decoy events, with the original logo framing. No claim of running a vulnerable Apache server or shielding all services from DDoS.",
+      "workflow_steps": [
+        "Expose an isolated decoy",
+        "Observe probing",
+        "Bound session work",
+        "Review client behavior"
+      ]
+    },
+    {
+      "id": "product-13",
+      "title": "Grow from one server to a fleet",
+      "eyebrow": "OPTIONAL CAPABILITIES",
+      "bullets": [
+        "SynapCores-assisted incident triage",
+        "Authenticated fleet reporting",
+        "Signed recommendations with local checks"
+      ],
+      "narration": "You can add SynapCores-assisted triage for ambiguous incidents and authenticated fleet reporting across enrolled hosts. Model-driven blocking starts disabled until you qualify the model. Fleet recommendations still pass the receiving host’s local checks. The rule-based response path keeps operating independently, so you can adopt these capabilities when they solve a real need.",
+      "visual_hint": "Operator view of one host expanding to several, plus actual component-status captures. Keep mutual-TLS and local-check detail as small labels.",
+      "workflow_steps": [
+        "Protect one server",
+        "Enroll distinct hosts",
+        "Centralize reporting",
+        "Keep local policy checks"
+      ]
+    },
+    {
+      "id": "product-14",
+      "title": "Take the next server out of the blind spot",
+      "eyebrow": "GET YOUR FREE COPY",
+      "bullets": [
+        "Deploy in dry-run",
+        "Configure the sources and protected addresses",
+        "Test a block and review the report",
+        "Get the free release · synapcores.com"
+      ],
+      "narration": "Get your free copy of SynapCores Sentinel. Start with one server: run the scan, connect the right logs, protect your management addresses, and test a block. Then use the reports to stay on top of what’s happening. Visit SynapCores dot com to get started.",
+      "visual_hint": "Dedicated branded end card with GET YOUR FREE COPY, large synapcores.com, Linux ARM64/macOS ARM64/source. Homepage is a brand destination; direct public release URL belongs in the publishing description once owner supplies it.",
+      "workflow_steps": [
+        "Get your free copy",
+        "Connect the right logs",
+        "Test the protection",
+        "Use the reports"
+      ],
+      "end_card": true
+    }
+  ],
+  "target_duration_seconds": 314
+}

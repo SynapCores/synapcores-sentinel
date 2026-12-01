@@ -1,0 +1,49 @@
+name: validate
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Install isolated Linux lab dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y nftables iproute2 curl openssl
+      - name: Rust and portable daemon acceptance
+        run: python3 scripts/validate-complete.py --rust-checks
+      - name: Isolated Linux packet and crash-expiry lab
+        if: runner.os == 'Linux' && !cancelled()
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p validation-results
+          sudo bash scripts/linux-netns-validation.sh --skip-build 2>&1 | tee validation-results/linux-netns.log
+      - name: Isolated Linux signed-feed authority and expiry lab
+        if: runner.os == 'Linux' && !cancelled()
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p validation-results
+          sudo python3 scripts/validate-linux-feeds.py --output validation-results/linux-signed-feed.json 2>&1 | tee validation-results/linux-signed-feed.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ runner.os }}-validation-results
+          path: validation-results/
+          if-no-files-found: error
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: EmbarkStudios/cargo-deny-action@v2
+      - uses: actions-rust-lang/audit@v1

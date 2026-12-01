@@ -1,0 +1,37 @@
+{
+  "campaign_hook": "Don’t get hacked! Protect your data.",
+  "spoken_brand": "Sinap Cores",
+  "display_brand": "SynapCores",
+  "primary_bridge": "Attackers are using AI. Put AI on your side.",
+  "AI_positioning": "Optional SynapCores-assisted triage helps classify ambiguous incidents. Local rule-based Linux blocking operates independently. Model-driven blocking stays disabled until qualification.",
+  "delivery": "Decisive hook, half-beat pause, strong data-protection line; energetic conversational authority, varied pace and brighter CTA. Do not shout or read an instruction aloud.",
+  "scripts": [
+    {
+      "script": "media/revision-v4/product-film.json",
+      "words": 277,
+      "scenes": 9,
+      "sha256": "f88ee1bb18e380caf5519447ff88e13b83a1b748f1d45998612e814a8facf6d1"
+    },
+    {
+      "script": "media/revision-v4/deploy-film.json",
+      "words": 600,
+      "scenes": 14,
+      "sha256": "d740ff7e8512f0b51fd882cb1aaa51779afef3e85476b50a99b722ad1379c8c8"
+    },
+    {
+      "script": "media/revision-v4/short-product.json",
+      "words": 70,
+      "scenes": 3,
+      "sha256": "34359897cd60030ca3d0ca9f1f4ec9ec67fbe5d7452ed8068efd7c4ef10f0751"
+    },
+    {
+      "script": "media/revision-v4/short-deploy.json",
+      "words": 71,
+      "scenes": 3,
+      "sha256": "ebe295496cfadd13c414713493451cb6e91bdd13a3eca9c94202d959b6e878ba"
+    }
+  ],
+  "previous_edition_preserved": true,
+  "provider_requests_made": 0,
+  "video_renders_made": 0
+}

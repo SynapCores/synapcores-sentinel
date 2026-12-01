@@ -1,0 +1,44 @@
+SYNAPCORES SENTINEL — V4 PUBLISHING COPY
+
+Main campaign hook
+Don't get hacked! Protect your data.
+
+Product film title
+Don't Get Hacked! Put AI on Your Side with SynapCores Sentinel
+
+Deployment film title
+Install, Protect, Monitor: SynapCores Sentinel on Linux x86-64 and ARM64
+
+Product Short title
+Attackers are using AI. Put AI on your side.
+
+Deployment Short title
+Don't get hacked! Start protecting your Linux server.
+
+Suggested description
+Don't get hacked! Protect your data. AI is helping attackers move faster, and
+manual log review cannot keep pace with every password guess and web probe.
+SynapCores Sentinel turns recognizable host signals into temporary Linux source
+blocks, with sensors and reports that show what happened. Connect optional
+SynapCores-assisted triage to help classify ambiguous incidents and put AI on
+your side. Download a matching x86-64 or ARM64 binary, review the first-run scan,
+configure trusted logs and management access, then test the protection.
+
+Get your free copy: ADD THE PUBLISHED SENTINEL RELEASE URL HERE.
+Learn more: https://synapcores.com
+
+Use the supplied chapter list and matching English SRT captions. The written
+brand is SynapCores; the approved spoken pronunciation is Sinap Cores.
+Narration is AI-generated with Fish Audio's official Kai voice,
+using newly directed energetic delivery. No older low-energy narration is reused.
+
+Publication note
+Replace the release-URL line with the actual Sentinel download destination
+before posting. Nothing has been published in this task. The verified brand
+homepage is used in the videos; no product-specific endpoint has been invented.
+Core rule-based blocking runs independently of the optional AI backend. Model-
+driven blocking stays disabled until qualification. Keep the difference between
+the 15-second isolated demo and 600-second production default when making cuts.
+x86-64 execution was tested under QEMU; native x86 hardware validation is not
+claimed. The campaign is an invitation to take action, not a promise that every
+breach or large network flood can be prevented.

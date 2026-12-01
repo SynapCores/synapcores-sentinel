@@ -1,0 +1,39 @@
+[Unit]
+Description=sentineld security detector and passive honeypots
+After=network.target
+
+[Service]
+Type=simple
+User=sentineld
+Group=sentineld
+SupplementaryGroups=systemd-journal adm
+ExecStart=/usr/local/bin/sentineld --config /etc/sentineld/config.toml
+Restart=on-failure
+RestartSec=3
+StateDirectory=sentineld
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+LimitNOFILE=4096
+TasksMax=128
+MemoryMax=512M
+CPUQuota=200%
+ReadWritePaths=/var/lib/sentineld
+
+[Install]
+WantedBy=multi-user.target

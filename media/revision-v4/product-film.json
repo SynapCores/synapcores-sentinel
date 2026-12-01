@@ -1,0 +1,240 @@
+{
+  "schema_version": 4,
+  "title": "SynapCores Sentinel — Protect Your Server",
+  "format": "16:9",
+  "status": "script frozen for energetic Fish Audio recording; voice direction and pronunciation revised",
+  "audience": "Server administrators, technicians, MSP operators and infrastructure owners",
+  "narration_word_count": 277,
+  "estimated_seconds_at_140_wpm": 118.7,
+  "target_seconds": 165,
+  "voice_direction": "Energetic, confident female technical guide. Hit ‘Don’t get hacked!’ with a sharp, decisive punch, pause briefly, then deliver ‘Protect your data’ with conviction. Brisk, varied rhythm and genuine urgency; persuasive and clear, never angry or a monotone announcer. Pronounce the company name as exactly ‘Sinap Cores’, two spoken words. Keep the on-screen spelling SynapCores. Give commands clear emphasis and build to an inviting free-copy call to action.",
+  "scene_gap_seconds": 0.1,
+  "download_destination": "https://synapcores.com",
+  "download_destination_scope": "Verified brand homepage. Add the actual owner-approved Sentinel release download URL to the publishing description. Do not invent a Sentinel-specific endpoint.",
+  "reference_handout": "media/production/configuration-reference.html",
+  "companion_runbook": "media/revision-v3/deployment-runbook.md",
+  "production_rules": [
+    "Use ready-to-run Linux x86-64 and ARM64 release packages; matching binary must actually exist and be tested before recording availability claims.",
+    "Every shot is one idea: real product/terminal or sparse kinetic type. Do not render scenes as bullet lists or paired cards.",
+    "Commands are operator instructions unless a shot cites actual recorded output. Do not simulate command success.",
+    "Live blocking footage is the actual isolated Linux demo. The shortened15-second demo lifetime must stay visible; default lifetime is600seconds.",
+    "Keep recorded Linux outcomes distinct from optional capability explanations. Model, fleet and feed counters were not active in this lab.",
+    "Do not claim native Windows or macOS kernel blocking. The implemented nftables enforcer requires Linux.",
+    "Keep AI-generated voice disclosure in the opening/closing metadata and a quiet on-screen line.",
+    "All178configuration entries stay in the companion handout. Never narrate the option catalog."
+  ],
+  "sources": [
+    {
+      "publisher": "Microsoft Security",
+      "url": "https://www.microsoft.com/en-us/security/blog/2026/10/01/insights-from-the-2026-microsoft-digital-defense-report/",
+      "supports": "AI can accelerate and scale familiar attack workflows; no numerical growth rate or AI-origin attribution."
+    },
+    {
+      "publisher": "UK NCSC",
+      "url": "https://www.ncsc.gov.uk/collection/annual-review-2026/understanding-threat/ai-impact-cyber-threat",
+      "supports": "AI is expected to increase the speed and scale of existing techniques."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "p01",
+      "title": "Your server is always online",
+      "narration": "Don’t get hacked! Protect your data. Attackers are using AI. Put AI on your side. Meet SynapCores Sentinel: host protection that turns trusted server activity into action on Linux.",
+      "shots": [
+        {
+          "kind": "hero",
+          "headline": "DON’T GET HACKED!",
+          "weight": 1,
+          "hero_key": "server-protection",
+          "subline": "Protect your data."
+        },
+        {
+          "kind": "kinetic",
+          "headline": "ATTACKS ARE GETTING SMARTER.",
+          "weight": 0.8,
+          "subline": "Password guesses · Web probes"
+        },
+        {
+          "kind": "dashboard",
+          "headline": "PUT YOUR DEFENSE TO WORK.",
+          "weight": 1.2,
+          "source_path": "media/revision-v2/captures/linux-dashboard-overview.jpg",
+          "focus": "overview_counters"
+        }
+      ]
+    },
+    {
+      "id": "p02",
+      "title": "A response that keeps up",
+      "narration": "Bring AI into your defense. Add SynapCores-assisted triage to help classify ambiguous incidents, while tested rules handle recognized attacks. Your signals. Your policy. A response you can see.",
+      "shots": [
+        {
+          "kind": "kinetic",
+          "headline": "BRING AI INTO YOUR DEFENSE.",
+          "weight": 1,
+          "subline": "Optional SynapCores-assisted incident triage"
+        },
+        {
+          "kind": "kinetic",
+          "headline": "SMARTER TRIAGE. CLEAR RESPONSE.",
+          "weight": 1,
+          "subline": "Recognized attacks: local rules · Ambiguous signals: optional AI",
+          "source_note": "Microsoft Digital Defense Report 2026 · NCSC Annual Review 2026"
+        }
+      ]
+    },
+    {
+      "id": "p03",
+      "title": "Repeated SSH failures get a response",
+      "narration": "Five failed SSH logins. Sixty seconds. Threshold reached. With Linux enforcement enabled, Sentinel blocks that source temporarily. Watch this: the attack client loses access. Our approved management client stays online.",
+      "shots": [
+        {
+          "kind": "terminal",
+          "headline": "FIVE FAILURES.",
+          "weight": 1,
+          "source_path": "media/revision-v2/captures/linux-ssh-block-demo.txt",
+          "excerpt": "SSH failed-password attempt 5 of 5 (invalid demo account)\nsentinel-invalid-demo@198.18.0.1: Permission denied (password).",
+          "capture_label": "Recorded Linux lab · five real SSH failures"
+        },
+        {
+          "kind": "result",
+          "headline": "ATTACK SOURCE BLOCKED.",
+          "weight": 1.25,
+          "source_path": "media/revision-v2/captures/linux-ssh-block-demo.txt",
+          "excerpt": "After the fifth failure: same source retries the web service.\nHTTP 000\nAllowlisted control source stays connected:\nHTTP 200",
+          "capture_label": "Recorded Linux lab · 15s demo block · 600s production default"
+        }
+      ]
+    },
+    {
+      "id": "p04",
+      "title": "Web probes become a policy decision",
+      "narration": "Hunting for exposed environment files? Repository paths? Traversal attempts? Connect a trusted NGINX log. Sentinel spots configured exploit patterns and can stop that source’s next connection. Keep your application protections in place.",
+      "shots": [
+        {
+          "kind": "kinetic",
+          "headline": "/.env   /.git   ../",
+          "weight": 0.8,
+          "subline": "Recognize common exploit-path probes"
+        },
+        {
+          "kind": "terminal",
+          "headline": "CUT OFF THE NEXT CONNECTION.",
+          "weight": 1.2,
+          "source_path": "media/revision-v2/captures/linux-web-protection-console.txt",
+          "capture_label": "Recorded Linux lab · logged probe then source block"
+        }
+      ]
+    },
+    {
+      "id": "p05",
+      "title": "Let scanners reveal their intent",
+      "narration": "Make scanners show their hand. Optional HTTP decoys present an older Apache identity, capture probes, and never execute attacker code. Bounded handlers control their cost. Large floods still need upstream protection.",
+      "shots": [
+        {
+          "kind": "terminal",
+          "headline": "MAKE SCANNERS SHOW THEIR HAND.",
+          "weight": 1,
+          "source_path": "media/revision-v2/captures/linux-apache-header-console.txt",
+          "excerpt": "HTTP/1.1 200 OK\nServer: Apache/2.2.22 (Unix)\nContent-Length: 256\nContent-Type: text/html; charset=iso-8859-1\nConnection: close",
+          "capture_label": "Actual bounded HTTP decoy response"
+        },
+        {
+          "kind": "kinetic",
+          "headline": "DECOYS. WITHOUT ATTACKER CODE.",
+          "weight": 1,
+          "subline": "Bounded connections, request size and session time"
+        }
+      ]
+    },
+    {
+      "id": "p06",
+      "title": "Deploy around your server",
+      "narration": "Get the binary built for your server: Linux x86-64 or ARM64. Run setup. Review the scan. Protect your management addresses and connect the right logs. Start in dry-run, then enable the response you’ve configured.",
+      "shots": [
+        {
+          "kind": "kinetic",
+          "headline": "A BINARY FOR YOUR SERVER.",
+          "weight": 0.7,
+          "subline": "Linux x86-64 + ARM64"
+        },
+        {
+          "kind": "terminal",
+          "headline": "SCAN. CONFIGURE. PROTECT.",
+          "weight": 1.3,
+          "source_path": "media/revision-v2/captures/linux-first-run-excerpt.txt",
+          "capture_label": "Actual Linux first-run output · hardening pending"
+        }
+      ]
+    },
+    {
+      "id": "p07",
+      "title": "See the outcome",
+      "narration": "What got blocked, and why? Open the dashboard. Check sensors, matching rules and confirmed actions. Export HTML or JSON reports. Know what needs attention before another alert gets buried.",
+      "shots": [
+        {
+          "kind": "dashboard",
+          "headline": "KNOW WHAT WAS BLOCKED.",
+          "weight": 1,
+          "source_path": "media/revision-v2/captures/linux-dashboard-overview.jpg",
+          "focus": "overview_counters"
+        },
+        {
+          "kind": "dashboard",
+          "headline": "KNOW WHY.",
+          "weight": 1,
+          "source_path": "media/revision-v2/captures/linux-dashboard-activity.jpg",
+          "focus": "activity_rules",
+          "capture_label": "Recorded Linux lab · 3 applied blocks · 0 enforcement failures"
+        }
+      ]
+    },
+    {
+      "id": "p08",
+      "title": "Add the layers you need",
+      "narration": "Add reviewed threat feeds and authenticated fleet reporting as you grow. Optional AI triage helps with ambiguous activity; model-driven blocking stays off until qualification. Your local rule-based protection keeps running independently.",
+      "shots": [
+        {
+          "kind": "kinetic",
+          "headline": "ADD THREAT INTELLIGENCE.",
+          "weight": 0.8,
+          "subline": "Reviewed IP feeds"
+        },
+        {
+          "kind": "kinetic",
+          "headline": "AI TRIAGE + FLEET. YOUR POLICY.",
+          "weight": 1.2,
+          "subline": "Local policy stays in control"
+        }
+      ]
+    },
+    {
+      "id": "p09",
+      "title": "Get your free copy",
+      "narration": "Your data deserves more than crossed fingers. Start with one server. Configure it. Test a block. Watch the reports. Download SynapCores Sentinel free. Don’t get hacked! Protect your data. Visit SynapCores dot com.",
+      "shots": [
+        {
+          "kind": "hero",
+          "headline": "STOP CROSSING YOUR FINGERS.",
+          "weight": 0.7,
+          "hero_key": "server-protection"
+        },
+        {
+          "kind": "cta",
+          "headline": "PROTECT YOUR DATA.",
+          "weight": 1.3,
+          "subline": "Get your free copy · synapcores.com",
+          "platform_line": "Linux x86-64 + ARM64 · macOS Apple Silicon"
+        }
+      ]
+    }
+  ],
+  "campaign_hook": "Don’t get hacked! Protect your data.",
+  "pronunciation": {
+    "display": "SynapCores",
+    "spoken": "Sinap Cores",
+    "words": 2,
+    "request_only_alias": true
+  },
+  "estimated_seconds_at_150_wpm": 110.8
+}
