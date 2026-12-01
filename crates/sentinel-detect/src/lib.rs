@@ -22,19 +22,23 @@ enum RiskRule {
     PortScan,
     Signature,
     ScannerUserAgent,
+    AuthSlowBruteforce,
+    AuthSuccessAfterFailures,
 }
 
-const RISK_RULES: usize = 8;
+const RISK_RULES: usize = 10;
 
 impl RiskRule {
     fn contribution_window_secs(self, policy: &PolicyConfig) -> u64 {
-        let _ = policy;
         match self {
-            RiskRule::HoneypotTouch | RiskRule::AuthShort => 60,
+            RiskRule::HoneypotTouch | RiskRule::AuthShort | RiskRule::AuthSuccessAfterFailures => {
+                60
+            }
             RiskRule::SmtpAuthFail | RiskRule::CredStuffing => 300,
-            RiskRule::HttpScan => 30,
-            RiskRule::PortScan => 10,
+            RiskRule::HttpScan => policy.http_scan_window_secs,
+            RiskRule::PortScan => policy.port_scan_window_secs,
             RiskRule::Signature | RiskRule::ScannerUserAgent => 0,
+            RiskRule::AuthSlowBruteforce => policy.auth_long_window_secs,
         }
     }
 }
@@ -49,8 +53,11 @@ struct SourceWindow {
     /// Monotonic second each rule last contributed to `risk`. Fixed size (I3).
     last_contributed: [Option<u64>; RISK_RULES],
     auth: HashMap<Service, VecDeque<u64>>,
+    /// Long-window auth tier (R6.1); each deque is capped at the threshold.
+    auth_long: HashMap<Service, VecDeque<u64>>,
     users: HashMap<String, u64>,
-    http_errors: VecDeque<u64>,
+    /// 64-bit hashes of distinct normalised error paths; never the path text.
+    http_paths: HashMap<u64, u64>,
     ports: HashMap<u16, u64>,
 }
 
@@ -184,6 +191,9 @@ fn normalize(input: &str) -> String {
 struct SignatureHits {
     exploit: bool,
     scanner: bool,
+    /// 64-bit hash of the normalised path (without the query), for the
+    /// distinct-path scan counter. The path text itself is never stored.
+    path_hash: u64,
 }
 
 pub struct Detector {
@@ -247,7 +257,14 @@ impl Detector {
             Some((path, query)) => (path, query),
             None => (http.path.as_str(), ""),
         };
-        self.match_signatures(&normalize(raw_path), &mut hits, false);
+        let path = normalize(raw_path);
+        hits.path_hash = {
+            use std::hash::{Hash, Hasher};
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            path.hash(&mut hasher);
+            hasher.finish()
+        };
+        self.match_signatures(&path, &mut hits, false);
         if !raw_query.is_empty() {
             self.match_signatures(&normalize(raw_query), &mut hits, false);
         }
@@ -390,56 +407,31 @@ impl Detector {
             state.contribute(RiskRule::HoneypotTouch, 60, now_secs, &self.config.policy);
         }
         if event.kind == EventKind::AuthFail {
-            let (threshold, window, weight, rule, risk_rule) = match event.service {
-                Service::Ssh => (
-                    self.config.policy.ssh_failures,
-                    60,
-                    100,
-                    "ssh_bruteforce",
-                    RiskRule::AuthShort,
-                ),
-                Service::Db => (
-                    self.config.policy.ssh_failures,
-                    60,
-                    100,
-                    "db_auth_fail",
-                    RiskRule::AuthShort,
-                ),
-                Service::Synapcores => (
-                    self.config.policy.ssh_failures,
-                    60,
-                    100,
-                    "aidb_auth_fail",
-                    RiskRule::AuthShort,
-                ),
-                Service::Smtp => (10, 300, 80, "smtp_auth_fail", RiskRule::SmtpAuthFail),
-                Service::Http => (
-                    self.config.policy.ssh_failures,
-                    60,
-                    100,
-                    "http_auth_fail",
-                    RiskRule::AuthShort,
-                ),
-                Service::Honeypot => (
-                    self.config.policy.ssh_failures,
-                    60,
-                    100,
-                    "honeypot_auth_fail",
-                    RiskRule::AuthShort,
-                ),
-                _ => (
-                    self.config.policy.ssh_failures,
-                    60,
-                    100,
-                    "auth_fail",
-                    RiskRule::AuthShort,
-                ),
-            };
+            let (threshold, window, weight, rule, risk_rule) =
+                auth_rule(&self.config.policy, event.service);
             let failures = state.auth.entry(event.service).or_default();
             push_window(failures, now_secs, window, threshold);
             if failures.len() >= threshold {
                 add(&mut finding, rule, weight);
                 state.contribute(risk_rule, weight, now_secs, &self.config.policy);
+            }
+            // Slow brute force: a second, longer window per source and service
+            // catches attackers that stay under the per-minute threshold.
+            let long = state.auth_long.entry(event.service).or_default();
+            push_window(
+                long,
+                now_secs,
+                self.config.policy.auth_long_window_secs,
+                self.config.policy.auth_failures_long,
+            );
+            if long.len() >= self.config.policy.auth_failures_long {
+                add(&mut finding, "auth_slow_bruteforce", 100);
+                state.contribute(
+                    RiskRule::AuthSlowBruteforce,
+                    100,
+                    now_secs,
+                    &self.config.policy,
+                );
             }
             state
                 .users
@@ -457,29 +449,59 @@ impl Detector {
                 }
             }
         }
+        if event.kind == EventKind::AuthOk {
+            // A success from a source with recent failures still in its short
+            // window suggests the brute force worked (R7.3).
+            let (_, window, _, _, _) = auth_rule(&self.config.policy, event.service);
+            if let Some(failures) = state.auth.get_mut(&event.service) {
+                while failures
+                    .front()
+                    .is_some_and(|t| now_secs.saturating_sub(*t) >= window)
+                {
+                    failures.pop_front();
+                }
+                if failures.len() >= self.config.policy.success_after_failures {
+                    add(&mut finding, "auth_success_after_failures", 60);
+                    state.contribute(
+                        RiskRule::AuthSuccessAfterFailures,
+                        60,
+                        now_secs,
+                        &self.config.policy,
+                    );
+                }
+            }
+        }
         if let Some(http) = &event.http {
-            if (400..500).contains(&http.status) {
-                push_window(
-                    &mut state.http_errors,
-                    now_secs,
-                    30,
-                    self.config.policy.http_scan_requests,
-                );
-                if state.http_errors.len() >= self.config.policy.http_scan_requests {
+            // Distinct-path probing is the scanner signal; one client retrying
+            // a single missing asset is not. 401 belongs to the auth rules and
+            // 429 is the server pushing back, so neither counts (R9).
+            if matches!(http.status, 400 | 403 | 404 | 405) {
+                let window = self.config.policy.http_scan_window_secs;
+                state
+                    .http_paths
+                    .retain(|_, last| now_secs.saturating_sub(*last) < window);
+                let cap = self.config.policy.http_scan_requests;
+                let hash = signature_hits.path_hash;
+                if state.http_paths.contains_key(&hash) || state.http_paths.len() < cap {
+                    state.http_paths.insert(hash, now_secs);
+                }
+                if state.http_paths.len() >= cap {
                     add(&mut finding, "http_scan", 80);
                     state.contribute(RiskRule::HttpScan, 80, now_secs, &self.config.policy);
                 }
             }
         }
         if matches!(event.kind, EventKind::Scan) {
+            let window = self.config.policy.port_scan_window_secs;
             state
                 .ports
-                .retain(|_, last| now_secs.saturating_sub(*last) < 10);
+                .retain(|_, last| now_secs.saturating_sub(*last) < window);
             if let Some(port) = event.dst_port {
-                if state.ports.contains_key(&port) || state.ports.len() < 20 {
+                let cap = self.config.policy.port_scan_ports;
+                if state.ports.contains_key(&port) || state.ports.len() < cap {
                     state.ports.insert(port, now_secs);
                 }
-                if state.ports.len() >= 20 {
+                if state.ports.len() >= cap {
                     add(&mut finding, "port_scan", 60);
                     state.contribute(RiskRule::PortScan, 60, now_secs, &self.config.policy);
                 }
@@ -491,6 +513,56 @@ impl Detector {
             finding.risk = state.risk.max(0.0).floor() as u32;
         }
         finding
+    }
+}
+
+/// The short auth-failure rule for a service:
+/// (threshold, window seconds, weight, rule name, risk rule).
+fn auth_rule(policy: &PolicyConfig, service: Service) -> (usize, u64, u32, &'static str, RiskRule) {
+    match service {
+        Service::Smtp => (10, 300, 80, "smtp_auth_fail", RiskRule::SmtpAuthFail),
+        Service::Ssh => (
+            policy.auth_failures_for(service),
+            60,
+            100,
+            "ssh_bruteforce",
+            RiskRule::AuthShort,
+        ),
+        Service::Db => (
+            policy.auth_failures_for(service),
+            60,
+            100,
+            "db_auth_fail",
+            RiskRule::AuthShort,
+        ),
+        Service::Synapcores => (
+            policy.auth_failures_for(service),
+            60,
+            100,
+            "aidb_auth_fail",
+            RiskRule::AuthShort,
+        ),
+        Service::Http => (
+            policy.auth_failures_for(service),
+            60,
+            100,
+            "http_auth_fail",
+            RiskRule::AuthShort,
+        ),
+        Service::Honeypot => (
+            policy.auth_failures_for(service),
+            60,
+            100,
+            "honeypot_auth_fail",
+            RiskRule::AuthShort,
+        ),
+        _ => (
+            policy.auth_failures_for(service),
+            60,
+            100,
+            "auth_fail",
+            RiskRule::AuthShort,
+        ),
     }
 }
 
@@ -969,10 +1041,11 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(detector.evaluate(&ev, 0).score, 100);
-        ev.http.as_mut().unwrap().path = BoundedStr::new("/missing");
         for t in 1..29 {
+            ev.http.as_mut().unwrap().path = BoundedStr::new(format!("/missing{t}"));
             assert_eq!(detector.evaluate(&ev, t).score, 0);
         }
+        ev.http.as_mut().unwrap().path = BoundedStr::new("/missing29");
         assert_eq!(detector.evaluate(&ev, 29).score, 80);
         let mut ev = event("192.0.2.9");
         for n in 0..10 {
@@ -1155,7 +1228,7 @@ mod tests {
         let mut first_firing = None;
         let mut decisions = Vec::new();
         for t in 0..60 {
-            let ev = http_event("203.0.113.6", "/missing", 404);
+            let ev = http_event("203.0.113.6", &format!("/missing{t}"), 404);
             let finding = detector.evaluate(&ev, t);
             if finding.rules.iter().any(|r| r == "http_scan") && first_firing.is_none() {
                 first_firing = Some(t);
@@ -1449,6 +1522,126 @@ mod tests {
         assert!(finding.rules.iter().any(|r| r == "http_exploit_path"));
         assert!(!detector.retains_text(marker));
         assert!(finding.rules.iter().all(|rule| !rule.contains(marker)));
+    }
+
+    #[test]
+    fn slow_bruteforce_is_caught_by_the_long_window() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        let mut policy = Policy::new(&cfg);
+        let ev = event("203.0.113.100");
+        // Four failures per minute for five minutes: always below the short
+        // threshold, caught by the long tier on the twentieth failure.
+        let mut last = Finding::default();
+        for i in 0..20u64 {
+            last = detector.evaluate(&ev, i * 15);
+            assert!(!last.rules.iter().any(|r| r == "ssh_bruteforce"));
+        }
+        assert!(last.rules.iter().any(|r| r == "auth_slow_bruteforce"));
+        assert!(matches!(
+            policy.decide(&ev, &last, 285).action,
+            ActionKind::Block | ActionKind::WouldBlock
+        ));
+    }
+
+    #[test]
+    fn per_service_auth_thresholds_are_configurable() {
+        let mut cfg = Config::default();
+        cfg.policy.auth_failures_db = Some(2);
+        cfg.validate().unwrap();
+        let mut detector = Detector::new(&cfg);
+        let mut ev = event("203.0.113.101");
+        ev.service = Service::Db;
+        assert_eq!(detector.evaluate(&ev, 0).score, 0);
+        let finding = detector.evaluate(&ev, 1);
+        assert!(finding.rules.iter().any(|r| r == "db_auth_fail"));
+        // SSH keeps the ssh_failures default of 5.
+        let mut ssh = event("203.0.113.102");
+        ssh.service = Service::Ssh;
+        for t in 0..4 {
+            assert_eq!(detector.evaluate(&ssh, t).score, 0);
+        }
+    }
+
+    #[test]
+    fn auth_success_after_failures_is_flagged() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        let source = "203.0.113.103";
+        for t in 0..3 {
+            detector.evaluate(&event(source), t);
+        }
+        let mut success = event(source);
+        success.kind = EventKind::AuthOk;
+        let finding = detector.evaluate(&success, 3);
+        assert!(finding
+            .rules
+            .iter()
+            .any(|r| r == "auth_success_after_failures"));
+        assert_eq!(finding.score, 60);
+        // A success with no prior failures reports nothing and allocates nothing.
+        let mut clean = event("203.0.113.104");
+        clean.kind = EventKind::AuthOk;
+        let quiet = detector.evaluate(&clean, 4);
+        assert_eq!(quiet.score, 0);
+        assert!(quiet.rules.is_empty());
+    }
+
+    #[test]
+    fn port_scan_window_is_configurable_and_counts_distinct_ports() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        // One port every 10 seconds: far too slow for the old 10-second
+        // window, caught by the 300-second default.
+        let mut ev = event("203.0.113.105");
+        ev.kind = EventKind::Scan;
+        let mut finding = Finding::default();
+        for i in 0..20u64 {
+            ev.dst_port = Some(1000 + i as u16);
+            finding = detector.evaluate(&ev, i * 10);
+        }
+        assert!(finding.rules.iter().any(|r| r == "port_scan"));
+        // Nineteen distinct ports do not fire.
+        let mut few = event("203.0.113.106");
+        few.kind = EventKind::Scan;
+        for i in 0..19u64 {
+            few.dst_port = Some(2000 + i as u16);
+            assert_eq!(detector.evaluate(&few, i).score, 0);
+        }
+        // The same port repeated 1000 times does not fire.
+        let mut same = event("203.0.113.107");
+        same.kind = EventKind::Scan;
+        same.dst_port = Some(443);
+        for i in 0..1000u64 {
+            assert_eq!(detector.evaluate(&same, i / 10).score, 0);
+        }
+    }
+
+    #[test]
+    fn http_scan_counts_distinct_paths_only() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        // Thirty requests for one missing path do not fire.
+        for t in 0..30 {
+            let ev = http_event("203.0.113.108", "/favicon.ico", 404);
+            assert_eq!(detector.evaluate(&ev, t).score, 0);
+        }
+        // Thirty distinct missing paths inside the window do.
+        let mut finding = Finding::default();
+        for t in 0..30 {
+            let ev = http_event("203.0.113.109", &format!("/probe{t}"), 404);
+            finding = detector.evaluate(&ev, t);
+        }
+        assert!(finding.rules.iter().any(|r| r == "http_scan"));
+        // 401 and 429 do not feed the scan counter.
+        for t in 0..40 {
+            let ev = http_event(
+                "203.0.113.110",
+                &format!("/auth{t}"),
+                if t % 2 == 0 { 401 } else { 429 },
+            );
+            assert_eq!(detector.evaluate(&ev, t).score, 0);
+        }
     }
 
     #[test]

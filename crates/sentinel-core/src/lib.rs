@@ -369,6 +369,17 @@ pub struct PolicyConfig {
     pub stuffing_users: usize,
     pub risk_half_life_secs: u64,
     pub risk_cap: u32,
+    /// Per-service short auth thresholds; `None` falls back to `ssh_failures`.
+    pub auth_failures_ssh: Option<usize>,
+    pub auth_failures_db: Option<usize>,
+    pub auth_failures_synapcores: Option<usize>,
+    pub auth_failures_http: Option<usize>,
+    pub auth_failures_long: usize,
+    pub auth_long_window_secs: u64,
+    pub success_after_failures: usize,
+    pub port_scan_ports: usize,
+    pub port_scan_window_secs: u64,
+    pub http_scan_window_secs: u64,
 }
 
 impl Default for PolicyConfig {
@@ -385,11 +396,33 @@ impl Default for PolicyConfig {
             stuffing_users: 10,
             risk_half_life_secs: 900,
             risk_cap: 1000,
+            auth_failures_ssh: None,
+            auth_failures_db: None,
+            auth_failures_synapcores: None,
+            auth_failures_http: None,
+            auth_failures_long: 20,
+            auth_long_window_secs: 3600,
+            success_after_failures: 3,
+            port_scan_ports: 20,
+            port_scan_window_secs: 300,
+            http_scan_window_secs: 30,
         }
     }
 }
 
 impl PolicyConfig {
+    /// The short auth-failure threshold for `service` (R7.2).
+    pub fn auth_failures_for(&self, service: Service) -> usize {
+        match service {
+            Service::Ssh => self.auth_failures_ssh,
+            Service::Db => self.auth_failures_db,
+            Service::Synapcores => self.auth_failures_synapcores,
+            Service::Http => self.auth_failures_http,
+            _ => None,
+        }
+        .unwrap_or(self.ssh_failures)
+    }
+
     pub fn validate(&self) -> std::result::Result<(), ConfigError> {
         let reject = |field: &'static str, requirement: &'static str| {
             Err(ConfigError { field, requirement })
@@ -426,6 +459,48 @@ impl PolicyConfig {
         }
         if self.risk_cap < self.block_score {
             return reject("risk_cap", "must be at least block_score");
+        }
+        for (field, value) in [
+            ("auth_failures_ssh", self.auth_failures_ssh),
+            ("auth_failures_db", self.auth_failures_db),
+            ("auth_failures_synapcores", self.auth_failures_synapcores),
+            ("auth_failures_http", self.auth_failures_http),
+        ] {
+            if value.is_some_and(|v| !(1..=256).contains(&v)) {
+                return reject(field, "must be 1..=256 when set");
+            }
+        }
+        let short_thresholds = [
+            self.auth_failures_for(Service::Ssh),
+            self.auth_failures_for(Service::Db),
+            self.auth_failures_for(Service::Synapcores),
+            self.auth_failures_for(Service::Http),
+            self.ssh_failures,
+            10, // the fixed SMTP threshold
+        ];
+        if short_thresholds
+            .iter()
+            .any(|&short| self.auth_failures_long <= short)
+        {
+            return reject(
+                "auth_failures_long",
+                "must exceed every short auth threshold",
+            );
+        }
+        if self.auth_long_window_secs <= 60 {
+            return reject("auth_long_window_secs", "must be greater than 60");
+        }
+        if self.success_after_failures == 0 {
+            return reject("success_after_failures", "must be at least 1");
+        }
+        if !(2..=65_536).contains(&self.port_scan_ports) {
+            return reject("port_scan_ports", "must be 2..=65536");
+        }
+        if self.port_scan_window_secs < 10 {
+            return reject("port_scan_window_secs", "must be at least 10");
+        }
+        if self.http_scan_window_secs < 10 {
+            return reject("http_scan_window_secs", "must be at least 10");
         }
         Ok(())
     }
@@ -721,6 +796,55 @@ mod tests {
                     ..Default::default()
                 },
                 "risk_cap",
+            ),
+            (
+                PolicyConfig {
+                    auth_failures_http: Some(0),
+                    ..Default::default()
+                },
+                "auth_failures_http",
+            ),
+            (
+                PolicyConfig {
+                    auth_failures_long: 10,
+                    ..Default::default()
+                },
+                "auth_failures_long",
+            ),
+            (
+                PolicyConfig {
+                    auth_long_window_secs: 60,
+                    ..Default::default()
+                },
+                "auth_long_window_secs",
+            ),
+            (
+                PolicyConfig {
+                    success_after_failures: 0,
+                    ..Default::default()
+                },
+                "success_after_failures",
+            ),
+            (
+                PolicyConfig {
+                    port_scan_ports: 1,
+                    ..Default::default()
+                },
+                "port_scan_ports",
+            ),
+            (
+                PolicyConfig {
+                    port_scan_window_secs: 9,
+                    ..Default::default()
+                },
+                "port_scan_window_secs",
+            ),
+            (
+                PolicyConfig {
+                    http_scan_window_secs: 9,
+                    ..Default::default()
+                },
+                "http_scan_window_secs",
             ),
         ];
         for (policy, field) in cases {
