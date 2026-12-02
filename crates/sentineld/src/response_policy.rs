@@ -76,10 +76,10 @@ mod tests {
             Some("192.0.2.1".parse().unwrap()),
         );
         event.verified_src = true;
-        assert_eq!(
-            self::triage(&mut policy, &event, &verdict, 1000, &triage, 1001, 1).action,
-            ActionKind::Ignore
-        );
+        // Allowlisted sources are never blocked; a high-confidence external
+        // verdict against one surfaces as a notification to investigate.
+        let allowlisted = self::triage(&mut policy, &event, &verdict, 1000, &triage, 1001, 1);
+        assert_eq!(allowlisted.action, ActionKind::Notify);
         event.src = Some("198.51.100.1".parse().unwrap());
         event.verified_src = false;
         assert_eq!(

@@ -1196,6 +1196,7 @@ version = "0.2.0"
 dependencies = [
  "anyhow",
  "ipnet",
+ "regex",
  "serde",
  "serde_json",
  "toml",
@@ -1207,7 +1208,6 @@ name = "sentinel-detect"
 version = "0.2.0"
 dependencies = [
  "ipnet",
- "regex",
  "sentinel-core",
 ]
 
@@ -1273,6 +1273,7 @@ version = "0.2.0"
 dependencies = [
  "anyhow",
  "sentinel-core",
+ "sentinel-detect",
  "serde_json",
  "tokio",
  "tokio-util",

@@ -2,6 +2,8 @@
 
 mod features;
 pub use features::*;
+mod http;
+pub use http::*;
 
 use anyhow::{bail, Context, Result};
 use ipnet::IpNet;
@@ -83,6 +85,10 @@ pub struct HttpMeta {
     pub path: BoundedStr<512>,
     pub status: u16,
     pub user_agent: BoundedStr<256>,
+    /// Classification performed before a trusted local sensor redacts request
+    /// text. Contains only signature flags and a query-free path fingerprint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<HttpEvidence>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -210,25 +216,7 @@ impl Config {
         if !(60..=604800).contains(&self.discovery.rescan_secs) {
             bail!("discovery rescan interval must be 60..604800 seconds");
         }
-        let p = &self.policy;
-        if p.triage_score == 0 || p.block_score < p.triage_score {
-            bail!("policy requires 0 < triage_score <= block_score");
-        }
-        if p.base_ttl_secs == 0 || p.max_ttl_secs < p.base_ttl_secs || p.max_ttl_secs > 86_400 {
-            bail!("policy TTLs require 0 < base <= max <= 86400");
-        }
-        if p.max_blocks_per_minute == 0 || p.max_blocks_per_minute > 10_000 {
-            bail!("max_blocks_per_minute must be between 1 and 10000");
-        }
-        if p.max_sources == 0 || p.max_sources > 1_000_000 {
-            bail!("max_sources must be between 1 and 1000000");
-        }
-        if !(1..=256).contains(&p.ssh_failures)
-            || !(1..=256).contains(&p.http_scan_requests)
-            || !(1..=128).contains(&p.stuffing_users)
-        {
-            bail!("failure/scan thresholds must be 1..256 and stuffing_users 1..128");
-        }
+        self.policy.validate()?;
         if self.max_spool_bytes < 4096 || self.max_spool_bytes > 1024 * 1024 * 1024 {
             bail!("max_spool_bytes must be between 4096 and 1GiB");
         }
@@ -354,6 +342,25 @@ pub fn contains_ip(net: &IpNet, ip: IpAddr) -> bool {
         }
 }
 
+/// A rejected configuration value. Always names the offending field.
+#[derive(Debug)]
+pub struct ConfigError {
+    pub field: &'static str,
+    pub requirement: &'static str,
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "invalid policy field {}: {}",
+            self.field, self.requirement
+        )
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PolicyConfig {
@@ -366,6 +373,30 @@ pub struct PolicyConfig {
     pub ssh_failures: usize,
     pub http_scan_requests: usize,
     pub stuffing_users: usize,
+    pub risk_half_life_secs: u64,
+    pub risk_cap: u32,
+    /// Per-service short auth thresholds; `None` falls back to `ssh_failures`.
+    pub auth_failures_ssh: Option<usize>,
+    pub auth_failures_db: Option<usize>,
+    pub auth_failures_synapcores: Option<usize>,
+    pub auth_failures_http: Option<usize>,
+    /// Long-window threshold, capped at 4096 retained timestamps per service.
+    /// This permits up to 16 times the largest short auth threshold.
+    pub auth_failures_long: usize,
+    pub auth_long_window_secs: u64,
+    /// Recent failures before a success becomes suspicious, bounded to 1..=256.
+    /// Short auth counters retain enough entries for both configured thresholds.
+    pub success_after_failures: usize,
+    pub port_scan_ports: usize,
+    pub port_scan_window_secs: u64,
+    pub http_scan_window_secs: u64,
+    /// Prefix length that keys per-source state for IPv6 (R6.2).
+    pub ipv6_state_prefix: u8,
+    /// Cap on the prefix aggregation table; `None` falls back to `max_sources`.
+    pub max_prefixes: Option<usize>,
+    pub prefix_sources: usize,
+    pub max_tracked_users: usize,
+    pub spray_sources: usize,
 }
 
 impl Default for PolicyConfig {
@@ -380,7 +411,141 @@ impl Default for PolicyConfig {
             ssh_failures: 5,
             http_scan_requests: 30,
             stuffing_users: 10,
+            risk_half_life_secs: 900,
+            risk_cap: 1000,
+            auth_failures_ssh: None,
+            auth_failures_db: None,
+            auth_failures_synapcores: None,
+            auth_failures_http: None,
+            auth_failures_long: 20,
+            auth_long_window_secs: 3600,
+            success_after_failures: 3,
+            port_scan_ports: 20,
+            port_scan_window_secs: 300,
+            http_scan_window_secs: 30,
+            ipv6_state_prefix: 64,
+            max_prefixes: None,
+            prefix_sources: 10,
+            max_tracked_users: 4096,
+            spray_sources: 10,
         }
+    }
+}
+
+impl PolicyConfig {
+    /// The short auth-failure threshold for `service` (R7.2).
+    pub fn auth_failures_for(&self, service: Service) -> usize {
+        match service {
+            Service::Ssh => self.auth_failures_ssh,
+            Service::Db => self.auth_failures_db,
+            Service::Synapcores => self.auth_failures_synapcores,
+            Service::Http => self.auth_failures_http,
+            _ => None,
+        }
+        .unwrap_or(self.ssh_failures)
+    }
+
+    pub fn validate(&self) -> std::result::Result<(), ConfigError> {
+        let reject = |field: &'static str, requirement: &'static str| {
+            Err(ConfigError { field, requirement })
+        };
+        if self.triage_score == 0 {
+            return reject("triage_score", "must be at least 1");
+        }
+        if self.block_score < self.triage_score {
+            return reject("block_score", "must be at least triage_score");
+        }
+        if self.base_ttl_secs == 0 {
+            return reject("base_ttl_secs", "must be at least 1");
+        }
+        if self.max_ttl_secs < self.base_ttl_secs || self.max_ttl_secs > 86_400 {
+            return reject("max_ttl_secs", "must be base_ttl_secs..=86400");
+        }
+        if self.max_blocks_per_minute == 0 || self.max_blocks_per_minute > 10_000 {
+            return reject("max_blocks_per_minute", "must be 1..=10000");
+        }
+        if self.max_sources == 0 || self.max_sources > 1_000_000 {
+            return reject("max_sources", "must be 1..=1000000");
+        }
+        if !(1..=256).contains(&self.ssh_failures) {
+            return reject("ssh_failures", "must be 1..=256");
+        }
+        if !(1..=256).contains(&self.http_scan_requests) {
+            return reject("http_scan_requests", "must be 1..=256");
+        }
+        if !(1..=128).contains(&self.stuffing_users) {
+            return reject("stuffing_users", "must be 1..=128");
+        }
+        if self.risk_half_life_secs < 60 {
+            return reject("risk_half_life_secs", "must be at least 60");
+        }
+        if self.risk_cap < self.block_score {
+            return reject("risk_cap", "must be at least block_score");
+        }
+        for (field, value) in [
+            ("auth_failures_ssh", self.auth_failures_ssh),
+            ("auth_failures_db", self.auth_failures_db),
+            ("auth_failures_synapcores", self.auth_failures_synapcores),
+            ("auth_failures_http", self.auth_failures_http),
+        ] {
+            if value.is_some_and(|v| !(1..=256).contains(&v)) {
+                return reject(field, "must be 1..=256 when set");
+            }
+        }
+        if !(1..=4096).contains(&self.auth_failures_long) {
+            return reject("auth_failures_long", "must be 1..=4096");
+        }
+        let short_thresholds = [
+            self.auth_failures_for(Service::Ssh),
+            self.auth_failures_for(Service::Db),
+            self.auth_failures_for(Service::Synapcores),
+            self.auth_failures_for(Service::Http),
+            self.ssh_failures,
+            10, // the fixed SMTP threshold
+        ];
+        if short_thresholds
+            .iter()
+            .any(|&short| self.auth_failures_long <= short)
+        {
+            return reject(
+                "auth_failures_long",
+                "must exceed every short auth threshold",
+            );
+        }
+        if self.auth_long_window_secs <= 60 {
+            return reject("auth_long_window_secs", "must be greater than 60");
+        }
+        if !(1..=256).contains(&self.success_after_failures) {
+            return reject("success_after_failures", "must be 1..=256");
+        }
+        if !(2..=65_536).contains(&self.port_scan_ports) {
+            return reject("port_scan_ports", "must be 2..=65536");
+        }
+        if self.port_scan_window_secs < 10 {
+            return reject("port_scan_window_secs", "must be at least 10");
+        }
+        if self.http_scan_window_secs < 10 {
+            return reject("http_scan_window_secs", "must be at least 10");
+        }
+        if !(48..=128).contains(&self.ipv6_state_prefix) {
+            return reject("ipv6_state_prefix", "must be 48..=128");
+        }
+        if self
+            .max_prefixes
+            .is_some_and(|v| !(1..=1_000_000).contains(&v))
+        {
+            return reject("max_prefixes", "must be 1..=1000000 when set");
+        }
+        if !(2..=65_536).contains(&self.prefix_sources) {
+            return reject("prefix_sources", "must be 2..=65536");
+        }
+        if !(1..=1_000_000).contains(&self.max_tracked_users) {
+            return reject("max_tracked_users", "must be 1..=1000000");
+        }
+        if !(2..=65_536).contains(&self.spray_sources) {
+            return reject("spray_sources", "must be 2..=65536");
+        }
+        Ok(())
     }
 }
 
@@ -482,6 +647,10 @@ impl Default for SynapcoresConfig {
 pub struct Finding {
     pub score: u32,
     pub rules: Vec<String>,
+    /// Decayed cumulative per-source risk at the time of the event; 0 unless
+    /// the event fired at least one rule. `score` keeps its per-event meaning.
+    #[serde(default)]
+    pub risk: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -587,6 +756,231 @@ mod tests {
         assert!(cfg.is_allowlisted("127.0.0.2".parse().unwrap()));
         assert!(cfg.is_allowlisted("::ffff:127.0.0.1".parse().unwrap()));
         assert!(cfg.is_allowlisted("::1".parse().unwrap()));
+    }
+
+    #[test]
+    fn policy_validation_names_the_offending_field() {
+        assert!(PolicyConfig::default().validate().is_ok());
+        let cases: Vec<(PolicyConfig, &str)> = vec![
+            (
+                PolicyConfig {
+                    triage_score: 0,
+                    ..Default::default()
+                },
+                "triage_score",
+            ),
+            (
+                PolicyConfig {
+                    block_score: 10,
+                    triage_score: 40,
+                    ..Default::default()
+                },
+                "block_score",
+            ),
+            (
+                PolicyConfig {
+                    base_ttl_secs: 0,
+                    ..Default::default()
+                },
+                "base_ttl_secs",
+            ),
+            (
+                PolicyConfig {
+                    max_ttl_secs: 86_401,
+                    ..Default::default()
+                },
+                "max_ttl_secs",
+            ),
+            (
+                PolicyConfig {
+                    max_blocks_per_minute: 0,
+                    ..Default::default()
+                },
+                "max_blocks_per_minute",
+            ),
+            (
+                PolicyConfig {
+                    max_sources: 0,
+                    ..Default::default()
+                },
+                "max_sources",
+            ),
+            (
+                PolicyConfig {
+                    ssh_failures: 0,
+                    ..Default::default()
+                },
+                "ssh_failures",
+            ),
+            (
+                PolicyConfig {
+                    http_scan_requests: 257,
+                    ..Default::default()
+                },
+                "http_scan_requests",
+            ),
+            (
+                PolicyConfig {
+                    stuffing_users: 0,
+                    ..Default::default()
+                },
+                "stuffing_users",
+            ),
+            (
+                PolicyConfig {
+                    risk_half_life_secs: 59,
+                    ..Default::default()
+                },
+                "risk_half_life_secs",
+            ),
+            (
+                PolicyConfig {
+                    risk_cap: 99,
+                    ..Default::default()
+                },
+                "risk_cap",
+            ),
+            (
+                PolicyConfig {
+                    auth_failures_http: Some(0),
+                    ..Default::default()
+                },
+                "auth_failures_http",
+            ),
+            (
+                PolicyConfig {
+                    auth_failures_long: 10,
+                    ..Default::default()
+                },
+                "auth_failures_long",
+            ),
+            (
+                PolicyConfig {
+                    auth_failures_long: 4097,
+                    ..Default::default()
+                },
+                "auth_failures_long",
+            ),
+            (
+                PolicyConfig {
+                    auth_failures_long: usize::MAX,
+                    ..Default::default()
+                },
+                "auth_failures_long",
+            ),
+            (
+                PolicyConfig {
+                    auth_long_window_secs: 60,
+                    ..Default::default()
+                },
+                "auth_long_window_secs",
+            ),
+            (
+                PolicyConfig {
+                    success_after_failures: 0,
+                    ..Default::default()
+                },
+                "success_after_failures",
+            ),
+            (
+                PolicyConfig {
+                    success_after_failures: 257,
+                    ..Default::default()
+                },
+                "success_after_failures",
+            ),
+            (
+                PolicyConfig {
+                    success_after_failures: usize::MAX,
+                    ..Default::default()
+                },
+                "success_after_failures",
+            ),
+            (
+                PolicyConfig {
+                    port_scan_ports: 1,
+                    ..Default::default()
+                },
+                "port_scan_ports",
+            ),
+            (
+                PolicyConfig {
+                    port_scan_window_secs: 9,
+                    ..Default::default()
+                },
+                "port_scan_window_secs",
+            ),
+            (
+                PolicyConfig {
+                    http_scan_window_secs: 9,
+                    ..Default::default()
+                },
+                "http_scan_window_secs",
+            ),
+            (
+                PolicyConfig {
+                    ipv6_state_prefix: 32,
+                    ..Default::default()
+                },
+                "ipv6_state_prefix",
+            ),
+            (
+                PolicyConfig {
+                    max_prefixes: Some(0),
+                    ..Default::default()
+                },
+                "max_prefixes",
+            ),
+            (
+                PolicyConfig {
+                    prefix_sources: 1,
+                    ..Default::default()
+                },
+                "prefix_sources",
+            ),
+            (
+                PolicyConfig {
+                    max_tracked_users: 0,
+                    ..Default::default()
+                },
+                "max_tracked_users",
+            ),
+            (
+                PolicyConfig {
+                    spray_sources: 1,
+                    ..Default::default()
+                },
+                "spray_sources",
+            ),
+        ];
+        for (policy, field) in cases {
+            let err = policy.validate().expect_err(field);
+            assert!(err.to_string().contains(field), "{err}");
+        }
+    }
+
+    #[test]
+    fn bounded_auth_thresholds_accept_limits_and_independent_success_thresholds() {
+        let maximum = PolicyConfig {
+            ssh_failures: 256,
+            auth_failures_ssh: Some(256),
+            auth_failures_db: Some(256),
+            auth_failures_synapcores: Some(256),
+            auth_failures_http: Some(256),
+            auth_failures_long: 4096,
+            success_after_failures: 256,
+            ..Default::default()
+        };
+        maximum.validate().unwrap();
+
+        // A sensitive service may alert after one failure while successful
+        // authentication only becomes suspicious after several failures.
+        let independent = PolicyConfig {
+            auth_failures_http: Some(1),
+            success_after_failures: 3,
+            ..Default::default()
+        };
+        independent.validate().unwrap();
     }
 
     #[test]

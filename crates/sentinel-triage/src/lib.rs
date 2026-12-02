@@ -112,17 +112,29 @@ pub struct TriagePublisher {
     max_pending: usize,
 }
 impl TriagePublisher {
+    fn reserve_pending(&self) -> bool {
+        let mut pending = self.stats.pending.load(Ordering::Relaxed);
+        loop {
+            if pending >= self.max_pending as u64 {
+                return false;
+            }
+            match self.stats.pending.compare_exchange_weak(
+                pending,
+                pending + 1,
+                Ordering::AcqRel,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => return true,
+                Err(observed) => pending = observed,
+            }
+        }
+    }
+
     /// Admission is bounded and nonblocking. The worker durably commits before inference.
     pub fn try_enqueue(&self, incident: Incident) -> bool {
         if incident.id.len() != 64
             || serde_json::to_vec(&incident).map_or(true, |bytes| bytes.len() > MAX_INCIDENT_BYTES)
-            || self
-                .stats
-                .pending
-                .fetch_update(Ordering::AcqRel, Ordering::Relaxed, |n| {
-                    (n < self.max_pending as u64).then_some(n + 1)
-                })
-                .is_err()
+            || !self.reserve_pending()
         {
             self.stats.rejected_capacity.fetch_add(1, Ordering::Relaxed);
             return false;
@@ -634,6 +646,7 @@ mod tests {
             Finding {
                 score: 60,
                 rules: vec!["http_scan".into()],
+                risk: 0,
             },
         )
     }

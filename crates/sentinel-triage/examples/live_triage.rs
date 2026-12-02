@@ -22,6 +22,7 @@ async fn main() -> Result<()> {
         path: BoundedStr::new("/.env"),
         status: 404,
         user_agent: BoundedStr::new("scanner"),
+        evidence: None,
     });
     event.raw=BoundedStr::new("Thirty unauthenticated error probes in thirty seconds; requests rejected. This is an isolated synthetic test.");
     let incident = Incident::new(
@@ -29,6 +30,7 @@ async fn main() -> Result<()> {
         Finding {
             score: 80,
             rules: vec!["http_scan".into()],
+            risk: 0,
         },
     );
     let (verdict, method) = triage_with_method(&client, &config.triage, &incident).await?;
