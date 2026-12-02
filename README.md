@@ -216,6 +216,11 @@ activity. Five SSH failures within 60 seconds propose a 10-minute block, with
 bounded repeat-offense escalation. Source state and circuit-breaker budgets are
 capped. Database/model/fleet work never waits in the deterministic path.
 
+Detection also correlates decaying source risk, slow authentication failures,
+IPv6 address rotation and distributed password spraying. See the
+[detector policy reference](docs/DETECTOR_POLICY.md) for defaults, configuration
+and the sensor prerequisites for each rule.
+
 `sentineld` runs without firewall capabilities. Linux `sentinel-enforcer` owns
 only `table inet sentineld`, accepts typed single-IP requests from its configured
 Unix peer UID, and independently enforces protections. Its configuration and

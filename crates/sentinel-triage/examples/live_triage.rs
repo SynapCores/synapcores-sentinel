@@ -22,6 +22,7 @@ async fn main() -> Result<()> {
         path: BoundedStr::new("/.env"),
         status: 404,
         user_agent: BoundedStr::new("scanner"),
+        evidence: None,
     });
     event.raw=BoundedStr::new("Thirty unauthenticated error probes in thirty seconds; requests rejected. This is an isolated synthetic test.");
     let incident = Incident::new(

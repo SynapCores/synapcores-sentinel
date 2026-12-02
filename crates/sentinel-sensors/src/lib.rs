@@ -4,7 +4,8 @@
 use anyhow::{bail, Context, Result};
 use regex::Regex;
 use sentinel_core::{
-    BoundedStr, Event, EventKind, HttpMeta, ParserKind, SensorConfig, SensorKind, Service,
+    inspect_http, BoundedStr, Event, EventKind, HttpMeta, ParserKind, SensorConfig, SensorKind,
+    Service,
 };
 use std::{net::IpAddr, path::Path, process::Stdio, sync::OnceLock, time::Duration};
 use tokio::{
@@ -65,6 +66,7 @@ pub fn parse(parser: ParserKind, line: &str) -> Option<Event> {
                 path: safe_path(&captures[3]),
                 status,
                 user_agent: BoundedStr::new(&captures[5]),
+                evidence: Some(inspect_http(&captures[3], &captures[5])),
             });
             event.verified_src = true;
             event.dst_port = Some(80);
@@ -78,6 +80,8 @@ pub fn parse(parser: ParserKind, line: &str) -> Option<Event> {
             event.raw = BoundedStr::new("JSON event; original raw evidence omitted");
             if let Some(http) = &mut event.http {
                 http.path = safe_path(http.path.as_str());
+                // A JSON payload cannot assert trusted pre-redaction evidence.
+                http.evidence = None;
             }
             Some(event)
         }
@@ -315,6 +319,25 @@ mod tests {
         let parsed = parse(ParserKind::Json, &serde_json::to_string(&event).unwrap()).unwrap();
         assert!(!parsed.verified_src);
         assert!(!parsed.raw.as_str().contains("secret"));
+        event.http = Some(HttpMeta {
+            evidence: Some(inspect_http("/.env", "nuclei")),
+            ..Default::default()
+        });
+        let parsed = parse(ParserKind::Json, &serde_json::to_string(&event).unwrap()).unwrap();
+        assert!(parsed.http.unwrap().evidence.is_none());
+    }
+
+    #[test]
+    fn nginx_query_signatures_survive_query_redaction_as_flags_only() {
+        let event = parse(ParserKind::Nginx, r#"198.51.100.4 - - [30/Nov/2026:10:00:00 +0000] "GET /search?file=../../etc/passwd&token=private-query-value HTTP/1.1" 404 12 "-" "nuclei""#).unwrap();
+        let metadata = event.http.as_ref().unwrap();
+        assert_eq!(metadata.path.as_str(), "/search");
+        let evidence = metadata.evidence.unwrap();
+        assert!(evidence.traversal);
+        assert!(evidence.scanner);
+        let serialized = serde_json::to_string(&event).unwrap();
+        assert!(!serialized.contains("private-query-value"));
+        assert!(!serialized.contains("/etc/passwd"));
     }
 
     #[test]

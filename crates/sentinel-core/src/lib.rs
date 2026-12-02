@@ -2,6 +2,8 @@
 
 mod features;
 pub use features::*;
+mod http;
+pub use http::*;
 
 use anyhow::{bail, Context, Result};
 use ipnet::IpNet;
@@ -83,6 +85,10 @@ pub struct HttpMeta {
     pub path: BoundedStr<512>,
     pub status: u16,
     pub user_agent: BoundedStr<256>,
+    /// Classification performed before a trusted local sensor redacts request
+    /// text. Contains only signature flags and a query-free path fingerprint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<HttpEvidence>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -374,8 +380,12 @@ pub struct PolicyConfig {
     pub auth_failures_db: Option<usize>,
     pub auth_failures_synapcores: Option<usize>,
     pub auth_failures_http: Option<usize>,
+    /// Long-window threshold, capped at 4096 retained timestamps per service.
+    /// This permits up to 16 times the largest short auth threshold.
     pub auth_failures_long: usize,
     pub auth_long_window_secs: u64,
+    /// Recent failures before a success becomes suspicious, bounded to 1..=256.
+    /// Short auth counters retain enough entries for both configured thresholds.
     pub success_after_failures: usize,
     pub port_scan_ports: usize,
     pub port_scan_window_secs: u64,
@@ -482,6 +492,9 @@ impl PolicyConfig {
                 return reject(field, "must be 1..=256 when set");
             }
         }
+        if !(1..=4096).contains(&self.auth_failures_long) {
+            return reject("auth_failures_long", "must be 1..=4096");
+        }
         let short_thresholds = [
             self.auth_failures_for(Service::Ssh),
             self.auth_failures_for(Service::Db),
@@ -502,8 +515,8 @@ impl PolicyConfig {
         if self.auth_long_window_secs <= 60 {
             return reject("auth_long_window_secs", "must be greater than 60");
         }
-        if self.success_after_failures == 0 {
-            return reject("success_after_failures", "must be at least 1");
+        if !(1..=256).contains(&self.success_after_failures) {
+            return reject("success_after_failures", "must be 1..=256");
         }
         if !(2..=65_536).contains(&self.port_scan_ports) {
             return reject("port_scan_ports", "must be 2..=65536");
@@ -843,6 +856,20 @@ mod tests {
             ),
             (
                 PolicyConfig {
+                    auth_failures_long: 4097,
+                    ..Default::default()
+                },
+                "auth_failures_long",
+            ),
+            (
+                PolicyConfig {
+                    auth_failures_long: usize::MAX,
+                    ..Default::default()
+                },
+                "auth_failures_long",
+            ),
+            (
+                PolicyConfig {
                     auth_long_window_secs: 60,
                     ..Default::default()
                 },
@@ -851,6 +878,20 @@ mod tests {
             (
                 PolicyConfig {
                     success_after_failures: 0,
+                    ..Default::default()
+                },
+                "success_after_failures",
+            ),
+            (
+                PolicyConfig {
+                    success_after_failures: 257,
+                    ..Default::default()
+                },
+                "success_after_failures",
+            ),
+            (
+                PolicyConfig {
+                    success_after_failures: usize::MAX,
                     ..Default::default()
                 },
                 "success_after_failures",
@@ -916,6 +957,30 @@ mod tests {
             let err = policy.validate().expect_err(field);
             assert!(err.to_string().contains(field), "{err}");
         }
+    }
+
+    #[test]
+    fn bounded_auth_thresholds_accept_limits_and_independent_success_thresholds() {
+        let maximum = PolicyConfig {
+            ssh_failures: 256,
+            auth_failures_ssh: Some(256),
+            auth_failures_db: Some(256),
+            auth_failures_synapcores: Some(256),
+            auth_failures_http: Some(256),
+            auth_failures_long: 4096,
+            success_after_failures: 256,
+            ..Default::default()
+        };
+        maximum.validate().unwrap();
+
+        // A sensitive service may alert after one failure while successful
+        // authentication only becomes suspicious after several failures.
+        let independent = PolicyConfig {
+            auth_failures_http: Some(1),
+            success_after_failures: 3,
+            ..Default::default()
+        };
+        independent.validate().unwrap();
     }
 
     #[test]

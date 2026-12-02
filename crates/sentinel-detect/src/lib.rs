@@ -1,9 +1,11 @@
 #![forbid(unsafe_code)]
 
-use regex::RegexSet;
+#[cfg(test)]
+use sentinel_core::normalize_http as normalize;
+pub use sentinel_core::SignatureCategory;
 use sentinel_core::{
-    canonical_ip, contains_ip, is_allowlisted, ActionKind, Config, Decision, Event, EventKind,
-    Finding, Mode, PolicyConfig, Service,
+    canonical_ip, contains_ip, inspect_http, is_allowlisted, ActionKind, Config, Decision, Event,
+    EventKind, Finding, HttpEvidence as SignatureHits, Mode, PolicyConfig, Service,
 };
 use std::{
     collections::{BTreeSet, HashMap, VecDeque},
@@ -29,6 +31,33 @@ enum RiskRule {
 }
 
 const RISK_RULES: usize = 12;
+/// Each verified event reclaims at most this many expired entries per table.
+const GC_BATCH_SIZE: usize = 64;
+
+#[derive(Default)]
+struct AggregateWindow {
+    last_seen: u64,
+    members: HashMap<IpAddr, u64>,
+}
+
+/// Reclaim expired entries through an ordered index, with fixed work per event.
+fn expire_entries<K: Copy + Ord + std::hash::Hash, V>(
+    index: &mut BTreeSet<(u64, K)>,
+    table: &mut HashMap<K, V>,
+    now_secs: u64,
+    max_idle_secs: u64,
+) {
+    for _ in 0..GC_BATCH_SIZE {
+        let Some(&(seen, key)) = index.first() else {
+            break;
+        };
+        if now_secs.saturating_sub(seen) < max_idle_secs {
+            break;
+        }
+        index.remove(&(seen, key));
+        table.remove(&key);
+    }
+}
 
 impl RiskRule {
     fn contribution_window_secs(self, policy: &PolicyConfig) -> u64 {
@@ -95,114 +124,6 @@ impl SourceWindow {
     }
 }
 
-/// Exploit-signature categories, used for matching scope and counters.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SignatureCategory {
-    Traversal,
-    Jndi,
-    ExploitPath,
-    ScannerUserAgent,
-}
-
-/// Compile-time constant signatures, matched against *normalized* input (see
-/// `normalize`): percent-decoded, backslashes folded to `/`, ASCII-lowercased,
-/// repeated `/` collapsed. `Traversal`, `Jndi` and `ExploitPath` apply to the
-/// path and the query string; `Jndi` and `ScannerUserAgent` apply to the user
-/// agent. The query string and user agent are inspected transiently for
-/// matching only and are never stored, logged or copied into a Finding (I5).
-const SIGNATURES: &[(SignatureCategory, &str)] = &[
-    (SignatureCategory::Traversal, r"(?:^|[/=&?])\.\.(?:/|$)"),
-    (SignatureCategory::Traversal, r"/etc/passwd"),
-    (SignatureCategory::Traversal, r"/proc/self/"),
-    (SignatureCategory::Traversal, r"/cgi-bin/(?:bash|sh)(?:/|$)"),
-    (SignatureCategory::Traversal, r"^/\[path-traversal\]$"),
-    (SignatureCategory::Jndi, r"\$\{jndi:"),
-    // Obfuscated JNDI lookups assembled from nested ${...} expressions, e.g.
-    // ${${lower:j}ndi: and ${${::-j}${::-n}di:.
-    (SignatureCategory::Jndi, r"\$\{(?:\$\{[^{}]*\})+n?di:"),
-    (SignatureCategory::ExploitPath, r"(?:^|/)\.env(?:[./]|$)"),
-    (SignatureCategory::ExploitPath, r"(?:^|/)\.git(?:/|$)"),
-    (SignatureCategory::ExploitPath, r"wp-config\.php"),
-    (SignatureCategory::ExploitPath, r"(?:^|/)phpmyadmin(?:/|$)"),
-    (SignatureCategory::ExploitPath, r"/\.aws/credentials"),
-    (SignatureCategory::ExploitPath, r"/actuator/env(?:/|$)"),
-    (
-        SignatureCategory::ExploitPath,
-        r"/vendor/phpunit/phpunit/src/util/php/eval-stdin\.php",
-    ),
-    (SignatureCategory::ExploitPath, r"(?:^|/)xmlrpc\.php(?:/|$)"),
-    (SignatureCategory::ExploitPath, r"/server-status(?:/|$)"),
-    (
-        SignatureCategory::ExploitPath,
-        r"/_ignition/execute-solution",
-    ),
-    (SignatureCategory::ExploitPath, r"(?:^|/)\.ds_store$"),
-    (
-        SignatureCategory::ScannerUserAgent,
-        r"sqlmap|nikto|nuclei|zgrab|masscan|wpscan|dirbuster|gobuster",
-    ),
-];
-
-/// Normalize an HTTP path, query string or header value for signature
-/// matching: percent-decode up to two rounds (invalid escapes stay literal),
-/// fold `\` to `/`, ASCII-lowercase, collapse repeated `/`. The output never
-/// exceeds the input length and the input is only read, never stored.
-fn normalize(input: &str) -> String {
-    let mut bytes = input.as_bytes().to_vec();
-    for _ in 0..2 {
-        let mut decoded = Vec::with_capacity(bytes.len());
-        let mut changed = false;
-        let mut i = 0;
-        while i < bytes.len() {
-            let escape = (bytes[i] == b'%' && i + 2 < bytes.len())
-                .then(|| {
-                    let hi = (bytes[i + 1] as char).to_digit(16)?;
-                    let lo = (bytes[i + 2] as char).to_digit(16)?;
-                    Some((hi * 16 + lo) as u8)
-                })
-                .flatten();
-            if let Some(byte) = escape {
-                decoded.push(byte);
-                changed = true;
-                i += 3;
-            } else {
-                decoded.push(bytes[i]);
-                i += 1;
-            }
-        }
-        bytes = decoded;
-        if !changed {
-            break;
-        }
-    }
-    let mut out = Vec::with_capacity(bytes.len());
-    for mut byte in bytes {
-        if byte == b'\\' {
-            byte = b'/';
-        }
-        if byte == b'/' && out.last() == Some(&b'/') {
-            continue;
-        }
-        out.push(byte.to_ascii_lowercase());
-    }
-    // Decoding can produce invalid UTF-8; each replacement character (3 bytes)
-    // stands for a byte that cost a 3-byte escape, so length never grows.
-    String::from_utf8_lossy(&out).into_owned()
-}
-
-/// The stateless verdict of the signature engine for one event.
-#[derive(Default)]
-struct SignatureHits {
-    exploit: bool,
-    scanner: bool,
-    traversal: bool,
-    jndi: bool,
-    exploit_path: bool,
-    /// 64-bit hash of the normalised path (without the query), for the
-    /// distinct-path scan counter. The path text itself is never stored.
-    path_hash: u64,
-}
-
 /// Read-only operational counters (R10). Totals only; no per-source data.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DetectorCounters {
@@ -232,34 +153,45 @@ fn hash64(text: &str) -> u64 {
 
 pub struct Detector {
     config: Config,
-    exploit: RegexSet,
     sources: HashMap<IpAddr, SourceWindow>,
     /// Recency index over `sources`, so eviction and garbage collection never
     /// scan the whole table (I8).
     by_last_seen: BTreeSet<(u64, IpAddr)>,
     /// Distinct recently-failing addresses per /24 or /64 prefix (R6.3).
     /// Outer map capped at `max_prefixes`, inner at `prefix_sources`.
-    prefixes: HashMap<IpAddr, HashMap<IpAddr, u64>>,
+    prefixes: HashMap<IpAddr, AggregateWindow>,
+    prefixes_by_last_seen: BTreeSet<(u64, IpAddr)>,
     /// Distinct recently-failing prefixes per 64-bit username hash (R6.4).
     /// Outer map capped at `max_tracked_users`, inner at `spray_sources`.
     /// Only the hash is kept, never the username text.
-    spray_users: HashMap<u64, HashMap<IpAddr, u64>>,
+    spray_users: HashMap<u64, AggregateWindow>,
+    users_by_last_seen: BTreeSet<(u64, u64)>,
     counters: DetectorCounters,
-    last_gc: u64,
+    source_retention_secs: u64,
 }
 
 impl Detector {
     pub fn new(config: &Config) -> Self {
         Self {
             config: config.clone(),
-            exploit: RegexSet::new(SIGNATURES.iter().map(|(_, pattern)| *pattern))
-                .expect("constant regexes"),
             sources: HashMap::new(),
             by_last_seen: BTreeSet::new(),
             prefixes: HashMap::new(),
+            prefixes_by_last_seen: BTreeSet::new(),
             spray_users: HashMap::new(),
+            users_by_last_seen: BTreeSet::new(),
             counters: DetectorCounters::default(),
-            last_gc: 0,
+            // Preserve every configured evidence window, and capped risk until
+            // it decays below one integer point. Saturation is conservative for
+            // extremely long operator-configured half-lives.
+            source_retention_secs: 600
+                .max(config.policy.auth_long_window_secs)
+                .max(config.policy.port_scan_window_secs)
+                .max(config.policy.http_scan_window_secs)
+                .max(config.policy.risk_half_life_secs.saturating_mul(u64::from(
+                    // One extra half-life also covers f32 rounding at u32::MAX.
+                    u32::BITS - config.policy.risk_cap.leading_zeros() + 1,
+                ))),
         }
     }
 
@@ -309,7 +241,14 @@ impl Detector {
         let prefix = aggregation_prefix(src);
         let mut prefix_fired = false;
         if self.prefixes.contains_key(&prefix) || self.prefixes.len() < max_prefixes {
-            let addrs = self.prefixes.entry(prefix).or_default();
+            if let Some(previous) = self.prefixes.get(&prefix) {
+                self.prefixes_by_last_seen
+                    .remove(&(previous.last_seen, prefix));
+            }
+            let window = self.prefixes.entry(prefix).or_default();
+            window.last_seen = now_secs;
+            self.prefixes_by_last_seen.insert((now_secs, prefix));
+            let addrs = &mut window.members;
             addrs.retain(|_, last| now_secs.saturating_sub(*last) < 300);
             if addrs.contains_key(&src) || addrs.len() < prefix_sources {
                 addrs.insert(src, now_secs);
@@ -320,7 +259,13 @@ impl Detector {
         if let Some(user) = user {
             let hash = hash64(user);
             if self.spray_users.contains_key(&hash) || self.spray_users.len() < max_tracked_users {
-                let prefixes = self.spray_users.entry(hash).or_default();
+                if let Some(previous) = self.spray_users.get(&hash) {
+                    self.users_by_last_seen.remove(&(previous.last_seen, hash));
+                }
+                let window = self.spray_users.entry(hash).or_default();
+                window.last_seen = now_secs;
+                self.users_by_last_seen.insert((now_secs, hash));
+                let prefixes = &mut window.members;
                 prefixes.retain(|_, last| now_secs.saturating_sub(*last) < 600);
                 if prefixes.contains_key(&prefix) || prefixes.len() < spray_sources {
                     prefixes.insert(prefix, now_secs);
@@ -339,56 +284,23 @@ impl Detector {
             .any(|state| state.users.keys().any(|user| user.contains(needle)))
     }
 
-    fn match_signatures(&self, normalized: &str, hits: &mut SignatureHits, user_agent: bool) {
-        for index in self.exploit.matches(normalized) {
-            match SIGNATURES[index].0 {
-                SignatureCategory::Traversal if !user_agent => {
-                    hits.exploit = true;
-                    hits.traversal = true;
-                }
-                SignatureCategory::ExploitPath if !user_agent => {
-                    hits.exploit = true;
-                    hits.exploit_path = true;
-                }
-                SignatureCategory::Jndi => {
-                    hits.exploit = true;
-                    hits.jndi = true;
-                }
-                SignatureCategory::ScannerUserAgent if user_agent => hits.scanner = true,
-                _ => {}
-            }
-        }
-    }
-
     /// Stateless exploit-signature checks: no per-source state is read or
     /// written, so they apply before the allowlist and capacity gates. The
     /// normalized path and query string are matched separately, and the query
     /// and user agent are used for matching only (I5).
     fn stateless_checks(&self, event: &Event) -> (Finding, SignatureHits) {
         let mut finding = Finding::default();
-        let mut hits = SignatureHits::default();
         let Some(http) = &event.http else {
-            return (finding, hits);
+            return (finding, SignatureHits::default());
         };
-        let (raw_path, raw_query) = match http.path.as_str().split_once('?') {
-            Some((path, query)) => (path, query),
-            None => (http.path.as_str(), ""),
-        };
-        let path = normalize(raw_path);
-        hits.path_hash = {
-            use std::hash::{Hash, Hasher};
-            let mut hasher = std::collections::hash_map::DefaultHasher::new();
-            path.hash(&mut hasher);
-            hasher.finish()
-        };
-        self.match_signatures(&path, &mut hits, false);
-        if !raw_query.is_empty() {
-            self.match_signatures(&normalize(raw_query), &mut hits, false);
-        }
-        if !http.user_agent.as_str().is_empty() {
-            self.match_signatures(&normalize(http.user_agent.as_str()), &mut hits, true);
-        }
-        if hits.exploit {
+        // Trusted sensors classify transient request text before redaction.
+        // Older journals have no evidence field and use the same shared
+        // classifier on their existing metadata. JSON sensors discard claims
+        // of pre-redaction evidence and cannot set verified_src.
+        let hits = http
+            .evidence
+            .unwrap_or_else(|| inspect_http(http.path.as_str(), http.user_agent.as_str()));
+        if hits.exploit() {
             add(&mut finding, "http_exploit_path", 100);
             if (200..300).contains(&http.status) {
                 // Zero weight: a marker for alerting, not extra evidence.
@@ -455,24 +367,28 @@ impl Detector {
         if !event.verified_src {
             return Finding::default();
         }
-        if now_secs.saturating_sub(self.last_gc) >= 60 {
-            while let Some(&(seen, ip)) = self.by_last_seen.first() {
-                if now_secs.saturating_sub(seen) <= 600 {
-                    break;
-                }
-                self.by_last_seen.remove(&(seen, ip));
-                self.sources.remove(&ip);
-            }
-            self.prefixes.retain(|_, addrs| {
-                addrs.retain(|_, last| now_secs.saturating_sub(*last) < 300);
-                !addrs.is_empty()
-            });
-            self.spray_users.retain(|_, prefixes| {
-                prefixes.retain(|_, last| now_secs.saturating_sub(*last) < 600);
-                !prefixes.is_empty()
-            });
-            self.last_gc = now_secs;
+        // Bounded reclamation also covers prefix/spray state: no event sweeps
+        // the full outer maps, including the first event after a long idle.
+        if self.source_retention_secs != u64::MAX {
+            expire_entries(
+                &mut self.by_last_seen,
+                &mut self.sources,
+                now_secs,
+                self.source_retention_secs,
+            );
         }
+        expire_entries(
+            &mut self.prefixes_by_last_seen,
+            &mut self.prefixes,
+            now_secs,
+            300,
+        );
+        expire_entries(
+            &mut self.users_by_last_seen,
+            &mut self.spray_users,
+            now_secs,
+            600,
+        );
         // Cross-source aggregation sees every verified auth failure, with or
         // without a per-source slot: distributed campaigns coincide with
         // table pressure (R6.3, R6.4). Both rules fire on the current event.
@@ -551,7 +467,7 @@ impl Detector {
         // Decay first, on every event that reaches per-source state (R2.2).
         state.decay_risk(now_secs, self.config.policy.risk_half_life_secs);
         let mut finding = stateless;
-        if signature_hits.exploit {
+        if signature_hits.exploit() {
             state.contribute(RiskRule::Signature, 100, now_secs, &self.config.policy);
         }
         if signature_hits.scanner {
@@ -575,7 +491,10 @@ impl Detector {
             let (threshold, window, weight, rule, risk_rule) =
                 auth_rule(&self.config.policy, event.service);
             let failures = state.auth.entry(event.service).or_default();
-            push_window(failures, now_secs, window, threshold);
+            // Keep enough recent failures for the success audit even when an
+            // operator configures a short brute-force threshold below it.
+            let cap = threshold.max(self.config.policy.success_after_failures);
+            push_window(failures, now_secs, window, cap);
             if failures.len() >= threshold {
                 add(&mut finding, rule, weight);
                 state.contribute(risk_rule, weight, now_secs, &self.config.policy);
@@ -1783,6 +1702,121 @@ mod tests {
             policy.decide(&ev, &last, 285).action,
             ActionKind::Block | ActionKind::WouldBlock
         ));
+    }
+
+    #[test]
+    fn slow_auth_evidence_survives_a_ten_minute_pause() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        let ev = event("203.0.113.111");
+        for n in 0..19 {
+            let finding = detector.evaluate(&ev, n * 15);
+            assert!(!finding.rules.iter().any(|r| r == "ssh_bruteforce"));
+            assert!(!finding.rules.iter().any(|r| r == "auth_slow_bruteforce"));
+        }
+        // The final failure is still inside the configured one-hour window.
+        let finding = detector.evaluate(&ev, 900);
+        assert!(finding.rules.iter().any(|r| r == "auth_slow_bruteforce"));
+    }
+
+    #[test]
+    fn cumulative_risk_survives_the_old_source_expiry() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        let mut policy = Policy::new(&cfg);
+        let exploit = http_event("203.0.113.112", "/.env", 404);
+        let first = detector.evaluate(&exploit, 0);
+        assert_eq!(
+            policy.decide(&exploit, &first, 0).action,
+            ActionKind::WouldBlock
+        );
+        let mut touch = event("203.0.113.112");
+        touch.kind = EventKind::HoneypotTouch;
+        let finding = detector.evaluate(&touch, 601);
+        assert_eq!(finding.score, 60);
+        assert_eq!(finding.risk, 122);
+        // The earlier block expired at 600s; retained risk supports a new one.
+        assert_eq!(
+            policy.decide(&touch, &finding, 601).action,
+            ActionKind::WouldBlock
+        );
+    }
+
+    #[test]
+    fn configured_long_windows_survive_source_collection() {
+        let mut cfg = Config::default();
+        cfg.policy.auth_long_window_secs = 20_000;
+        cfg.policy.port_scan_window_secs = 20_000;
+        cfg.policy.http_scan_window_secs = 20_000;
+        cfg.policy.port_scan_ports = 2;
+        cfg.policy.http_scan_requests = 2;
+        cfg.validate().unwrap();
+        let mut detector = Detector::new(&cfg);
+        let mut scan = event("203.0.113.113");
+        scan.kind = EventKind::Scan;
+        scan.dst_port = Some(22);
+        detector.evaluate(&scan, 0);
+        detector.evaluate(&http_event("203.0.113.114", "/one", 404), 0);
+        scan.dst_port = Some(443);
+        assert!(detector
+            .evaluate(&scan, 10_000)
+            .rules
+            .iter()
+            .any(|r| r == "port_scan"));
+        assert!(detector
+            .evaluate(&http_event("203.0.113.114", "/two", 404), 10_000)
+            .rules
+            .iter()
+            .any(|r| r == "http_scan"));
+    }
+
+    #[test]
+    fn garbage_collection_bounds_work_and_keeps_indexes_in_sync() {
+        let cfg = Config::default();
+        let mut detector = Detector::new(&cfg);
+        for n in 0..256 {
+            let mut ev = event(&format!("10.{n}.0.1"));
+            ev.user = Some(BoundedStr::new(format!("user{n}")));
+            detector.evaluate(&ev, 0);
+        }
+        assert_eq!(detector.source_count(), 256);
+        assert_eq!(detector.prefix_count(), 256);
+        assert_eq!(detector.tracked_user_count(), 256);
+        let clean = http_event("203.0.113.115", "/index.html", 200);
+        for remaining in [192, 128, 64, 0] {
+            detector.evaluate(&clean, 10_000);
+            assert_eq!(detector.source_count(), remaining);
+            assert_eq!(detector.prefix_count(), remaining);
+            assert_eq!(detector.tracked_user_count(), remaining);
+            assert_eq!(detector.by_last_seen.len(), remaining);
+            assert_eq!(detector.prefixes_by_last_seen.len(), remaining);
+            assert_eq!(detector.users_by_last_seen.len(), remaining);
+        }
+    }
+
+    #[test]
+    fn success_audit_keeps_its_threshold_when_short_blocking_is_lower() {
+        let mut cfg = Config::default();
+        cfg.policy.auth_failures_ssh = Some(2);
+        cfg.policy.success_after_failures = 4;
+        cfg.validate().unwrap();
+        let mut detector = Detector::new(&cfg);
+        let mut ev = event("203.0.113.116");
+        for now in 0..4 {
+            detector.evaluate(&ev, now);
+        }
+        ev.kind = EventKind::AuthOk;
+        let finding = detector.evaluate(&ev, 4);
+        assert!(finding
+            .rules
+            .iter()
+            .any(|r| r == "auth_success_after_failures"));
+        // Repeating success after the short window must not reuse stale failures.
+        assert!(!detector
+            .evaluate(&ev, 64)
+            .rules
+            .iter()
+            .any(|r| r == "auth_success_after_failures"));
     }
 
     #[test]

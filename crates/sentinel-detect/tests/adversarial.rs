@@ -105,8 +105,9 @@ fn expired_capacity_recovers_without_evicting_live_counter_state() {
     }
     let full = detector.evaluate(&failure("192.0.2.44"), 600);
     assert!(full.rules.iter().any(|r| r == "detection_capacity"));
-    // Garbage collection has a bounded cadence; old state is safely removed on its next pass.
-    let recovered = detector.evaluate(&failure("192.0.2.44"), 660);
+    // Retain long-window evidence and risk beyond the old ten-minute cutoff.
+    // After eleven default half-lives, even capped risk has decayed below one.
+    let recovered = detector.evaluate(&failure("192.0.2.44"), 9_904);
     assert_eq!(recovered.score, 0);
     assert_eq!(detector.source_count(), 1);
 

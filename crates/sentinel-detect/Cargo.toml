@@ -7,6 +7,5 @@ license.workspace = true
 
 [dependencies]
 sentinel-core = { path = "../sentinel-core" }
-regex.workspace = true
 ipnet.workspace = true
 
