@@ -215,11 +215,31 @@ def main():
             start("hub")
             wait_for(lambda: metrics(hub_metrics))
             wait_for(all_forwarded, timeout=45)
+            def exact_replay_snapshots():
+                snapshots = {}
+                for host in ("agent-a", "agent-b"):
+                    # A recommendation received after an upload can append a
+                    # local decision while the hub is catching up. Compare one
+                    # stable local snapshot with the complete remote journal;
+                    # count equality followed by an unrelated live read races.
+                    before = source_records(host)
+                    remote = root / "state-hub/fleet-hub/hosts" / host / "audit.jsonl"
+                    remote_rows = [json.loads(line) for line in remote.read_text().splitlines()]
+                    after = source_records(host)
+                    before_ids = [row["id"] for row in before]
+                    remote_ids = [row["id"] for row in remote_rows]
+                    after_ids = [row["id"] for row in after]
+                    if before_ids != after_ids or remote_ids != after_ids:
+                        return False
+                    assert len(set(remote_ids)) == len(remote_ids)
+                    snapshots[host] = remote_rows
+                return snapshots
+
+            replayed = wait_for(exact_replay_snapshots, timeout=45)
             final = status()
             for host in ("agent-a", "agent-b"):
                 remote = root / "state-hub/fleet-hub/hosts" / host / "audit.jsonl"
-                remote_rows = [json.loads(line) for line in remote.read_text().splitlines()]
-                assert [row["id"] for row in remote_rows] == [row["id"] for row in source_records(host)]
+                remote_rows = replayed[host]
                 assert len({row["id"] for row in remote_rows}) == len(remote_rows)
                 subprocess.run([str(ctl), "verify-audit", str(remote)], capture_output=True, check=True, timeout=10)
             report["offline_restart_recovery_exact_ids"] = True

@@ -890,7 +890,9 @@ mod tests {
         });
         reqwest::Client::builder()
             .no_proxy()
-            .timeout(Duration::from_millis(100))
+            // Allow slow CI/emulation to receive fixture headers; the delayed
+            // body below still exceeds this test-only client deadline.
+            .timeout(Duration::from_secs(2))
             .build()
             .unwrap()
             .get(format!("http://{address}/"))
@@ -914,7 +916,7 @@ mod tests {
             receive_response(response).await.err().unwrap().status,
             "connection_or_read_failed"
         );
-        let response = local_response(200, 100, b"", Duration::from_millis(200)).await;
+        let response = local_response(200, 100, b"", Duration::from_secs(4)).await;
         assert_eq!(
             receive_response(response).await.err().unwrap().status,
             "upstream_timeout"

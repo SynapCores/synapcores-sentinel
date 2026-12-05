@@ -1360,6 +1360,7 @@ dependencies = [
  "ed25519-dalek",
  "fs2",
  "hex",
+ "rcgen",
  "reqwest",
  "rustls",
  "sentinel-core",

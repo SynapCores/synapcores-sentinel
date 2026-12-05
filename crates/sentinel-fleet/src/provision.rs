@@ -1,7 +1,7 @@
 use crate::valid_host_id;
 use anyhow::{ensure, Context, Result};
 use ed25519_dalek::SigningKey;
-use rustls::pki_types::{pem::PemObject, CertificateDer};
+use rustls::pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer};
 use sentinel_core::{FleetConfig, FleetPeerConfig, FleetPeerRole, FleetRole};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -76,15 +76,7 @@ pub fn provision(dir: &Path, hosts: &[String], hub_names: &[String], days: u32) 
         openssl_bounded(&dir, args, false)?;
         Ok(())
     };
-    call(&[
-        "ecparam",
-        "-name",
-        "prime256v1",
-        "-genkey",
-        "-noout",
-        "-out",
-        "ca.key.pem",
-    ])?;
+    write_tls_private_key(&dir.join("ca.key.pem"))?;
     call(&[
         "req",
         "-new",
@@ -115,15 +107,7 @@ pub fn provision(dir: &Path, hosts: &[String], hub_names: &[String], days: u32) 
         let csr = format!("{id}.csr.pem");
         let cert = format!("{id}.cert.pem");
         let subject = format!("/CN={id}");
-        call(&[
-            "ecparam",
-            "-name",
-            "prime256v1",
-            "-genkey",
-            "-noout",
-            "-out",
-            &key,
-        ])?;
+        write_tls_private_key(&dir.join(&key))?;
         call(&[
             "req", "-new", "-sha256", "-key", &key, "-subj", &subject, "-out", &csr,
         ])?;
@@ -246,6 +230,36 @@ pub fn provision(dir: &Path, hosts: &[String], hub_names: &[String], days: u32) 
     )
 }
 
+fn write_tls_private_key(path: &Path) -> Result<()> {
+    // Some LibreSSL versions emit a short SEC1 scalar for P-256 keys whose
+    // private value starts with zero. Ring correctly requires the fixed-width
+    // encoding. Generate explicit P-256 PKCS8 with the already qualified Rust
+    // provider; OpenSSL continues to issue certificates with the same policy.
+    let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)
+        .context("generate fleet TLS key")?;
+    let pem = key.serialize_pem();
+    let parsed = PrivateKeyDer::from_pem_slice(pem.as_bytes())?;
+    rustls::crypto::ring::sign::any_supported_type(&parsed)
+        .context("generated fleet TLS key is not supported by the TLS provider")?;
+    let parent = path.parent().context("fleet TLS key parent")?;
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        temporary
+            .as_file()
+            .set_permissions(fs::Permissions::from_mode(0o600))?;
+    }
+    temporary.write_all(pem.as_bytes())?;
+    temporary.as_file().sync_all()?;
+    temporary
+        .persist_noclobber(path)
+        .map_err(|error| error.error)
+        .context("persist new fleet TLS key without replacing existing state")?;
+    fs::File::open(parent)?.sync_all()?;
+    Ok(())
+}
+
 fn openssl_bounded(directory: &Path, args: &[&str], capture: bool) -> Result<Vec<u8>> {
     let executable = Path::new("/usr/bin/openssl");
     ensure!(
@@ -297,4 +311,34 @@ fn openssl_bounded(directory: &Path, args: &[&str], capture: bool) -> Result<Vec
         ensure!(bytes.len() <= 1024, "OpenSSL result exceeded bound");
     }
     Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generated_tls_keys_are_private_pkcs8_and_accepted_by_ring() {
+        let directory = tempfile::tempdir().unwrap();
+        for name in ["ca.key.pem", "hub.key.pem", "agent.key.pem"] {
+            let path = directory.path().join(name);
+            write_tls_private_key(&path).unwrap();
+            let bytes = fs::read(&path).unwrap();
+            let key = PrivateKeyDer::from_pem_slice(&bytes).unwrap();
+            assert!(matches!(key, PrivateKeyDer::Pkcs8(_)));
+            let signing = rustls::crypto::ring::sign::any_supported_type(&key).unwrap();
+            assert!(signing
+                .choose_scheme(&[rustls::SignatureScheme::ECDSA_NISTP256_SHA256])
+                .is_some());
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::{MetadataExt, PermissionsExt};
+                let metadata = fs::metadata(&path).unwrap();
+                assert_eq!(metadata.permissions().mode() & 0o777, 0o600);
+                assert_eq!(metadata.nlink(), 1);
+            }
+            assert!(write_tls_private_key(&path).is_err());
+            assert_eq!(fs::read(path).unwrap(), bytes);
+        }
+    }
 }
