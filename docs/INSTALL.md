@@ -71,6 +71,11 @@ other users. A shared root-owned executable is not an accepted managed-engine
 path for an unprivileged service account. Use a separately authenticated existing
 engine instead when the daemon should not own that process.
 
+On Linux, the pinned engine needs its bundled FFmpeg and ONNX libraries in
+the sibling `lib/` directory. Sentinel sets that private library directory for
+the engine's version check and owned process. Do not copy just `synapcores`
+out of its archive or configure a global library-search override.
+
 For the supplied service, place the key in a protected path accessible to
 `sentineld`, such as `/etc/sentineld/openai.key`, owned by that account with mode
 `0600`. The unit hides administrator home directories. Keep managed data beneath

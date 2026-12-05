@@ -483,8 +483,35 @@ fn validate_executable(path: &Path) -> Result<()> {
     Ok(())
 }
 
+fn engine_command(engine: &Path, env: &BTreeMap<String, String>) -> Result<Command> {
+    validate_executable(engine)?;
+    let engine = fs::canonicalize(engine).context("resolve managed engine executable")?;
+    let libraries = engine.parent().context("engine parent")?.join("lib");
+    let mut command = Command::new(&engine);
+    command.env_clear().envs(env);
+    #[cfg(target_os = "linux")]
+    {
+        // The pinned portable engine has no ELF RUNPATH and bundles its FFmpeg
+        // dependency closure here. Scope the validated directory to this child;
+        // never inherit loader search paths or preload arbitrary host libraries.
+        command.env_remove("LD_LIBRARY_PATH");
+        command.env_remove("LD_PRELOAD");
+        if libraries.is_dir() {
+            command.env("LD_LIBRARY_PATH", &libraries);
+        }
+    }
+    for name in ["libonnxruntime.dylib", "libonnxruntime.so"] {
+        let runtime = libraries.join(name);
+        if runtime.is_file() {
+            command.env("ORT_DYLIB_PATH", runtime);
+            break;
+        }
+    }
+    Ok(command)
+}
+
 async fn qualified_version(engine: &Path) -> Result<()> {
-    let mut child = Command::new(engine)
+    let mut child = engine_command(engine, &BTreeMap::new())?
         .arg("--version")
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -776,29 +803,16 @@ async fn drain_log<R: AsyncRead + Unpin>(
 }
 
 fn spawn_engine(engine: &Path, root: &Path, env: &BTreeMap<String, String>) -> Result<Child> {
-    let mut command = Command::new(engine);
+    let mut command = engine_command(engine, env)?;
     command
         .args(["--config"])
         .arg(root.join("gateway.toml"))
         .args(["--log-level", "warn"])
         .current_dir(root)
-        .env_clear()
-        .envs(env)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    for name in ["libonnxruntime.dylib", "libonnxruntime.so"] {
-        let runtime = engine
-            .parent()
-            .context("engine parent")?
-            .join("lib")
-            .join(name);
-        if runtime.is_file() {
-            command.env("ORT_DYLIB_PATH", runtime);
-            break;
-        }
-    }
     command
         .spawn()
         .context("cannot launch managed SynapCores executable")
@@ -991,6 +1005,46 @@ impl Drop for ManagedBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn version_and_launch_use_only_the_private_runtime_loader_path() {
+        use std::os::unix::fs::PermissionsExt;
+        let temporary = tempfile::tempdir().unwrap();
+        let runtime = temporary.path().join("runtime");
+        let root = temporary.path().join("state");
+        private_directory(&runtime).unwrap();
+        private_directory(&runtime.join("lib")).unwrap();
+        private_directory(&root).unwrap();
+        let engine = runtime.join("synapcores");
+        fs::write(
+            &engine,
+            b"#!/bin/sh\n[ \"${LD_LIBRARY_PATH-}\" = \"${0%/*}/lib\" ] || exit 41\n[ \"${LD_PRELOAD+x}\" != x ] || exit 42\nif [ \"$1\" = --version ]; then\n  printf 'synapcores 2.5.1-ce fixture\\n'\nelse\n  printf '%s\\n%s\\n' \"$LD_LIBRARY_PATH\" \"$PWD\"\nfi\n",
+        )
+        .unwrap();
+        fs::set_permissions(&engine, fs::Permissions::from_mode(0o700)).unwrap();
+
+        // Both paths must work, not only the long-lived child. The old version
+        // probe failed before managed bootstrap could ever start on Linux.
+        qualified_version(&engine).await.unwrap();
+        let injected = BTreeMap::from([
+            ("LD_LIBRARY_PATH".into(), "/untrusted/runtime".into()),
+            ("LD_PRELOAD".into(), "/untrusted/preload.so".into()),
+        ]);
+        let result = spawn_engine(&engine, &root, &injected)
+            .unwrap()
+            .wait_with_output()
+            .await
+            .unwrap();
+        assert!(result.status.success());
+        let expected = format!(
+            "{}\n{}\n",
+            fs::canonicalize(runtime.join("lib")).unwrap().display(),
+            fs::canonicalize(root).unwrap().display()
+        );
+        assert_eq!(String::from_utf8(result.stdout).unwrap(), expected);
+        assert!(result.stderr.is_empty());
+    }
 
     #[test]
     fn archive_paths_cannot_escape_or_select_another_release() {
@@ -1187,12 +1241,15 @@ mod tests {
     /// Explicit integration probe: uses a previously verified engine, fake
     /// provider credentials and a local no-inference Messages endpoint.
     #[tokio::test]
-    #[ignore = "requires SENTINEL_MANAGED_TEST_ENGINE and local socket permission; no paid inference"]
+    #[ignore = "requires verified SENTINEL_MANAGED_TEST_ENGINE path or download-qualified and local sockets; no paid inference"]
     async fn qualified_engine_boot_and_restart_preserve_durable_application_key() {
-        let engine = PathBuf::from(
-            std::env::var_os("SENTINEL_MANAGED_TEST_ENGINE")
-                .expect("set verified portable engine path"),
-        );
+        let selected = std::env::var_os("SENTINEL_MANAGED_TEST_ENGINE")
+            .expect("set verified portable engine path or download-qualified");
+        let engine = if selected == "download-qualified" {
+            None
+        } else {
+            Some(PathBuf::from(selected))
+        };
         let temporary = tempfile::tempdir().unwrap();
         let credential = temporary.path().join("provider-key");
         write_private(&credential, b"synthetic-provider-credential-1234").unwrap();
@@ -1212,7 +1269,7 @@ mod tests {
         });
         let config = ManagedBackendConfig {
             enabled: true,
-            engine_bin: Some(engine),
+            engine_bin: engine,
             api_key_file: Some(credential),
             provider_base_url: Some(format!("http://{address}/v1")),
             ..Default::default()

@@ -6,6 +6,12 @@ The live test verified the official release archive's published SHA-256 checksum
 
 ## Managed first-run setup
 
+Linux managed setup uses the verified archive's complete sibling `lib/`
+directory for both the engine version probe and the owned process. Its scoped
+library search path contains only that validated directory; ambient preload and
+library-search overrides are not inherited. Keep the portable runtime layout
+intact when providing an explicitly selected engine binary.
+
 `sentineld --ai-key-file /private/openai.key` enables a private, owned SynapCores
 instance and OpenAI GPT-6.2 Astra triage. On an interactive first run, the daemon
 offers the same setup by asking for a private key-file path. It stores the path,

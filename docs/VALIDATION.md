@@ -157,13 +157,31 @@ unsafe-path and unconfirmed-key plans. The user's macOS host was not hardened.
 regressions and remaining limits. `security-validation-results.json` records the
 locked RustSec/cargo-deny review; no advisory ignores were added. Build metadata,
 source/binary hashes and platform details accompany the release archives in
-`dist/`. The current release matrix includes prebuilt Linux x86-64 and ARM64
-packages built on Ubuntu 22.04/glibc 2.35, plus native macOS Apple Silicon.
-See [release-matrix/validation.json](release-matrix/validation.json) for the
-current per-target binary hashes and execution coverage. The x86-64 checks run
-under QEMU user emulation inside the isolated ARM64 Linux build VM; native
-x86-64 hardware performance has not been qualified. Earlier ARM64/glibc 2.39
-reports above remain historical records of the original qualification run.
+`dist/`. The earlier [0.2.0 release matrix](release-matrix/validation.json)
+records historical Linux and macOS packages. The 0.3.0 launch prepares fresh
+Linux x86-64 and ARM64 packages against Ubuntu 22.04/glibc 2.35. Use each new
+archive's `BUILD-INFO.json` and its matching release validation receipt for
+current source identity, binary hashes and execution coverage. ARM64 binaries
+run natively in the isolated Linux VM; x86-64 release binaries run under QEMU.
+Native x86-64 CI independently tests the source and the actual pinned managed
+SynapCores runtime on Ubuntu 22.04. These checks do not establish a hardware
+performance rating. Earlier ARM64/glibc 2.39 reports remain historical.
+
+The real managed-engine check is explicit because it downloads the pinned
+portable archive. It uses fake provider credentials and a local response stub,
+checks authenticated TLS, SQL routing and durable-key reuse across restart,
+and makes no paid inference requests:
+
+```sh
+SENTINEL_MANAGED_TEST_ENGINE=download-qualified cargo test --locked -p sentineld \
+  qualified_engine_boot_and_restart_preserve_durable_application_key -- --ignored --nocapture
+```
+
+An absolute, already verified portable engine path can replace
+`download-qualified`. Keep its complete sibling `lib/` directory. Both version
+probing and startup scope Linux library loading to that validated private
+directory, with ambient preload/search overrides excluded. The Linux child
+regression and actual runtime check cover this release's loader fix.
 
 Acceptance requires protected sources to remain unblocked, expected threshold
 fixtures to act, bounded malformed-input resources, explicit loss accounting,

@@ -7,7 +7,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # Exercise the documented glibc2.35 release baseline on native x86_64.
+        os: [ubuntu-22.04, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -20,6 +21,15 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y nftables iproute2 curl openssl
       - name: Rust and portable daemon acceptance
         run: python3 scripts/validate-complete.py --rust-checks
+      - name: Actual managed SynapCores download, TLS and restart on native Linux
+        if: runner.os == 'Linux' && !cancelled()
+        env:
+          SENTINEL_MANAGED_TEST_ENGINE: download-qualified
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p validation-results
+          cargo test --locked -p sentineld qualified_engine_boot_and_restart_preserve_durable_application_key -- --ignored --nocapture 2>&1 | tee validation-results/linux-managed-engine.log
       - name: Isolated Linux packet and crash-expiry lab
         if: runner.os == 'Linux' && !cancelled()
         shell: bash
