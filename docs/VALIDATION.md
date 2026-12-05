@@ -1,5 +1,11 @@
 # Validating sentineld 0.2
 
+The managed SynapCores/OpenAI build has a separate
+[December 5 AI qualification](AI_QUALIFICATION.md), including the frozen 40-case
+classifier results, actual sensor-to-model/dashboard checks and a fractional
+confidence audit-round-trip regression. Earlier v0.2 reports below remain
+historical artifacts.
+
 Validation has four layers: Rust security regressions, actual-process portable
 workflows, the native SynapCores engine/model, and real Linux packet enforcement.
 A dry-run decision alone does not establish that packets were dropped. A schema-

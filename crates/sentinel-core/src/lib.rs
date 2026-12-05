@@ -2,6 +2,8 @@
 
 mod features;
 pub use features::*;
+mod managed;
+pub use managed::*;
 mod http;
 pub use http::*;
 
@@ -162,6 +164,7 @@ pub struct Config {
     pub sensors: Vec<SensorConfig>,
     pub honeypots: Vec<HoneypotConfig>,
     pub synapcores: Option<SynapcoresConfig>,
+    pub managed_backend: ManagedBackendConfig,
     pub intel: IntelConfig,
     pub triage: TriageConfig,
     pub fleet: FleetConfig,
@@ -184,6 +187,7 @@ impl Default for Config {
             sensors: Vec::new(),
             honeypots: Vec::new(),
             synapcores: None,
+            managed_backend: ManagedBackendConfig::default(),
             intel: IntelConfig::default(),
             triage: TriageConfig::default(),
             fleet: FleetConfig::default(),
@@ -205,7 +209,8 @@ impl Config {
     }
 
     pub fn validate(&self) -> Result<()> {
-        if self.triage.enabled && self.synapcores.is_none() {
+        self.managed_backend.validate()?;
+        if self.triage.enabled && self.synapcores.is_none() && !self.managed_backend.enabled {
             bail!("automatic triage requires [synapcores]");
         }
         if !(1..=4096).contains(&self.reporting.max_recent)
@@ -626,6 +631,8 @@ pub struct SynapcoresConfig {
     pub socket: Option<PathBuf>,
     pub url: Option<String>,
     pub token_file: Option<PathBuf>,
+    /// Explicit trust anchor for a private HTTPS backend; built-in roots are disabled.
+    pub ca_file: Option<PathBuf>,
     pub triage_model: String,
     pub timeout_secs: u64,
 }
@@ -636,6 +643,7 @@ impl Default for SynapcoresConfig {
             socket: None,
             url: None,
             token_file: None,
+            ca_file: None,
             triage_model: "qwen2.5:7b".into(),
             timeout_secs: 120,
         }

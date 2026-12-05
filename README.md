@@ -49,6 +49,14 @@ Use `--state-dir /private/path` to choose another private directory, or
 are retained; auto-discovery fills an empty sensor list and adds management
 addresses to the effective allowlist. Unknown/unreadable checks are reported.
 
+First run also offers SynapCores and AI setup. Supply a private OpenAI API-key
+file to start the managed database and GPT-6.2 Astra incident review, or leave
+setup pending. For unattended AI setup use
+`sentineld --no-prompt --ai-key-file /private/openai.key`; use `--without-ai` for
+an explicit deterministic-only profile. Provider credentials and paid cloud
+processing are explained before interactive setup. Model-driven blocking stays
+off by default.
+
 Read [first-run discovery and approval](docs/FIRST_RUN.md). The scan inspects the
 local OS, distribution, kernel, container status, service/log availability,
 listeners, management addresses, SSH configuration, firewall visibility and
@@ -63,6 +71,10 @@ exposes operational counters, and `/healthz` indicates process readiness.
 Reports show sensor state/last activity, sources, rules, decisions, actual
 firewall results, feed age, model queues, fleet health, discovery findings and
 pending lockdown status. Dry-run and evidence loss are displayed explicitly.
+The **AI analysis** section displays actual model verdicts, provider/model/method,
+model-reported confidence, redacted explanations and separate policy/enforcement
+outcomes. Configured, pending, unavailable and disabled states are explicit;
+configuration or a queued request does not count as a completed AI analysis.
 
 Current and daily HTML/JSON snapshots are written beneath `state_dir/reports`.
 The dashboard refreshes every 15 seconds. Dynamic data is escaped; raw payloads,
@@ -129,7 +141,26 @@ Feed or database outages do not put network calls on the deterministic path.
 
 ## Automatic model triage
 
-Configure the authenticated local SynapCores engine once:
+The recommended first-run path configures the owned backend and a stronger cloud
+model together:
+
+```sh
+sentineld --ai-key-file /private/openai.key
+# Optional: use a previously verified portable SynapCores engine.
+sentineld --ai-key-file /private/openai.key \
+  --synapcores-bin /absolute/path/to/synapcores
+```
+
+The raw key file must be private (`0600` or stricter). The managed profile uses
+OpenAI GPT-6.2 Astra, a pinned SynapCores 2.5.1-ce runtime and a private provider
+compatibility adapter. It reviews flagged verified traffic asynchronously and
+samples ordinary traffic; independent deterministic detection continues during
+provider outages or quota exhaustion. The adapter currently caps usage at 100
+requests per UTC day and 2048 generated tokens per request. These are not a
+guarantee of a particular dollar charge or zero model errors.
+
+An existing authenticated SynapCores installation can instead be configured
+with its already available, qualified model:
 
 ```sh
 sentinelctl setup --no-prompt --synapcores-url http://127.0.0.1:8080 \
@@ -137,15 +168,17 @@ sentinelctl setup --no-prompt --synapcores-url http://127.0.0.1:8080 \
 sentineld
 ```
 
-The token file must be owner-only. The daemon never discovers or reads another
-application's secrets. Models must already be installed in the engine; daemon
-startup does not download a model. Explicit-config runs can use the same backend
-flags as temporary overrides. See [SynapCores configuration](docs/SYNAPCORES.md).
+The backend token file must be owner-only. The daemon never discovers or reads
+another application's secrets. For an existing local-model engine, install its
+model before use; the managed OpenAI profile needs no local model download.
+Explicit-config runs can use backend flags as temporary overrides. See
+[SynapCores configuration](docs/SYNAPCORES.md).
 
-Ambiguous verified observations enter a bounded, durable/coalesced queue.
+Selected verified observations enter a bounded, durable/coalesced queue.
 SynapCores runs `AGENT_RUN`; an explicitly configured `GENERATE` SQL fallback can
 classify with closed-schema grammar when an agent loop cannot complete. All
-inference stays behind the engine SQL gateway. Optional memory calls have their
+triage requests go through the engine SQL gateway; the managed profile adapts
+legacy provider requests before calling OpenAI. Optional memory calls have their
 own deadlines. Unavailable/invalid model results retry with backoff, then become
 human-review items. Resolved results remain durable until their audit disposition
 is fsynced. Model-driven actions are released only after that commit; a crash

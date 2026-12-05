@@ -14,5 +14,7 @@ hex.workspace = true
 reqwest.workspace = true
 tokio.workspace = true
 fs2 = "0.4"
+libc = "0.2"
+rustix = { version = "1", features = ["process"] }
 sentinel-core = { path = "../sentinel-core" }
 

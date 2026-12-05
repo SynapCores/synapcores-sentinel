@@ -87,6 +87,10 @@ pub struct TriageConfig {
     pub use_memory: bool,
     pub max_incident_age_secs: u64,
     pub generation_fallback: bool,
+    /// Review detections already handled by deterministic policy, asynchronously.
+    pub review_blocked: bool,
+    /// Sample one ordinary verified observation per N events; zero disables sampling.
+    pub benign_sample_every: u64,
 }
 impl Default for TriageConfig {
     fn default() -> Self {
@@ -104,6 +108,8 @@ impl Default for TriageConfig {
             use_memory: false,
             max_incident_age_secs: 86_400,
             generation_fallback: true,
+            review_blocked: false,
+            benign_sample_every: 0,
         }
     }
 }

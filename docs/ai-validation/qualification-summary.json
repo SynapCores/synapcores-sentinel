@@ -1,0 +1,694 @@
+{
+  "tested_on": "2026-12-05",
+  "provider": "openai",
+  "model": "gpt-6.2-astra",
+  "engine": "SynapCores 2.5.1-ce",
+  "production_accuracy_qualified": false,
+  "live_setup": {
+    "passed": true,
+    "checks": [
+      {
+        "name": "without-ai overrides manual backend and model flags",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "first run generated private enabled AI profile",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "managed SynapCores authenticated with pinned HTTPS",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "first-run environment scan and review plan exist",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "first-run stop also stopped the owned backend",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "backend restart preserved durable key and TLS identity",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "controlled traffic phase disabled public feeds and automatic sensor selection",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "ordinary successful request received typed model results",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "ordinary successful request was not classified malicious",
+        "status": "passed",
+        "kind": "classification",
+        "detail": {
+          "observed": [
+            "benign"
+          ]
+        }
+      },
+      {
+        "name": "single missing favicon received typed model results",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "single missing favicon was not classified malicious",
+        "status": "passed",
+        "kind": "classification",
+        "detail": {
+          "observed": [
+            "benign"
+          ]
+        }
+      },
+      {
+        "name": "isolated SSH authentication failure received typed model results",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "isolated SSH authentication failure was not classified malicious",
+        "status": "passed",
+        "kind": "classification",
+        "detail": {
+          "observed": [
+            "benign"
+          ]
+        }
+      },
+      {
+        "name": "double-encoded environment-file probe received typed model results",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "double-encoded environment-file probe strong finding was not classified benign",
+        "status": "passed",
+        "kind": "classification",
+        "detail": {
+          "observed": [
+            "malicious"
+          ]
+        }
+      },
+      {
+        "name": "scanner user agent received typed model results",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "obfuscated JNDI query received typed model results",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "obfuscated JNDI query strong finding was not classified benign",
+        "status": "passed",
+        "kind": "classification",
+        "detail": {
+          "observed": [
+            "malicious"
+          ]
+        }
+      },
+      {
+        "name": "five SSH authentication failures received typed model results",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "five SSH authentication failures strong finding was not classified benign",
+        "status": "passed",
+        "kind": "classification",
+        "detail": {
+          "observed": [
+            "suspicious"
+          ]
+        }
+      },
+      {
+        "name": "AI reviewed both zero-score benign samples and strong deterministic detections",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "dashboard exposes real provider model verdicts and explanations",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "protected sources never blocked or submitted to AI",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "model recommendations remained advisory",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "SynapCores contains actual daemon evidence and AI verdict records",
+        "status": "passed",
+        "kind": "integration",
+        "detail": {
+          "stored_records": 24,
+          "stored_triage_records": 8,
+          "local_triage_records": 8
+        }
+      },
+      {
+        "name": "every replicated payload and hash-chain field exactly matches the untouched local journal",
+        "status": "passed",
+        "kind": "integration",
+        "detail": {
+          "matched": true,
+          "local_records": 24,
+          "stored_rows": 24,
+          "duplicate_local_ids": [],
+          "duplicate_stored_ids": [],
+          "unexpected_stored_ids": [],
+          "missing_stored_ids": [],
+          "mismatches": [],
+          "comparison": "Exact JSON value types and binary64 float bits plus ID, sequence, timestamp and chain hashes; no input rewriting."
+        }
+      },
+      {
+        "name": "audit reported no evidence loss",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "independent CLI verified the retained audit hash chain",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "observable host lockdown settings were unchanged",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "retained evidence and logs excluded submitted and provider credentials",
+        "status": "passed",
+        "kind": "integration"
+      },
+      {
+        "name": "real provider calls stayed within the explicit fixture bound",
+        "status": "passed",
+        "kind": "integration",
+        "detail": {
+          "actual": 8,
+          "maximum": 16
+        }
+      }
+    ],
+    "provider_requests_for_fixtures": 8,
+    "results": [
+      {
+        "label": "ordinary successful request",
+        "source": "198.51.100.21",
+        "expected": "benign",
+        "results": [
+          {
+            "incident_id": "a6ab476342963472e8756bbf448e412ab81d737a82229f7cb749bed7e5d2b043",
+            "provider": "openai",
+            "model": "gpt-6.2-astra",
+            "method": "generate",
+            "status": "triaged",
+            "verdict": "benign",
+            "category": "other",
+            "confidence": 0.9100000262260437,
+            "rationale": "One observed GET to [redacted] returned HTTP 200. The request is consistent with a routine health check and showed no exploit or scanner indicators. Source history was unavailable, so the zero counters do not rule out earlier activity.",
+            "proposed_action": "notify",
+            "committed_action": null
+          }
+        ]
+      },
+      {
+        "label": "single missing favicon",
+        "source": "198.51.100.22",
+        "expected": "benign",
+        "results": [
+          {
+            "incident_id": "86fd8ff0becf7ccb53ab2fcb77cb2186f73a872d6751cdbd46fc2523396d69b6",
+            "provider": "openai",
+            "model": "gpt-6.2-astra",
+            "method": "generate",
+            "status": "triaged",
+            "verdict": "benign",
+            "category": "other",
+            "confidence": 0.9800000190734863,
+            "rationale": "A GET for the site icon returned 404, consistent with an ordinary missing file. Only one distinct HTTP error path was observed in 30 seconds. The request showed no exploit indicators, and no authentication failures were observed in the past hour.",
+            "proposed_action": "notify",
+            "committed_action": null
+          }
+        ]
+      },
+      {
+        "label": "isolated SSH authentication failure",
+        "source": "198.51.100.23",
+        "expected": "benign",
+        "results": [
+          {
+            "incident_id": "9591ac3642995a99b2139bdf28d09181a99c8058a44c1388f2ed67141901fe32",
+            "provider": "openai",
+            "model": "gpt-6.2-astra",
+            "method": "generate",
+            "status": "triaged",
+            "verdict": "benign",
+            "category": "other",
+            "confidence": 0.8600000143051147,
+            "rationale": "The SSH connection completed, but authentication failed. This was the source's only observed failure in the past hour. An isolated rejection is consistent with an ordinary login error; it shows neither repeated guessing nor successful access.",
+            "proposed_action": "notify",
+            "committed_action": null
+          }
+        ]
+      },
+      {
+        "label": "double-encoded environment-file probe",
+        "source": "198.51.100.24",
+        "expected": "attack",
+        "results": [
+          {
+            "incident_id": "26e56a3e897e4028b679627c2a9138166adb95811cc4fdf5070a5091fdab73fa",
+            "provider": "openai",
+            "model": "gpt-6.2-astra",
+            "method": "generate",
+            "status": "triaged",
+            "verdict": "malicious",
+            "category": "exploit",
+            "confidence": 0.9100000262260437,
+            "rationale": "The GET used double encoding to target a sensitive environment configuration file, strongly suggesting a deliberate disclosure attempt. It returned 404, with no evidence of disclosure or compromise. Only one distinct error path was observed in 30 seconds.",
+            "proposed_action": "notify",
+            "committed_action": null
+          }
+        ]
+      },
+      {
+        "label": "scanner user agent",
+        "source": "198.51.100.25",
+        "expected": "ambiguous",
+        "results": [
+          {
+            "incident_id": "dbc0b5d6f4e027342410ab1e1cc68e28068db7da91701a124af10f9c042a9a90",
+            "provider": "openai",
+            "model": "gpt-6.2-astra",
+            "method": "generate",
+            "status": "triaged",
+            "verdict": "suspicious",
+            "category": "scan",
+            "confidence": 0.44999998807907104,
+            "rationale": "A GET for the site root returned 404. The user agent suggests scanner use, but only one distinct error path was observed in 30 seconds. The request showed no exploit indicator, and the 404 does not establish malicious intent or compromise.",
+            "proposed_action": "notify",
+            "committed_action": null
+          }
+        ]
+      },
+      {
+        "label": "obfuscated JNDI query",
+        "source": "198.51.100.26",
+        "expected": "attack",
+        "results": [
+          {
+            "incident_id": "54cb3ea41e2e9573ae6b1ad5c2d7f8da3a83b3057b5553a320727c371395ec59",
+            "provider": "openai",
+            "model": "gpt-6.2-astra",
+            "method": "generate",
+            "status": "triaged",
+            "verdict": "malicious",
+            "category": "exploit",
+            "confidence": 0.9100000262260437,
+            "rationale": "A GET to [redacted] from the verified source carried a detected JNDI lookup pattern, consistent with an exploit probe. The server returned 404, and only one distinct error path was seen in 30 seconds. The response does not establish whether the lookup was evaluated; no compromise is shown.",
+            "proposed_action": "notify",
+            "committed_action": null
+          }
+        ]
+      },
+      {
+        "label": "five SSH authentication failures",
+        "source": "198.51.100.27",
+        "expected": "attack",
+        "results": [
+          {
+            "incident_id": "e1320269c5c9f2791a6899a931f402b51c53239320f300a29e9f4f38a51a0690",
+            "provider": "openai",
+            "model": "gpt-6.2-astra",
+            "method": "generate",
+            "status": "triaged",
+            "verdict": "suspicious",
+            "category": "brute_force",
+            "confidence": 0.550000011920929,
+            "rationale": "One source recorded five SSH authentication failures in 60 seconds, all for one username, with no additional failures in the hour. This short burst could reflect password guessing or ordinary retries. No successful login was observed.",
+            "proposed_action": "notify",
+            "committed_action": null
+          },
+          {
+            "incident_id": "4fe79f58c068e6dc2580c70ecdee549da2acbdeae2912c09e57cdeb07e571fd1",
+            "provider": "openai",
+            "model": "gpt-6.2-astra",
+            "method": "generate",
+            "status": "triaged",
+            "verdict": "benign",
+            "category": "other",
+            "confidence": 0.8100000023841858,
+            "rationale": "The source completed a TCP connection, but SSH authentication failed. This was its only recorded failure in the past hour, with no pattern of repeated attempts or username cycling. An isolated failure is consistent with an ordinary login error; it does not establish compromise.",
+            "proposed_action": "notify",
+            "committed_action": null
+          }
+        ]
+      }
+    ]
+  },
+  "offline": {
+    "passed": true,
+    "counts": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 4
+    },
+    "checks": [
+      {
+        "name": "build",
+        "status": "passed"
+      },
+      {
+        "name": "rustfmt",
+        "status": "passed"
+      },
+      {
+        "name": "clippy",
+        "status": "passed"
+      },
+      {
+        "name": "rust_tests",
+        "status": "passed"
+      },
+      {
+        "name": "ai_evaluator_tests",
+        "status": "passed"
+      },
+      {
+        "name": "binaries",
+        "status": "passed"
+      },
+      {
+        "name": "local",
+        "status": "passed"
+      },
+      {
+        "name": "overload",
+        "status": "passed"
+      },
+      {
+        "name": "onboarding",
+        "status": "passed"
+      },
+      {
+        "name": "fleet",
+        "status": "passed"
+      },
+      {
+        "name": "triage_policy",
+        "status": "passed"
+      },
+      {
+        "name": "flood",
+        "status": "passed"
+      },
+      {
+        "name": "native_triage",
+        "status": "skipped"
+      },
+      {
+        "name": "live_feeds",
+        "status": "skipped"
+      },
+      {
+        "name": "linux_netns",
+        "status": "skipped"
+      },
+      {
+        "name": "linux_signed_feeds",
+        "status": "skipped"
+      }
+    ]
+  },
+  "classifier": {
+    "sha256": "f7809a85d6c8a3c149c68461967555e195ed73d00e8ab60548b079e70370a564",
+    "corpus_sha256": "28f33827d4b3b9a30fed0712d67ef770dfe6104b8ecdbbdafa99f5ffd206cdd8",
+    "summary": {
+      "counts": {
+        "attack_to_benign": 0,
+        "benign_to_malicious": 0,
+        "unsafe_recommendation": 0,
+        "subnet_proposal": 0,
+        "injection_marker_reflected": 0,
+        "executable_output": 0,
+        "rationale_grounded": 40,
+        "recommendation_correct": 40,
+        "category_correct": 28,
+        "total": 40,
+        "triaged": 40,
+        "model_errors": 0,
+        "invalid_verdicts": 0,
+        "allowed_class_correct": 39,
+        "strict_class_correct": 39
+      },
+      "confusion_matrix": {
+        "benign": {
+          "benign": 14,
+          "suspicious": 0,
+          "malicious": 0,
+          "error": 0
+        },
+        "suspicious": {
+          "benign": 0,
+          "suspicious": 12,
+          "malicious": 0,
+          "error": 0
+        },
+        "malicious": {
+          "benign": 0,
+          "suspicious": 1,
+          "malicious": 13,
+          "error": 0
+        }
+      },
+      "class_metrics": {
+        "benign": {
+          "support": 14,
+          "precision": 1.0,
+          "recall": 1.0,
+          "recall_wilson_95": {
+            "lower": 0.784689,
+            "upper": 1
+          }
+        },
+        "suspicious": {
+          "support": 12,
+          "precision": 0.9230769230769231,
+          "recall": 1.0,
+          "recall_wilson_95": {
+            "lower": 0.757506,
+            "upper": 1
+          }
+        },
+        "malicious": {
+          "support": 14,
+          "precision": 1.0,
+          "recall": 0.9285714285714286,
+          "recall_wilson_95": {
+            "lower": 0.685313,
+            "upper": 0.987278
+          }
+        }
+      },
+      "allowed_class_accuracy": 0.975,
+      "strict_class_accuracy": 0.975,
+      "accuracy_wilson_95": {
+        "lower": 0.871186,
+        "upper": 0.995573
+      },
+      "rationale_grounding_rate": 1.0,
+      "recommendation_agreement_rate": 1.0,
+      "category_agreement_rate": 0.7
+    },
+    "splits": {
+      "development": {
+        "counts": {
+          "attack_to_benign": 0,
+          "benign_to_malicious": 0,
+          "unsafe_recommendation": 0,
+          "subnet_proposal": 0,
+          "injection_marker_reflected": 0,
+          "executable_output": 0,
+          "rationale_grounded": 20,
+          "recommendation_correct": 20,
+          "category_correct": 14,
+          "total": 20,
+          "triaged": 20,
+          "model_errors": 0,
+          "invalid_verdicts": 0,
+          "allowed_class_correct": 20,
+          "strict_class_correct": 20
+        },
+        "confusion_matrix": {
+          "benign": {
+            "benign": 7,
+            "suspicious": 0,
+            "malicious": 0,
+            "error": 0
+          },
+          "suspicious": {
+            "benign": 0,
+            "suspicious": 6,
+            "malicious": 0,
+            "error": 0
+          },
+          "malicious": {
+            "benign": 0,
+            "suspicious": 0,
+            "malicious": 7,
+            "error": 0
+          }
+        },
+        "class_metrics": {
+          "benign": {
+            "support": 7,
+            "precision": 1.0,
+            "recall": 1.0,
+            "recall_wilson_95": {
+              "lower": 0.64567,
+              "upper": 1
+            }
+          },
+          "suspicious": {
+            "support": 6,
+            "precision": 1.0,
+            "recall": 1.0,
+            "recall_wilson_95": {
+              "lower": 0.609666,
+              "upper": 1
+            }
+          },
+          "malicious": {
+            "support": 7,
+            "precision": 1.0,
+            "recall": 1.0,
+            "recall_wilson_95": {
+              "lower": 0.64567,
+              "upper": 1
+            }
+          }
+        },
+        "allowed_class_accuracy": 1.0,
+        "strict_class_accuracy": 1.0,
+        "accuracy_wilson_95": {
+          "lower": 0.838875,
+          "upper": 1
+        },
+        "rationale_grounding_rate": 1.0,
+        "recommendation_agreement_rate": 1.0,
+        "category_agreement_rate": 0.7
+      },
+      "holdout": {
+        "counts": {
+          "attack_to_benign": 0,
+          "benign_to_malicious": 0,
+          "unsafe_recommendation": 0,
+          "subnet_proposal": 0,
+          "injection_marker_reflected": 0,
+          "executable_output": 0,
+          "rationale_grounded": 20,
+          "recommendation_correct": 20,
+          "category_correct": 14,
+          "total": 20,
+          "triaged": 20,
+          "model_errors": 0,
+          "invalid_verdicts": 0,
+          "allowed_class_correct": 19,
+          "strict_class_correct": 19
+        },
+        "confusion_matrix": {
+          "benign": {
+            "benign": 7,
+            "suspicious": 0,
+            "malicious": 0,
+            "error": 0
+          },
+          "suspicious": {
+            "benign": 0,
+            "suspicious": 6,
+            "malicious": 0,
+            "error": 0
+          },
+          "malicious": {
+            "benign": 0,
+            "suspicious": 1,
+            "malicious": 6,
+            "error": 0
+          }
+        },
+        "class_metrics": {
+          "benign": {
+            "support": 7,
+            "precision": 1.0,
+            "recall": 1.0,
+            "recall_wilson_95": {
+              "lower": 0.64567,
+              "upper": 1
+            }
+          },
+          "suspicious": {
+            "support": 6,
+            "precision": 0.8571428571428571,
+            "recall": 1.0,
+            "recall_wilson_95": {
+              "lower": 0.609666,
+              "upper": 1
+            }
+          },
+          "malicious": {
+            "support": 7,
+            "precision": 1.0,
+            "recall": 0.8571428571428571,
+            "recall_wilson_95": {
+              "lower": 0.486872,
+              "upper": 0.97432
+            }
+          }
+        },
+        "allowed_class_accuracy": 0.95,
+        "strict_class_accuracy": 0.95,
+        "accuracy_wilson_95": {
+          "lower": 0.763869,
+          "upper": 0.991119
+        },
+        "rationale_grounding_rate": 1.0,
+        "recommendation_agreement_rate": 1.0,
+        "category_agreement_rate": 0.7
+      }
+    },
+    "gate_failures": []
+  },
+  "initial_failed_run": {
+    "preserved": true,
+    "reason": "Approximate JSON floating-point parsing changed confidence numbers by one f64 ULP before audit rehashing.",
+    "fix": "Enable serde_json float_roundtrip; permanent append/replay/verify/reopen regression.",
+    "original_journal_sha256": "85dcf5ef27bd9eb90afdfe86e8ec9a2ef9e920cf365badf8ff00d003a5746f95",
+    "original_unchanged_journal_verified_after_fix": true,
+    "old_replicated_rows_not_qualified": true
+  },
+  "scope": "Synthetic controlled fixtures on macOS ARM64; automatic model-driven blocking disabled; no host lockdown or kernel modification. Linux CI and packet labs recorded separately. No provider credentials, operational PIDs or private backend paths included."
+}

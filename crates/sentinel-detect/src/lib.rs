@@ -211,6 +211,75 @@ impl Detector {
         self.counters
     }
 
+    /// Text-free counter context for asynchronous AI review. Counts are taken
+    /// from the same bounded windows that produced the finding, not invented
+    /// from a rule name or a model's explanation.
+    pub fn evidence_summary(&self, event: &Event, now: u64) -> String {
+        let Some(src) = event.src.map(canonical_ip) else {
+            return "No source address was observed.".into();
+        };
+        let policy = &self.config.policy;
+        let (threshold, short_window, _, _, _) = auth_rule(policy, event.service);
+        let state = self.sources.get(&self.state_key(src));
+        let short = state
+            .and_then(|s| s.auth.get(&event.service))
+            .map_or(0, |v| {
+                v.iter()
+                    .filter(|t| now.saturating_sub(**t) < short_window)
+                    .count()
+            });
+        let long = state
+            .and_then(|s| s.auth_long.get(&event.service))
+            .map_or(0, |v| {
+                v.iter()
+                    .filter(|t| now.saturating_sub(**t) < policy.auth_long_window_secs)
+                    .count()
+            });
+        let users = state.map_or(0, |s| {
+            s.users
+                .values()
+                .filter(|t| now.saturating_sub(**t) < 300)
+                .count()
+        });
+        let paths = state.map_or(0, |s| {
+            s.http_paths
+                .values()
+                .filter(|t| now.saturating_sub(**t) < policy.http_scan_window_secs)
+                .count()
+        });
+        let ports = state.map_or(0, |s| {
+            s.ports
+                .values()
+                .filter(|t| now.saturating_sub(**t) < policy.port_scan_window_secs)
+                .count()
+        });
+        let prefix = self.prefixes.get(&aggregation_prefix(src)).map_or(0, |w| {
+            w.members
+                .values()
+                .filter(|t| now.saturating_sub(**t) < 300)
+                .count()
+        });
+        let distributed = event
+            .user
+            .as_ref()
+            .and_then(|u| self.spray_users.get(&hash64(u.as_str())))
+            .map_or(0, |w| {
+                w.members
+                    .values()
+                    .filter(|t| now.saturating_sub(**t) < 600)
+                    .count()
+            });
+        let scope = if src.is_ipv6() {
+            format!(
+                "shared IPv6 /{} state; counts may cover multiple addresses",
+                policy.ipv6_state_prefix
+            )
+        } else {
+            "one IPv4 address".into()
+        };
+        format!("Trusted detector observations at this incident: source_state_available={}; counter_scope={}; when source state is unavailable, source-counter zeros mean unknown history, not proof of no activity. service={:?}; observed auth failures={} in {}s (threshold {}); long-window auth failures={} in {}s (threshold {}); distinct failing usernames={} in 300s (threshold {}); distinct normalized HTTP error paths={} in {}s (threshold {}, statuses 400/403/404/405); distinct scan ports={} in {}s (threshold {}); failing addresses in source aggregation prefix={} in 300s (threshold {}); prefixes failing the same username={} in 600s (threshold {}). Counters are capped at their retention limits, so counts at a cap are lower bounds. These are observations and configured thresholds, not a threat verdict.",state.is_some(),scope,event.service,short,short_window,threshold,long,policy.auth_long_window_secs,policy.auth_failures_long,users,policy.stuffing_users,paths,policy.http_scan_window_secs,policy.http_scan_requests,ports,policy.port_scan_window_secs,policy.port_scan_ports,prefix,policy.prefix_sources,distributed,policy.spray_sources)
+    }
+
     /// The key that per-source state is stored under: IPv6 sources share a
     /// configurable prefix so rotation inside one subscriber prefix shares
     /// counters (R6.2). Decisions still target the event's own address.
@@ -962,6 +1031,23 @@ impl Policy {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn ai_counter_context_preserves_counts_without_user_or_path_text() {
+        let mut detector = Detector::new(&Config::default());
+        let mut observation = event("198.51.100.202");
+        observation.user = Some(BoundedStr::new("DO_NOT_COPY_THIS_USERNAME"));
+        for n in 0..4 {
+            detector.evaluate(&observation, n);
+        }
+        let summary = detector.evidence_summary(&observation, 4);
+        assert!(summary.contains("auth failures=4 in 60s"));
+        assert!(summary.contains("long-window auth failures=4"));
+        assert!(!summary.contains("DO_NOT_COPY_THIS_USERNAME"));
+        assert!(summary.len() < 4096);
+        let expired = detector.evidence_summary(&observation, 65);
+        assert!(expired.contains("auth failures=0 in 60s"));
+        assert!(expired.contains("long-window auth failures=4"));
+    }
     use sentinel_core::{BoundedStr, HttpMeta};
 
     fn event(ip: &str) -> Event {
