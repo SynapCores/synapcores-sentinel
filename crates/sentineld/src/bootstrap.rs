@@ -10,6 +10,111 @@ pub struct Boot {
     pub config: Config,
     pub discovery: Option<FirstRun>,
     pub config_path: PathBuf,
+    pub first_run: bool,
+}
+
+/// First-run credential choice is explicit; no other application's secrets are searched.
+pub fn configure_ai_setup(
+    boot: &mut Boot,
+    key_file: Option<PathBuf>,
+    engine_bin: Option<PathBuf>,
+    model: Option<String>,
+    no_prompt: bool,
+    without_ai: bool,
+    persist: bool,
+) -> Result<()> {
+    let mut selected = key_file;
+    let mut changed = false;
+    if without_ai {
+        if boot.config.managed_backend.enabled {
+            boot.config.synapcores = None;
+        }
+        boot.config.managed_backend.enabled = false;
+        boot.config.triage.enabled = false;
+        changed = true;
+    } else {
+        if selected.is_none()
+            && boot.first_run
+            && boot.config.synapcores.is_none()
+            && !no_prompt
+            && std::io::stdin().is_terminal()
+        {
+            eprintln!("SynapCores + AI setup (recommended): Sentinel can start a private SynapCores database and use OpenAI GPT-6.2 Astra for incident review. Cloud analysis sends bounded sensor evidence to OpenAI and uses your paid API account (100 provider requests/day maximum). Automatic AI blocking stays off. The verified SynapCores CE runtime is downloaded for this host under its Community Edition license.");
+            eprintln!("Enter a private file containing your OpenAI API key, or press Enter to leave AI setup pending:");
+            let mut input = String::new();
+            std::io::stdin().read_line(&mut input)?;
+            if !input.trim().is_empty() {
+                selected = Some(expand_home(input.trim())?);
+            }
+        }
+        if let Some(path) = selected {
+            crate::openai_compat::read_key(&path)?;
+            let path = std::fs::canonicalize(path).context("resolve private provider key file")?;
+            boot.config.managed_backend.enabled = true;
+            boot.config.managed_backend.api_key_file = Some(path);
+            boot.config.managed_backend.provider = "openai".into();
+            boot.config.triage.enabled = true;
+            boot.config.triage.persona = "sentinel_triage".into();
+            boot.config.triage.auto_block = false;
+            boot.config.triage.review_blocked = true;
+            boot.config.triage.benign_sample_every = 1000;
+            boot.config.triage.max_attempts = 2;
+            boot.config.triage.timeout_secs = 120;
+            changed = true;
+        }
+        if let Some(path) = engine_bin {
+            boot.config.managed_backend.engine_bin = Some(std::fs::canonicalize(path)?);
+            changed = true;
+        }
+        if let Some(model) = model.filter(|_| boot.config.managed_backend.enabled) {
+            boot.config.managed_backend.model = model;
+            changed = true;
+        }
+        if boot.config.managed_backend.enabled {
+            boot.config.triage.model = Some(boot.config.managed_backend.model.clone());
+        }
+    }
+    validate_features(&boot.config)?;
+    if changed && persist {
+        replace_config(&boot.config_path, &boot.config)?;
+    }
+    Ok(())
+}
+
+fn expand_home(value: &str) -> Result<PathBuf> {
+    if let Some(rest) = value.strip_prefix("~/") {
+        return Ok(PathBuf::from(
+            std::env::var_os("HOME").context("HOME is required for ~/ paths")?,
+        )
+        .join(rest));
+    }
+    Ok(value.into())
+}
+
+pub fn replace_config(path: &Path, config: &Config) -> Result<()> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    let meta = std::fs::symlink_metadata(path)?;
+    ensure!(
+        meta.is_file() && !meta.file_type().is_symlink() && meta.permissions().mode() & 0o077 == 0,
+        "configuration must be a private regular file"
+    );
+    let temporary = path.with_extension(format!("{}.tmp", std::process::id()));
+    let mut file = std::fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .mode(0o600)
+        .open(&temporary)?;
+    let result = (|| -> Result<()> {
+        file.write_all(toml::to_string_pretty(config)?.as_bytes())?;
+        file.sync_all()?;
+        std::fs::rename(&temporary, path)?;
+        std::fs::File::open(path.parent().context("config parent")?)?.sync_all()?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    result
 }
 
 pub fn default_state_dir() -> PathBuf {
@@ -30,8 +135,10 @@ pub fn validate_features(config: &Config) -> Result<()> {
     sentinel_intel::validate_config(&config.intel)?;
     sentinel_triage::validate_config(&config.triage)?;
     sentinel_fleet::validate_config(&config.fleet)?;
-    if let Some(store) = &config.synapcores {
-        sentinel_store::SynapClient::new(store)?;
+    if !config.managed_backend.enabled {
+        if let Some(store) = &config.synapcores {
+            sentinel_store::SynapClient::new(store)?;
+        }
     }
     Ok(())
 }
@@ -273,5 +380,6 @@ pub async fn prepare(
         config,
         discovery,
         config_path: path,
+        first_run: new,
     })
 }

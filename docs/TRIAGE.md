@@ -1,9 +1,77 @@
 # Automatic model triage
 
-Automatic triage consumes ambiguous verified observations on a bounded background
+See the [recorded frontier qualification](AI_QUALIFICATION.md) for the live setup,
+40-case results and remaining classification limits.
+
+Automatic triage consumes selected verified observations on a bounded background
 queue. It calls SynapCores SQL, validates the response, and returns a proposal to
 the daemon's independent local policy. It has no firewall client and never runs
 model-suggested commands.
+
+## First-run SynapCores and OpenAI setup
+
+Run `sentineld` interactively with no existing profile. First-run setup explains
+cloud processing and prompts for the path to a private OpenAI API-key file.
+For unattended setup, supply the file explicitly:
+
+```sh
+sentineld --ai-key-file /private/openai.key
+# Reuse an operator-verified portable engine instead of downloading one:
+sentineld --ai-key-file /private/openai.key \
+  --synapcores-bin /absolute/path/to/synapcores
+```
+
+The file contains one raw API key, has mode `0600` or stricter, and must not be a
+shell script or symlink. Its contents never enter generated TOML or command
+arguments. Do not paste keys into logs or the dashboard. `--triage-model` selects
+another explicitly supported model; the managed profile defaults to
+`gpt-6.2-astra`. Operator-provided engine executables must already be trusted;
+a version probe alone is not an authenticity check.
+
+The managed profile downloads the pinned, SHA-256-verified SynapCores 2.5.1-ce
+archive when needed, starts a private authenticated loopback instance and creates
+a tool-disabled `sentinel_triage` persona. Data, engine cache, bounded private log
+and durable application credentials live under
+`state_dir/managed-synapcores`. The owned process stops with the daemon; restarting
+the daemon reopens its data and application key. It does not modify another
+SynapCores installation or use another application's secrets.
+
+Managed bootstrap and SQL use HTTPS with a private persisted trust anchor
+(`managed-synapcores/backend-ca.pem`, recorded as `[synapcores].ca_file`). The
+client verifies the server identity before sending its bootstrap password or
+application token; a competing local listener cannot gain trust by answering a
+plain `/health` request. The upstream OpenAI key stays in the private adapter.
+The engine receives a separate short-lived adapter capability, rotated on
+adapter startup, rather than the real cloud credential.
+
+The profile enables asynchronous review of deterministic detections and sparse
+ordinary-traffic sampling (`review_blocked = true`,
+`benign_sample_every = 1000`). Only verified, non-allowlisted sources are admitted.
+Sampling is not analysis of every successful request. Automatic model-driven
+blocking remains off. The OpenAI adapter currently caps requests at 100 per UTC
+day and generated output at 2048 tokens per request, including any reasoning
+budget. These are call/token limits, not a guarantee of a particular dollar bill.
+
+Cloud triage sends the bounded incident projection to OpenAI and uses the
+operator's paid API account. The pinned engine's legacy OpenAI SQL dispatcher is
+not frontier-compatible. Sentinel therefore uses an authenticated private
+loopback adapter on the engine's Anthropic-compatible wire; the actual cloud
+provider is OpenAI. The adapter refuses tools and arbitrary model/endpoint
+changes and emits modern, strict-schema OpenAI requests. No Anthropic cloud key
+is needed for this route. The [next-release provider SRD](SYNAPCORES_OPENAI_PROVIDER_UPGRADE_SRD.md)
+describes removal of this workaround after native engine qualification.
+
+Pressing Enter without a key leaves AI setup pending. `--no-prompt` never searches
+for credentials; provide `--ai-key-file` explicitly or use `--without-ai` to opt
+out. AI setup/provider failures leave deterministic detection running and appear
+as unavailable in the dashboard. Backend storage readiness is separate from a
+successful typed model verdict.
+
+## Use an existing SynapCores instance
+
+Existing installations can continue to configure an authenticated backend and
+its already available model. The following is an explicit example, not the
+managed frontier profile:
 
 ```toml
 [synapcores]
@@ -36,9 +104,16 @@ response fails.
 
 The primary call is parameterized `AGENT_RUN`, with the configured persona/model,
 five agent iterations and a bounded deadline. Evidence and recalled memory are
-delimited as untrusted data. The daemon never calls a model HTTP endpoint. The
+delimited as untrusted data. The triage worker submits inference through the
+authenticated engine SQL gateway; the managed adapter supplies cloud HTTP
+transport when selected. The
 [official SQL reference](https://docs.synapcores.com/sql-reference/)
 defines the agent, generation, persona and memory contracts.
+
+For the managed OpenAI profile, the engine reaches the private compatibility
+adapter, which makes the cloud HTTP request. Its strict JSON-schema controls
+replace unsupported legacy provider generation knobs on that transport; local
+model grammar/sampling settings should not be interpreted as an OpenAI contract.
 
 `generation_fallback = true` explicitly permits a second SynapCores SQL call when
 the agent yields no valid verdict. It uses `GENERATE` with a fixed closed-schema
@@ -123,3 +198,31 @@ integration and failure handling; the small model's classifications were **not**
 qualified for production accuracy. The result artifact records that limitation.
 Use representative benign, malicious, shared-NAT and prompt-injection fixtures
 with the intended production model before enabling model-driven blocks.
+
+This historical Qwen result is preserved; it does not qualify the managed
+frontier model. The new setup's engine-to-stub SQL/restart test and direct OpenAI
+readiness request establish different integration layers. Combined real-engine,
+paid-model attack/benign evaluation must retain every false classification,
+refusal and incomplete response and identify the exact model and corpus used.
+
+## Dashboard results
+
+The `/report#ai` section and JSON report's `ai` object show current provider,
+model, setup/readiness state, pending work, actual model calls and a bounded
+history of received verdicts. Each result identifies its provider/model/method,
+class, category, model-reported confidence, redacted explanation and policy
+disposition. Model confidence is not measured accuracy.
+
+Analysis attempts count worker incident attempts, while provider requests count
+actual upstream HTTP requests. An agent attempt and generation fallback can
+consume more than one provider request. When available, the dashboard displays
+the UTC day's provider requests/limit and per-request generated-token cap;
+unavailable usage stays unknown rather than appearing as zero. These counters
+do not guarantee a particular monetary spend.
+
+Null/invalid verdicts, queued work and enforcement records do not count as
+completed model analyses. Proposals remain distinct from committed policy
+decisions and confirmed firewall results. Receipt correlation is scoped to each
+daemon process so reused proposal IDs after restart cannot confirm a new action
+using an old receipt. Historical entries without model metadata are marked as
+not recorded rather than attributed to the current model.

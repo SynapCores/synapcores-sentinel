@@ -18,6 +18,16 @@ toml.workspace = true
 ipnet.workspace = true
 sha2.workspace = true
 hex.workspace = true
+reqwest.workspace = true
+fs2 = "0.4"
+getrandom = "0.3"
+flate2 = "1"
+tar = "0.4.45"
+libc = "0.2"
+regex.workspace = true
+rustix = { version = "1", features = ["process"] }
+rcgen = "0.13"
+time = "0.3"
 sentinel-core = { path = "../sentinel-core" }
 sentinel-detect = { path = "../sentinel-detect" }
 sentinel-sensors = { path = "../sentinel-sensors" }

@@ -46,6 +46,14 @@ struct Args {
     token_file: Option<PathBuf>,
     #[arg(long)]
     triage_model: Option<String>,
+    /// Set up a private SynapCores instance with OpenAI triage using this raw key file.
+    #[arg(long, conflicts_with_all = ["synapcores_url", "token_file", "without_ai"])]
+    ai_key_file: Option<PathBuf>,
+    /// Optional qualified SynapCores portable binary; otherwise download the pinned release.
+    #[arg(long)]
+    synapcores_bin: Option<PathBuf>,
+    #[arg(long)]
+    without_ai: bool,
     #[arg(long)]
     check_config: bool,
 }
@@ -56,6 +64,8 @@ struct CommittedTriage {
     incident_created_ms: u64,
     event: Event,
     verdict: sentinel_core::Verdict,
+    #[serde(default)]
+    finding: sentinel_core::Finding,
 }
 
 #[derive(Clone)]
@@ -378,14 +388,85 @@ async fn main() -> Result<()> {
         args.operator_user,
     )
     .await?;
-    bootstrap::configure_backend(
+    let manual_backend = args.synapcores_url.is_some() || args.token_file.is_some();
+    if manual_backend && boot.config.managed_backend.enabled {
+        // Derived local endpoints and trust files belong to the owned runtime;
+        // an explicit external backend must not inherit those credentials.
+        boot.config.synapcores = None;
+        boot.config.managed_backend.enabled = false;
+    }
+    bootstrap::configure_ai_setup(
         &mut boot,
-        args.synapcores_url,
-        args.token_file,
-        args.triage_model,
+        args.ai_key_file,
+        args.synapcores_bin,
+        args.triage_model.clone(),
+        args.no_prompt || manual_backend,
+        args.without_ai,
         automatic,
     )?;
-    let config = boot.config;
+    if manual_backend
+        || (!args.without_ai && !boot.config.managed_backend.enabled && args.triage_model.is_some())
+    {
+        bootstrap::configure_backend(
+            &mut boot,
+            args.synapcores_url,
+            args.token_file,
+            args.triage_model,
+            automatic,
+        )?;
+    }
+    if args.without_ai {
+        boot.config.triage.enabled = false;
+        if automatic {
+            bootstrap::replace_config(&boot.config_path, &boot.config)?;
+        }
+    }
+    let mut config = boot.config;
+    let requested_ai = config.triage.enabled;
+    let mut managed_backend = None;
+    let mut provider_bridge = None;
+    let mut setup_error = None;
+    if config.managed_backend.enabled {
+        let mut runtime_config = config.managed_backend.clone();
+        let setup = async {
+            if runtime_config.provider == "openai" {
+                let bridge = Arc::new(
+                    sentineld::openai_compat::OpenAiCompat::start(
+                        runtime_config
+                            .api_key_file
+                            .as_deref()
+                            .context("private provider key file required")?,
+                        &runtime_config.model,
+                        &config.state_dir,
+                    )
+                    .await?,
+                );
+                runtime_config.provider_base_url = Some(bridge.base_url());
+                runtime_config.api_key_file = Some(bridge.credential_file());
+                provider_bridge = Some(bridge);
+            }
+            let backend = Arc::new(
+                sentineld::managed_backend::ManagedBackend::start(
+                    &runtime_config,
+                    &config.state_dir,
+                )
+                .await?,
+            );
+            config.synapcores = Some(backend.backend_config());
+            managed_backend = Some(backend);
+            Ok::<(), anyhow::Error>(())
+        }
+        .await;
+        if let Err(error) = setup {
+            tracing::warn!(%error, "AI setup unavailable; deterministic protection remains active");
+            setup_error = Some("Managed SynapCores or provider setup failed; inspect the private setup log and retry. Deterministic protection remains active.".to_owned());
+            config.synapcores = None;
+            config.triage.enabled = false;
+            provider_bridge = None;
+        } else if automatic {
+            bootstrap::replace_config(&boot.config_path, &config)?;
+        }
+    }
     ensure!(
         config.mode != Mode::Enforce || cfg!(target_os = "linux"),
         "enforcement requires Linux"
@@ -404,6 +485,20 @@ async fn main() -> Result<()> {
         &config.state_dir.join("audit.jsonl"),
         config.reporting.max_recent,
     )?;
+    let ai_provider = if config.managed_backend.enabled {
+        config.managed_backend.provider.clone()
+    } else {
+        "synapcores".to_owned()
+    };
+    let ai_model = config
+        .triage
+        .model
+        .clone()
+        .unwrap_or_else(|| "backend_default".into());
+    reporter.set_component("triage", json!({"provider":ai_provider,"model":ai_model,
+        "status":if setup_error.is_some(){"unavailable"}else if config.triage.enabled{"pending"}else if automatic&&!args.without_ai{"setup_required"}else{"disabled"},
+        "message":setup_error.as_deref().unwrap_or(if requested_ai{"Awaiting a successful typed model verdict"}else{"Run sentineld --ai-key-file /private/path/to/openai.key to configure SynapCores and AI"}),
+        "auto_block":config.triage.auto_block}))?;
     let mut dispositions = if config.triage.enabled {
         sentineld::dispositions::Dispositions::recover(
             &config.state_dir.join("audit.jsonl"),
@@ -617,6 +712,10 @@ async fn main() -> Result<()> {
     let hp = hp_stats.clone();
     let intel_monitor = intel.clone();
     let triage_stats = triage_publisher.as_ref().map(|p| p.stats());
+    let backend_monitor = managed_backend.clone();
+    let bridge_monitor = provider_bridge.clone();
+    let monitor_provider = ai_provider.clone();
+    let monitor_model = ai_model.clone();
     let fleet_monitor = fleet_stats.clone();
     let cancel = shutdown.clone();
     let report_dir = config.state_dir.join("reports");
@@ -630,7 +729,36 @@ async fn main() -> Result<()> {
             monitor.set_component("runtime", runtime_snapshot(&runtime_stats, &hp))?;
             monitor.set_component("intel", json!(intel_monitor.statuses()))?;
             if let Some(stats) = &triage_stats {
-                monitor.set_component("triage", stats.snapshot())?;
+                let mut snapshot = stats.snapshot();
+                snapshot["provider"] = json!(monitor_provider);
+                snapshot["model"] = json!(monitor_model);
+                snapshot["status"] =
+                    json!(if snapshot["valid_verdicts"].as_u64().unwrap_or(0) == 0 {
+                        if snapshot["invalid_verdicts"].as_u64().unwrap_or(0) > 0 {
+                            "unavailable"
+                        } else {
+                            "pending"
+                        }
+                    } else if snapshot["invalid_verdicts"].as_u64().unwrap_or(0) > 0 {
+                        "degraded"
+                    } else {
+                        "ready"
+                    });
+                if let Some(bridge) = &bridge_monitor {
+                    let provider = bridge.status();
+                    if provider["status"] == "unavailable" {
+                        snapshot["status"] = json!("unavailable");
+                    }
+                    snapshot["provider_usage"] = provider;
+                }
+                if let Some(backend) = &backend_monitor {
+                    let backend_status = backend.status();
+                    if backend_status["status"] == "unavailable" {
+                        snapshot["status"] = json!("unavailable");
+                    }
+                    monitor.set_component("managed_backend", backend_status)?;
+                }
+                monitor.set_component("triage", snapshot)?;
             }
             monitor.set_component("fleet_agent", fleet_monitor.snapshot())?;
             if let Some(hub) = &hub_handle {
@@ -721,7 +849,7 @@ async fn main() -> Result<()> {
             task=tasks.join_next(),if !tasks.is_empty()=>{match task{Some(Ok(Ok(())))=>break Err(anyhow::anyhow!("background task exited")),Some(Ok(Err(e)))=>break Err(e),Some(Err(e))=>break Err(e.into()),None=>{}}},
             Some((target,id,applied))=result_rx.recv()=>{if applied{policy.enforcement_succeeded(target,id);}else{policy.enforcement_failed(target,id);}},
             Some(context)=committed_triage_rx.recv()=>{
-                let mut decision=response_policy::triage(&mut policy,&context.event,&context.verdict,context.incident_created_ms,&config.triage,unix_ms(),started.elapsed().as_secs());
+                let mut decision=if context.finding.score.max(context.finding.risk)<config.policy.triage_score {sentinel_core::Decision{action:ActionKind::Notify,target:context.event.src,ttl_secs:0,proposal_id:None,reason:"sampled observation has no qualifying deterministic evidence; AI cannot authorize enforcement".into()}}else{response_policy::triage(&mut policy,&context.event,&context.verdict,context.incident_created_ms,&config.triage,unix_ms(),started.elapsed().as_secs())};
                 dispatch(&mut policy,&mut decision,&enforce_tx,&stats);
                 bus.record(json!({"type":"triage_enforcement","incident_id":context.incident_id,"decision":decision}));
             },
@@ -741,10 +869,11 @@ async fn main() -> Result<()> {
                 let handled=matches!(admission,Admission::New|Admission::Duplicate);
                 let decision=if admission!=Admission::New {
                     sentinel_core::Decision{action:if admission==Admission::Duplicate{ActionKind::Ignore}else{ActionKind::Notify},target:result.incident.event.src,ttl_secs:0,proposal_id:None,reason:format!("triage disposition {admission:?}: no repeated enforcement")}
-                }else if let Some(verdict)=&result.verdict{response_policy::triage(&mut Policy::new(&config),&result.incident.event,verdict,result.incident.created_ms,&config.triage,unix_ms(),started.elapsed().as_secs())}else{sentinel_core::Decision{action:ActionKind::Notify,target:result.incident.event.src,ttl_secs:0,proposal_id:None,reason:format!("triage {}: deterministic outcome retained",result.status)}};
+                }else if result.incident.finding.score.max(result.incident.finding.risk)<config.policy.triage_score {sentinel_core::Decision{action:ActionKind::Notify,target:result.incident.event.src,ttl_secs:0,proposal_id:None,reason:"sampled observation: AI review only; no enforcement authority".into()}}
+                else if let Some(verdict)=&result.verdict{response_policy::triage(&mut Policy::new(&config),&result.incident.event,verdict,result.incident.created_ms,&config.triage,unix_ms(),started.elapsed().as_secs())}else{sentinel_core::Decision{action:ActionKind::Notify,target:result.incident.event.src,ttl_secs:0,proposal_id:None,reason:format!("triage {}: deterministic outcome retained",result.status)}};
                 // A fresh policy validates the proposal without reserving live source
                 // state or circuit budget. Recheck the live policy after fsync.
-                bus.record(json!({"type":"triage","decision_stage":"proposal","incident_id":result.incident.id,"incident_created_ms":result.incident.created_ms,"event":result.incident.event,"handled_for_enforcement":handled,"status":result.status,"method":result.method,"attempts":result.attempts,"verdict":result.verdict,"error":result.error,"decision":decision}));
+                bus.record(json!({"type":"triage","decision_stage":"proposal","incident_id":result.incident.id,"incident_created_ms":result.incident.created_ms,"event":result.incident.event,"finding":result.incident.finding,"provider":ai_provider,"model":ai_model,"handled_for_enforcement":handled,"status":result.status,"method":result.method,"attempts":result.attempts,"verdict":result.verdict,"error":result.error,"decision":decision}));
             },
             Some(suggestion)=fleet_rx.recv()=>{
                 let now=unix_ms();let target=canonical_ip(suggestion.recommendation.target);
@@ -767,7 +896,16 @@ async fn main() -> Result<()> {
                 let mut decision=policy.decide(&event,&finding,now);
                 if config.fleet.allow_auto_block&&event.verified_src {if let Some(suggestion)=event.src.map(canonical_ip).and_then(|ip|shared.get(&ip)).filter(|r|r.recommendation.expires_ms>now_ms){if !matches!(decision.action,ActionKind::Block|ActionKind::WouldBlock){decision=policy.decide_external(&event,suggestion.recommendation.ttl_secs,now,"signed fleet recommendation with current local TCP evidence");}}}
                 dispatch(&mut policy,&mut decision,&enforce_tx,&stats);stats.detector_sources.store(detector.source_count() as u64,Ordering::Relaxed);
-                if let Some(triage)=&triage_publisher{if finding.score>=config.policy.triage_score&&finding.score<config.policy.block_score&&event.verified_src&&!event.src.is_some_and(|src|config.is_allowlisted(src)){triage.try_enqueue(sentinel_triage::Incident::new(event.clone(),finding.clone()));}}
+                if let Some(triage)=&triage_publisher{
+                    let sample = config.triage.benign_sample_every>0 && finding.rules.is_empty() && stats.events.load(Ordering::Relaxed).saturating_sub(1)%config.triage.benign_sample_every==0;
+                    let effective_score=finding.score.max(finding.risk);
+                    let flagged = effective_score>=config.policy.triage_score && (effective_score<config.policy.block_score||config.triage.review_blocked);
+                    if (flagged||sample)&&event.verified_src&&!event.src.is_some_and(|src|config.is_allowlisted(src)){
+                        let mut incident=sentinel_triage::Incident::new(event.clone(),finding.clone());
+                        incident.context=sentinel_core::BoundedStr::new(detector.evidence_summary(&event,now));
+                        triage.try_enqueue(incident);
+                    }
+                }
                 bus.record(json!({"type":"event","event":event,"finding":finding,"decision":decision}));
             }
         }
@@ -815,6 +953,12 @@ async fn main() -> Result<()> {
         dropped = stats.audit_dropped.load(Ordering::Relaxed),
         "sentineld stopped"
     );
+    if let Some(backend) = managed_backend {
+        if let Ok(mut backend) = Arc::try_unwrap(backend) {
+            backend.shutdown().await;
+        }
+    }
+    drop(provider_bridge);
     outcome
 }
 

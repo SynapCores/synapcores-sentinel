@@ -286,7 +286,10 @@ min_confidence = 0.8
                 assert len(observed) == 300
                 assert all(not row["event"]["verified_src"] and row["finding"]["score"] == 0 for row in observed if row["event"].get("src") == "192.0.2.107")
                 assert all(row["decision"]["action"] == "ignore" for row in observed if row["event"].get("src") == "192.0.2.106")
-                dashboard = wait_for(lambda: (lambda value: value if value.get("triage_completed")==len(expected_model_sources) else None)(json.loads(http("/api/report"))))
+                # Invalid/null model outcomes require human review and must not
+                # be counted as successful AI verdicts in the dashboard.
+                expected_valid_verdicts = len(expected_model_sources) - 3
+                dashboard = wait_for(lambda: (lambda value: value if value.get("triage_completed")==expected_valid_verdicts and value.get("ai",{}).get("failed_results")==3 else None)(json.loads(http("/api/report"))))
                 assert dashboard["events"] == 300
                 assert sum(sensor["events"] for sensor in dashboard["sensors"]) == 300
                 html = http("/report").decode()

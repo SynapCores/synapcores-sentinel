@@ -396,6 +396,44 @@ pub struct SynapClient {
     token: Option<String>,
 }
 
+fn read_backend_identity(path: &Path, maximum: u64, private: bool) -> Result<Vec<u8>> {
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW);
+    }
+    let file = options
+        .open(path)
+        .context("cannot open backend identity file")?;
+    let meta = file.metadata()?;
+    ensure!(
+        meta.is_file() && meta.len() <= maximum,
+        "invalid backend identity file"
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        ensure!(
+            meta.nlink() == 1
+                && (meta.uid() == 0 || meta.uid() == rustix::process::geteuid().as_raw()),
+            "untrusted backend identity ownership or link count"
+        );
+        ensure!(
+            meta.permissions().mode() & (if private { 0o077 } else { 0o022 }) == 0,
+            "unsafe backend identity file permissions"
+        );
+    }
+    let mut bytes = Vec::new();
+    file.take(maximum + 1).read_to_end(&mut bytes)?;
+    ensure!(
+        bytes.len() as u64 <= maximum,
+        "backend identity exceeds bound"
+    );
+    Ok(bytes)
+}
+
 impl SynapClient {
     pub fn new(config: &SynapcoresConfig) -> Result<Self> {
         let mut builder = reqwest::Client::builder()
@@ -444,27 +482,26 @@ impl SynapClient {
                 || (endpoint.scheme() == "http" && (config.socket.is_some() || loopback)),
             "plain HTTP requires a literal loopback address or Unix socket"
         );
+        if let Some(path) = &config.ca_file {
+            ensure!(
+                endpoint.scheme() == "https" && config.socket.is_none(),
+                "a private CA requires an HTTPS backend"
+            );
+            let certificate =
+                reqwest::Certificate::from_pem(&read_backend_identity(path, 65536, false)?)
+                    .context("invalid backend CA certificate")?;
+            builder = builder
+                .tls_built_in_root_certs(false)
+                .add_root_certificate(certificate);
+        }
         endpoint.set_path("/v1/query/execute");
         let token = match &config.token_file {
             Some(path) => {
-                let metadata = fs::symlink_metadata(path)?;
+                let token = String::from_utf8(read_backend_identity(path, 8192, true)?)?
+                    .trim()
+                    .to_owned();
                 ensure!(
-                    !metadata.file_type().is_symlink()
-                        && metadata.is_file()
-                        && metadata.len() <= 8192,
-                    "invalid token file"
-                );
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::PermissionsExt;
-                    ensure!(
-                        metadata.permissions().mode() & 0o077 == 0,
-                        "token file must be readable only by its owner"
-                    );
-                }
-                let token = fs::read_to_string(path)?.trim().to_owned();
-                ensure!(
-                    !token.is_empty() && !token.chars().any(char::is_control),
+                    !token.is_empty() && !token.chars().any(char::is_whitespace),
                     "empty/invalid bearer token"
                 );
                 Some(token)
@@ -552,6 +589,32 @@ impl SynapClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
+    #[test]
+    fn backend_identity_reads_refuse_symlinks_hardlinks_and_shared_secrets() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let dir = temporary("identity");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("token");
+        std::fs::write(&path, b"synthetic-token").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        assert_eq!(
+            read_backend_identity(&path, 8192, true).unwrap(),
+            b"synthetic-token"
+        );
+        let link = dir.join("symlink");
+        symlink(&path, &link).unwrap();
+        assert!(read_backend_identity(&link, 8192, true).is_err());
+        let hard = dir.join("hardlink");
+        std::fs::hard_link(&path, &hard).unwrap();
+        assert!(read_backend_identity(&path, 8192, true).is_err());
+        std::fs::remove_file(hard).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(read_backend_identity(&path, 8192, true).is_err());
+        assert!(read_backend_identity(&path, 8192, false).is_ok());
+        assert!(read_backend_identity(&path, 3, false).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
     fn temporary(name: &str) -> PathBuf {
         PathBuf::from("/tmp").join(format!(
             "sentinel-store-{name}-{}-{}",
@@ -580,6 +643,53 @@ mod tests {
             .replace("192.0.2.1", "192.0.2.2");
         fs::write(&path, altered).unwrap();
         assert!(verify(&path).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn floating_point_verdicts_survive_audit_verification_and_restart() {
+        let dir = temporary("verdict-floats");
+        let mut audit = AuditLog::open(&dir, 65536).unwrap();
+        let mut written = Vec::new();
+        // json! serializes f32 through Value's f64 number representation.
+        // Its exact decimal must parse back to the same f64 before rehashing.
+        for confidence in [0.52f32, 0.85f32, 0.98f32, 0.97f32, 0.91f32, 0.4f32, 0.78f32] {
+            let entry = audit.append(json!({"type":"triage","verdict":{
+                    "verdict":"suspicious","confidence":confidence,"category":"scan",
+                    "recommend":"notify","ttl_secs":null,"rationale":"Synthetic fractional confidence regression"
+                }})).unwrap();
+            written.push(entry);
+        }
+        // Outbox replay must preserve the same payload that the journal hashed.
+        let replayed = audit.pending_batch(7).unwrap();
+        assert_eq!(replayed.len(), written.len());
+        for (original, replay) in written.iter().zip(&replayed) {
+            assert_eq!(original.payload, replay.payload);
+            assert_eq!(original.id, replay.id);
+            assert_eq!(
+                hash(
+                    replay.seq,
+                    replay.ts_ms,
+                    &replay.previous_hash,
+                    &replay.payload
+                )
+                .unwrap(),
+                replay.hash
+            );
+        }
+        let expected_head = audit.summary().head.clone();
+        let path = dir.join("audit.jsonl");
+        let verification = verify(&path);
+        assert!(
+            verification.is_ok(),
+            "freshly written fractional verdicts must verify: {verification:?}"
+        );
+        assert_eq!(verification.unwrap().head, expected_head);
+        drop(audit);
+        let reopened = AuditLog::open(&dir, 65536).unwrap();
+        assert_eq!(reopened.summary().records, 7);
+        assert_eq!(reopened.summary().head, expected_head);
+        drop(reopened);
         fs::remove_dir_all(dir).unwrap();
     }
 

@@ -179,7 +179,7 @@ class Suite:
     def finish(self, interrupted=False):
         # An interruption or runner exception must not make unexecuted checks
         # disappear from the report.
-        expected = ["build", "rustfmt", "clippy", "rust_tests", "binaries", "local", "overload", "onboarding", "fleet", "triage_policy", "flood", "native_triage", "live_feeds", "linux_netns", "linux_signed_feeds"]
+        expected = ["build", "rustfmt", "clippy", "rust_tests", "ai_evaluator_tests", "binaries", "local", "overload", "onboarding", "fleet", "triage_policy", "flood", "native_triage", "live_feeds", "linux_netns", "linux_signed_feeds"]
         for name in expected:
             if name not in self.results:
                 self.skip(name, "not reached after runner interruption or failure")
@@ -238,6 +238,7 @@ def main():
         else:
             for name in ["rustfmt", "clippy", "rust_tests"]:
                 suite.skip(name, "not selected; add --rust-checks")
+        suite.run("ai_evaluator_tests", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_ai_evaluation.py", "-v"])
         suite.binaries()
         prerequisites = ["binaries"] + ([] if args.skip_build else ["build"])
         python = sys.executable
