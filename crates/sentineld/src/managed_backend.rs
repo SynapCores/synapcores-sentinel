@@ -497,6 +497,15 @@ fn engine_command(engine: &Path, env: &BTreeMap<String, String>) -> Result<Comma
         command.env_remove("LD_LIBRARY_PATH");
         command.env_remove("LD_PRELOAD");
         if libraries.is_dir() {
+            use std::os::unix::ffi::OsStrExt;
+            ensure!(
+                !libraries
+                    .as_os_str()
+                    .as_bytes()
+                    .iter()
+                    .any(|byte| matches!(*byte, b':' | b';' | b'$')),
+                "managed Linux library path must not contain loader separators or tokens (: ; $)"
+            );
             command.env("LD_LIBRARY_PATH", &libraries);
         }
     }
@@ -1005,6 +1014,25 @@ impl Drop for ManagedBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn runtime_paths_cannot_inject_loader_entries_or_expansion_tokens() {
+        use std::os::unix::fs::PermissionsExt;
+        let temporary = tempfile::tempdir().unwrap();
+        for name in ["runtime:other", "runtime;other", "runtime$ORIGIN"] {
+            let runtime = temporary.path().join(name);
+            private_directory(&runtime).unwrap();
+            private_directory(&runtime.join("lib")).unwrap();
+            let engine = runtime.join("synapcores");
+            fs::write(&engine, b"#!/bin/sh\nexit 0\n").unwrap();
+            fs::set_permissions(&engine, fs::Permissions::from_mode(0o700)).unwrap();
+            let error = engine_command(&engine, &BTreeMap::new())
+                .err()
+                .expect("loader path syntax must be refused before execution");
+            assert!(error.to_string().contains("loader separators or tokens"));
+        }
+    }
 
     #[cfg(target_os = "linux")]
     #[tokio::test]

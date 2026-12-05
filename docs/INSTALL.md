@@ -75,6 +75,8 @@ On Linux, the pinned engine needs its bundled FFmpeg and ONNX libraries in
 the sibling `lib/` directory. Sentinel sets that private library directory for
 the engine's version check and owned process. Do not copy just `synapcores`
 out of its archive or configure a global library-search override.
+Linux runtime paths must not contain `:`, `;` or `$`, which the loader interprets
+as search-list separators or expansion tokens.
 
 For the supplied service, place the key in a protected path accessible to
 `sentineld`, such as `/etc/sentineld/openai.key`, owned by that account with mode
