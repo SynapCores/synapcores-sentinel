@@ -28,13 +28,16 @@ SynapCores is the self-hosted AI engine; Sentinel is the first product built on 
 ## Quick start
 
 Download the package for your system from the
-[latest release](https://github.com/SynapCores/synapcores-sentinel/releases/latest):
+[Sentinel download page](https://synapcores.com/sentinel):
 
 | System | Package |
 | --- | --- |
 | Linux, Intel/AMD x86-64 | `sentineld-<version>-linux-x86_64.tar.gz` |
 | Linux, ARM64 | `sentineld-<version>-linux-aarch64.tar.gz` |
-| macOS, Apple Silicon | `sentineld-<version>-macos-arm64.tar.gz` |
+
+The 0.3.0 launch downloads target Linux. The older 0.2.0 macOS package is
+historical and does not include the new managed AI setup. Current source builds
+on macOS support monitoring and reports; firewall enforcement requires Linux.
 
 Verify the checksum, unpack and run:
 

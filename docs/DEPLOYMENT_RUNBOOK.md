@@ -1,12 +1,12 @@
 # Deploy SynapCores Sentinel to protect a Linux server
 
-Use the ready-to-run package for your server. The release covers Linux on
-Intel/AMD x86-64 and ARM64/aarch64, plus macOS on Apple Silicon. Supported
+Clone or download from [synapcores.com/sentinel](https://synapcores.com/sentinel).
+Use the ready-to-run 0.3.0 package for Linux on Intel/AMD x86-64 or ARM64/aarch64. Supported
 customers do not need Rust or a compiler. Linux packages target the Ubuntu22.04 /
 glibc2.35 baseline; each archive includes exact binary requirements and validation.
 
 This guide configures continuous protection on a Linux system with systemd.
-The macOS package can run discovery, sensors, decoys and reports; the implemented
+The separate, earlier macOS package can run discovery, sensors, decoys and reports; the implemented
 nftables blocking backend requires Linux. Distribution service names and log
 permissions can differ. The first-run scan reports unreadable checks explicitly.
 
@@ -18,7 +18,7 @@ permissions can differ. The first-run scan reports unreadable checks explicitly.
 | Known exploit-path probes in the trusted NGINX log | Reach the blocking score and cut off subsequent source traffic. The triggering request may already have reached the application. |
 | Credential stuffing across ten usernames | Reach the blocking score for verified sources. |
 | Five login failures on an HTTP decoy | Reach the blocking score from the actual connected peer. |
-| Thirty HTTP error requests in30seconds | Scan review with score80; baseline blocking score is100. |
+| Thirty distinct normalized paths returning 400/403/404/405 in 30 seconds | Scan review with score 80; baseline blocking score is 100. Repeating one failing path does not count as thirty paths. |
 | An IP in a configured active threat feed | Timed Linux feed block, subject to local protected ranges and coverage limits. |
 
 Allowlisted and loopback sources are protected. Shared-source rate limiting is
@@ -35,14 +35,14 @@ uname -s
 uname -m
 ```
 
-Choose `sentineld-0.2.0-linux-x86_64.tar.gz` for Intel/AMD x86-64, or
-`sentineld-0.2.0-linux-aarch64.tar.gz` for ARM64. Download the archive and its
+Choose `sentineld-0.3.0-linux-x86_64.tar.gz` for Intel/AMD x86-64, or
+`sentineld-0.3.0-linux-aarch64.tar.gz` for ARM64. Download the archive and its
 matching `.tar.gz.sha256` file. For example, with the x86-64 pair in one directory:
 
 ```sh
-sha256sum --check sentineld-0.2.0-linux-x86_64.tar.gz.sha256
-tar -xzf sentineld-0.2.0-linux-x86_64.tar.gz
-cd sentineld-0.2.0-linux-x86_64
+sha256sum --check sentineld-0.3.0-linux-x86_64.tar.gz.sha256
+tar -xzf sentineld-0.3.0-linux-x86_64.tar.gz
+cd sentineld-0.3.0-linux-x86_64
 ```
 
 Confirm the selected archive reports `OK` before extracting. Substitute the
@@ -395,10 +395,68 @@ transitioning from a previous dry-run feed fetch or adding other sources.
 
 ### SynapCores triage
 
-Connect an authenticated engine and an already-installed model when you need
-classification of ambiguous activity. Put its credential in an owner-only file
-readable by the service account; do not place the credential value in a shell
-command, configuration example, report, or video:
+For a new interactive profile, `sentineld` offers managed SynapCores and OpenAI
+setup. An unattended foreground launch uses
+`sentineld --no-prompt --ai-key-file /private/openai.key`. The file contains one
+raw key and must be a regular, single-link file owned by the daemon's effective
+account with mode `0600` or stricter. Cloud triage sends bounded incident evidence
+to the operator's paid provider account. No local model download is needed for
+the managed OpenAI profile.
+
+For the installed service, provision the key with your secret-management workflow
+at `/etc/sentineld/openai.key`, owned by `sentineld`, mode `0600`. A key stored in
+an administrator's home is hidden by the supplied service's `ProtectHome`
+setting. Merge the following tables into the existing root-controlled profile;
+replace existing tables rather than appending duplicate TOML headers:
+
+```toml
+[managed_backend]
+enabled = true
+api_key_file = "/etc/sentineld/openai.key"
+provider = "openai"
+model = "gpt-6.2-astra"
+download_if_missing = true
+
+[triage]
+enabled = true
+persona = "sentinel_triage"
+model = "gpt-6.2-astra"
+auto_block = false
+review_blocked = true
+benign_sample_every = 1000
+max_attempts = 2
+timeout_secs = 120
+```
+
+Restart the daemon after validating the profile. The managed backend downloads
+the pinned, checksum-verified SynapCores 2.5.1-ce portable runtime when absent,
+starts its own private authenticated TLS instance, and retains data and
+credentials under `/var/lib/sentineld/managed-synapcores`. Preserve that private
+state through restarts. Do not replace the derived `[synapcores]` endpoint with
+an unrelated manual connection. The engine has separate Community Edition terms
+and runtime requirements.
+
+An optional `managed_backend.engine_bin` must be an absolute path to an already
+trusted executable owned by `sentineld`; its sibling `lib/` files must also be
+owned by that account and not writable by other users. Preserve the complete
+portable runtime layout. A root-owned shared engine binary is not a valid owned
+managed runtime for this service. Use an existing authenticated engine if the
+daemon should not own the process.
+
+The dashboard's AI analysis section distinguishes pending setup, unavailable
+service and actual typed verdicts. It shows provider/model, explanation,
+model-reported confidence and separate policy/enforcement outcomes. Managed
+cloud usage is capped at 100 actual upstream requests per UTC day and 2048
+generated tokens per request; these limits do not guarantee a dollar amount.
+AI is advisory by default, and local deterministic detection keeps running
+through provider failures. See [qualification and remaining errors](AI_QUALIFICATION.md)
+before considering any model-driven action.
+
+For an existing authenticated SynapCores engine with an already-installed model,
+use the separate manual configuration below instead of `[managed_backend]`.
+Disable managed mode when changing to this path. Put its credential in an
+owner-only file readable by the service account; never put the credential value
+in a shell command, configuration example, report or video:
 
 ```toml
 [synapcores]
@@ -454,12 +512,11 @@ sudo sentinelctl lockdown rollback \
 The uppercase IDs above must be replaced by the actual reviewed values. This
 runbook does not approve a plan or execute a hardening transaction.
 
-## Full configuration reference
+## Configuration details
 
-The main video follows the protection path. The companion
-`media/production/configuration-reference.html` and JSON explain all **178**
-runtime, explicit command-line, generated help/version and environment entries.
-The original longer configuration walkthrough can remain an optional appendix;
-it is no longer the main deployment narrative. The operator workflow here was
-checked against the current Rust configuration types, CLI arguments, supplied
-service units, sensor parsers, policy rules and enforcer authority checks.
+Use the supplied `config/sentineld.toml`, each program's `--help`, and the
+current feature guides for accepted settings. [Automatic triage](TRIAGE.md) and
+the [SynapCores integration](SYNAPCORES.md) explain the new managed AI settings.
+The older video configuration catalog predates these additions and is not an
+exhaustive reference for 0.3.0. The deployment workflow here follows the current
+configuration types, service units, sensor parsers and enforcer authority checks.
