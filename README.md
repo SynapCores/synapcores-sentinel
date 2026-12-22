@@ -268,3 +268,110 @@ Contributors: the validation suites are described in
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
+
+## Post-quantum inventory (v0.4 preview, source builds)
+
+Run these read-only commands from the repository after building the CLI.
+Each prints JSON to standard output. No daemon or network connection is needed.
+
+```sh
+cargo build --locked -p sentinelctl
+target/debug/sentinelctl pqc standards
+target/debug/sentinelctl pqc inventory --config /etc/ssh/sshd_config
+target/debug/sentinelctl pqc assess --config /etc/nginx/nginx.conf
+target/debug/sentinelctl pqc assess --algorithm ML-KEM-768 --algorithm ssh-ed25519
+```
+
+Repeat or combine `--config` and `--algorithm`. With no flags, inventory and
+assessment read only `/etc/ssh/sshd_config`. Supply trusted regular files up to
+256 KiB each, with at most 4096 declarations per file. Input errors exit nonzero.
+A successful exit means the report was generated. Check each source's count
+and the findings, including unknowns. An empty inventory returns `no_evidence`.
+
+The parser reads single-line OpenSSH KexAlgorithms, HostKeyAlgorithms,
+PubkeyAcceptedAlgorithms and CASignatureAlgorithms lists and Nginx
+ssl_ecdh_curve lists. It skips removal lists and records file and line
+for positive declarations. Supply included files explicitly. Defaults,
+inheritance, conditions, overrides and negotiated sessions are unresolved.
+
+The bundled registry links to NIST FIPS 203, 204 and 205. A parameter match
+identifies a name only. For hybrids the standard refers only to the recognized
+component. Review purpose mismatches, classical migration needs, hybrid profiles
+and unknown identifiers separately. Reports do not establish implementation
+correctness, module validation or FIPS compliance.
+
+### Quantum readiness
+
+```sh
+target/debug/sentinelctl pqc inventory --discover
+target/debug/sentinelctl pqc assess --discover
+target/debug/sentinelctl pqc readiness
+target/debug/sentinelctl pqc readiness --algorithm X25519MLKEM768 --algorithm X25519
+```
+
+Readiness defaults to discovery when no inputs are given. Add `--discover`
+to combine discovery with explicit inputs. Discovery checks common files
+under /etc for OpenSSH clients and servers, Nginx, Apache, OpenVPN and
+OpenSSL, plus selected .conf directories. It recognizes Groups, Curves,
+SignatureAlgorithms, ClientSignatureAlgorithms, Nginx ssl_conf_command,
+Apache SSLOpenSSLConfCmd and OpenVPN tls-groups. It reads up to 128 entries
+per directory, 64 candidate files and 8192 declarations. Missing defaults
+are skipped. Inspect source statuses and discovery_truncated for incomplete
+scans. Symlink files are unsupported. Explicit file errors stop the command.
+
+Sentinel's declarations-v1 model counts each distinct source, directive
+and algorithm once, normalizing case and standard parameter aliases.
+A matching NIST parameter earns 100 points, a hybrid with a recognized
+ML-KEM component earns 50, and all other declarations earn zero, including
+purpose mismatches. The score is the average rounded down. Unknowns count
+in the denominator. Without recognized evidence the score is null.
+Recognized percentage measures identifier coverage within the collected
+declarations. Neither percentage measures host coverage or security strength.
+These weights are a Sentinel heuristic, independent of NIST validation.
+
+With discovery enabled, sentineld refreshes the dashboard at startup and
+on the discovery rescan schedule. The Quantum readiness section and
+`/api/report` under `components.pqc` show the latest local scan.
+Only the first 32 findings are published, with unknown names masked.
+The score includes all collected declarations. Audit-only replay has no
+live scan. Use the local CLI for the full inventory.
+
+### Certificates, providers and runtime TLS
+
+```sh
+target/debug/sentinelctl pqc inventory --cert public-chain.pem --providers
+target/debug/sentinelctl pqc assess --discover --cert server.der
+target/debug/sentinelctl pqc cbom --discover > sentinel.cdx.json
+target/debug/sentinelctl pqc cbom --discover --report reports/activity.json > fleet.cdx.json
+```
+
+Inventory, assessment and CBOM discovery check common system trust bundles
+and the distribution's example certificate. The daemon also checks configured
+fleet certificate and CA files when fleet and discovery are enabled.
+Use repeated `--cert` arguments for other public chains, including fleet
+files when exporting from the CLI. Each regular file may contain one DER
+certificate or up to 512 PEM certificates within 2 MiB. Supply certificate-only
+files. The inventory includes subject, issuer, SHA-256 fingerprint, validity
+dates and public key and signature identifiers. Time validity alone says
+nothing about trust, hostname verification or revocation. Trust anchors can
+be present without any service using them.
+
+Provider discovery runs `/usr/bin/openssl list -providers` with a clean
+environment and a five-second timeout via /usr/bin/timeout on Linux.
+Results describe that CLI process. Other applications can load different
+providers. Review provider_unavailable and certificate_errors for gaps.
+
+A fleet hub records its most recent completed mTLS handshake with a registered
+peer. The report refresh publishes protocol, cipher suite, key exchange group
+when available, provider and observation time under components.fleet_tls.
+There is no active probing or storage of session keys. The latest sample
+resets at restart. The dashboard displays this sample and summarizes
+certificate dates and providers. The readiness calculation still uses only
+declarations.
+
+`pqc cbom` emits CycloneDX 1.6 JSON. Without inputs it enables discovery.
+Add `--discover` explicitly when combining automatic inputs with files.
+`--report` imports only the TLS observation from a trusted Sentinel JSON
+snapshot (16 MiB maximum). It fails if no observation exists. Check the
+timestamp and provenance before relying on an imported sample. Keep
+exports private because they may contain local paths and certificate names.

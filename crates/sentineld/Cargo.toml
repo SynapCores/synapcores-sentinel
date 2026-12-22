@@ -39,6 +39,7 @@ sentinel-triage = { path = "../sentinel-triage" }
 sentinel-fleet = { path = "../sentinel-fleet" }
 sentinel-discovery = { path = "../sentinel-discovery" }
 sentinel-report = { path = "../sentinel-report" }
+sentinel-pqc = { path = "../sentinel-pqc" }
 
 [dev-dependencies]
 tempfile.workspace = true

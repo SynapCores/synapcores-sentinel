@@ -23,3 +23,8 @@ sentinel-fleet = { path = "../sentinel-fleet" }
 sentinel-discovery = { path = "../sentinel-discovery" }
 sentinel-report = { path = "../sentinel-report" }
 sentineld = { path = "../sentineld" }
+sentinel-pqc = { path = "../sentinel-pqc" }
+
+[dev-dependencies]
+tempfile.workspace = true
+rcgen = "0.13"

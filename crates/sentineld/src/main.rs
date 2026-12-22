@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod pqc;
 use anyhow::{ensure, Context, Result};
 use clap::Parser;
 use sentinel_core::{canonical_ip, unix_ms, ActionKind, Config, Event, FleetRole, Mode};
@@ -509,6 +510,14 @@ async fn main() -> Result<()> {
     } else {
         sentineld::dispositions::Dispositions::new(1, config.triage.max_incident_age_secs)
     };
+    let fleet_certs: Vec<_> = [config.fleet.cert_file.clone(), config.fleet.ca_file.clone()]
+        .into_iter()
+        .flatten()
+        .filter(|_| config.fleet.enabled)
+        .collect();
+    if config.discovery.enabled {
+        pqc::refresh(&reporter, &fleet_certs).await;
+    }
     reporter.set_component("configuration",json!({"path":boot.config_path,"mode":config.mode,"triage":if config.triage.enabled{"enabled"}else{"disabled: configure an authenticated SynapCores backend"},"fleet":if config.fleet.enabled{"enabled"}else{"standalone: enroll with sentinelctl fleet init"}}))?;
     if let Some(first) = &boot.discovery {
         reporter.set_environment(json!({"scan":first.report,"lockdown":first.plan}))?;
@@ -565,6 +574,7 @@ async fn main() -> Result<()> {
     } else {
         None
     };
+    let tls_evidence = hub.as_ref().map(|h| h.tls_evidence());
     let hub_handle = hub.as_ref().map(|hub| hub.handle());
     let fleet_stats = Arc::new(sentinel_fleet::FleetStats::default());
     let writer_log = audit.clone();
@@ -761,6 +771,9 @@ async fn main() -> Result<()> {
                 monitor.set_component("triage", snapshot)?;
             }
             monitor.set_component("fleet_agent", fleet_monitor.snapshot())?;
+            if let Some(tls) = &tls_evidence {
+                monitor.set_component("fleet_tls", tls.borrow().clone())?;
+            }
             if let Some(hub) = &hub_handle {
                 let mut snapshot = serde_json::to_value(hub.snapshot()?)?;
                 let total = snapshot["hosts"].as_array().map_or(0, Vec::len);
@@ -795,9 +808,11 @@ async fn main() -> Result<()> {
     if config.discovery.enabled {
         let state = config.state_dir.clone();
         let period = config.discovery.rescan_secs;
+        let pqc_reporter = reporter.clone();
         let tx = component_tx.clone();
         let cancel = shutdown.clone();
         tasks.spawn(async move{loop {tokio::select!{_=cancel.cancelled()=>return Ok(()),_=tokio::time::sleep(Duration::from_secs(period))=>{}}
+            pqc::refresh(&pqc_reporter,&fleet_certs).await;
             match sentinel_discovery::load_or_scan(&sentinel_discovery::ScanOptions{state_dir:state.clone(),..Default::default()}).await {
                 Ok(first)=>{let _=tx.try_send(json!({"type":"environment_scan","environment":{"scan":first.report,"lockdown":first.plan},"changed":first.changed}));}
                 Err(e)=>{let _=tx.try_send(json!({"type":"component_error","component":"discovery","error":e.to_string()}));}
