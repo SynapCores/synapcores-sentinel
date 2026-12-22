@@ -2,6 +2,7 @@
 //! Bounded read-only reporting. Every displayed string is escaped; payloads,
 //! credentials, usernames and headers are never rendered. Model explanations
 //! are projected only from validated verdicts, redacted and escaped as text.
+mod pqc;
 use anyhow::{ensure, Context, Result};
 use sentinel_core::{unix_ms, Verdict};
 use sentinel_store::{AuditEntry, MAX_RECORD_BYTES};
@@ -834,15 +835,20 @@ pub fn render_html(snapshot: &Value) -> String {
         escape_html(&serde_json::to_string_pretty(&snapshot["components"]).unwrap_or_default());
     let sources =
         escape_html(&serde_json::to_string_pretty(&snapshot["top_sources"]).unwrap_or_default());
+    let pqc = pqc::render(
+        &snapshot["components"]["pqc"],
+        &snapshot["components"]["fleet_tls"],
+    );
     let ai = render_ai(&snapshot["ai"]);
     format!(
         r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="{CSP}"><meta http-equiv="refresh" content="15"><title>SynapCores Sentinel | Activity</title><style>{REPORT_CSS}</style></head><body><main id="overview">
 <header class="masthead"><a class="brand-logo" href="#overview" aria-label="SynapCores Sentinel overview"><img src="{LOGO_DATA_URL}" alt="SynapCores logo" width="100" height="134"></a><div class="brand-copy"><p class="eyebrow">SynapCores · Security operations</p><h1>SynapCores <span>Sentinel</span></h1><p class="tagline">Know your environment. Observe the signals. Respond with evidence.</p></div><div class="console-meta"><strong>LOCAL CONSOLE</strong><small>Read only · refreshes every 15s</small></div></header>
-<nav class="navigation" aria-label="Report sections"><a href="#overview">Overview</a><a href="#sensors">Sensors</a><a href="#ai">AI analysis</a><a href="#activity">Activity</a><a href="#environment">Environment</a><a href="/api/report">JSON report</a></nav>
+<nav class="navigation" aria-label="Report sections"><a href="#overview">Overview</a><a href="#sensors">Sensors</a><a href="#ai">AI analysis</a><a href="#pqc">Quantum readiness</a><a href="#activity">Activity</a><a href="#environment">Environment</a><a href="/api/report">JSON report</a></nav>
 <div class="mode-banner"><strong>{mode_label}</strong><span>Read only · refreshes every 15 seconds</span></div>
 <div class="cards" aria-label="Activity summary"><div class="card">Observed events<strong>{events}</strong><small>Across registered sensors</small></div><div class="card">Applied blocks<strong>{applied}</strong><small>Confirmed enforcement</small></div><div class="card">Enforcement failures<strong>{failed}</strong><small>Responses requiring attention</small></div><div class="card">Triaged incidents<strong>{triaged}</strong><small>Model results recorded</small></div><div class="card">Feed updates<strong>{feeds}</strong><small>Intelligence refresh activity</small></div><div class="card">Audit losses<strong>{audit_losses}</strong><small>Evidence loss accounting</small></div></div>
 <section id="sensors" aria-labelledby="sensors-title"><div class="section-heading"><h2 id="sensors-title">Sensors</h2><p>Health and activity from each observation source</p></div><div class="scroll"><table><thead><tr><th>Sensor</th><th>State</th><th>Events</th><th>Errors</th><th>Last seen (Unix ms)</th></tr></thead><tbody>{sensors}</tbody></table></div></section>
 {ai}
+{pqc}
 <section id="activity" aria-labelledby="activity-title"><div class="section-heading"><h2 id="activity-title">Recent activity</h2><p>Observations, policy proposals and response results</p></div><div class="scroll"><table><thead><tr><th>Time (Unix ms)</th><th>Type</th><th>Sensor</th><th>Source</th><th>Score</th><th>Proposed action</th><th>Rules</th></tr></thead><tbody>{rows}</tbody></table></div></section>
 <div class="section-heading"><h2>Operational detail</h2><p>Use browser Find to search this report</p></div><details><summary>Component health, feeds, fleet and triage</summary><pre>{components}</pre></details><details id="environment"><summary>Environment scan and lockdown proposal</summary><pre>{environment}</pre></details><details><summary>Top observed sources</summary><pre>{sources}</pre></details>
 <footer class="footer"><strong>SynapCores Sentinel</strong><p>Proposals do not establish successful enforcement; applied counts come only from enforcement results. IP addresses describe observed network sources, not personal identity. Raw credentials and payloads are excluded. Use an authenticated tunnel or gateway for remote access.</p></footer></main></body></html>"##,

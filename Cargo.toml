@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+  "crates/sentinel-pqc",
   "crates/sentinel-core", "crates/sentinel-detect", "crates/sentinel-sensors",
   "crates/sentinel-honeypot", "crates/sentinel-store", "crates/sentinel-enforce",
   "crates/sentineld", "crates/sentinelctl",

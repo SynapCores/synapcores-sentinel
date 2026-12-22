@@ -56,8 +56,14 @@ pub struct BoundHub {
     acceptor: TlsAcceptor,
     config: FleetConfig,
     handle: HubHandle,
+    tls: tokio::sync::watch::Sender<Value>,
 }
 impl BoundHub {
+    /// Last successful handshake with a pinned peer, without peer identity or session secrets.
+    pub fn tls_evidence(&self) -> tokio::sync::watch::Receiver<Value> {
+        self.tls.subscribe()
+    }
+
     pub fn local_addr(&self) -> Result<SocketAddr> {
         Ok(self.listener.local_addr()?)
     }
@@ -82,11 +88,19 @@ impl BoundHub {
                 Some(_)=sessions.join_next(),if !sessions.is_empty()=>{},
                 accepted=self.listener.accept()=>{
                     let(socket,_)=accepted?;let Ok(permit)=limit.clone().try_acquire_owned()else{continue;};
-                    let acceptor=self.acceptor.clone();let peers=peers.clone();let state=self.handle.clone();let max=self.config.max_body_bytes;
+                    let tls=self.tls.clone();let acceptor=self.acceptor.clone();let peers=peers.clone();let state=self.handle.clone();let max=self.config.max_body_bytes;
                     sessions.spawn(async move{let _permit=permit;let outcome=tokio::time::timeout(Duration::from_secs(10),async{
                         let mut stream=acceptor.accept(socket).await?;
                         let cert=stream.get_ref().1.peer_certificates().and_then(|c|c.first()).context("fleet peer certificate absent")?;
                         let pin=hex::encode(Sha256::digest(cert.as_ref()));let peer=peers.get(&pin).context("unregistered fleet certificate")?;
+                        let session=stream.get_ref().1;
+                        tls.send_replace(json!({
+                            "observed_ms":unix_ms(),
+                            "protocol":session.protocol_version().map(|v|format!("{v:?}")),
+                            "cipher_suite":session.negotiated_cipher_suite().map(|s|format!("{:?}",s.suite())),
+                            "group":session.negotiated_key_exchange_group().map(|g|format!("{:?}",g.name())),
+                            "provider":"rustls/ring"
+                        }));
                         serve_request(&mut stream,peer,state,max).await
                     }).await;
                     if !matches!(outcome,Ok(Ok(()))){tracing::debug!("fleet connection refused or timed out");}
@@ -135,6 +149,7 @@ pub async fn bind_hub(config: &FleetConfig, state_dir: &Path) -> Result<BoundHub
     let handle = journal::open(config, state_dir)?;
     let listener = TcpListener::bind(config.bind).await?;
     Ok(BoundHub {
+        tls: tokio::sync::watch::channel(Value::Null).0,
         listener,
         acceptor: TlsAcceptor::from(Arc::new(server)),
         config: config.clone(),

@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod pqc;
 use anyhow::{ensure, Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
 use sentinel_core::{ActionKind, Config, Mode, ParserKind, Verdict};
@@ -24,6 +25,9 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Inspect post-quantum standards and local algorithm declarations (JSON).
+    #[command(subcommand)]
+    Pqc(pqc::Command),
     /// Discover this host and create a private ready-to-run configuration.
     Setup {
         #[arg(long)]
@@ -254,6 +258,7 @@ fn mine(path: &Path) -> Result<Value> {
 #[tokio::main]
 async fn main() -> Result<()> {
     match Args::parse().command {
+        Command::Pqc(command) => pqc::run(command)?,
         Command::Setup {
             state_dir,
             no_prompt,

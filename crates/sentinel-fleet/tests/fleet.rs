@@ -68,6 +68,8 @@ async fn wait(mut predicate: impl FnMut() -> bool) {
 async fn mtls_roles_identity_and_original_hash_chains_are_enforced() -> Result<()> {
     let fixture = Fixture::new()?;
     let hub = bind_hub(&fixture.hub, &fixture.state).await?;
+    let tls = hub.tls_evidence();
+    assert!(tls.borrow().is_null());
     let handle = hub.handle();
     let url = format!("https://{}", hub.local_addr()?);
     let cancel = CancellationToken::new();
@@ -91,6 +93,9 @@ async fn mtls_roles_identity_and_original_hash_chains_are_enforced() -> Result<(
             .seq,
         1
     );
+    for key in ["protocol", "cipher_suite", "group"] {
+        assert!(tls.borrow()[key].is_string(), "{key}");
+    }
     assert!(agent
         .write_records("agent-b", std::slice::from_ref(&entry))
         .await
