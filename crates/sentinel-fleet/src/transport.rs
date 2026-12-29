@@ -53,6 +53,19 @@ impl FleetStats {
     }
 }
 
+#[derive(Default)]
+struct Rates(HashMap<String, (u64, u32)>);
+impl Rates {
+    fn observe(&mut self, id: &str, ms: u64) -> u32 {
+        let minute = ms / 60000;
+        let bucket = self.0.entry(id.into()).or_default();
+        if bucket.0 != minute {
+            *bucket = (minute, 0);
+        }
+        bucket.1 = bucket.1.saturating_add(1);
+        bucket.1
+    }
+}
 pub struct BoundHub {
     active: Option<Arc<Active>>,
     state_dir: PathBuf,
@@ -79,6 +92,7 @@ impl BoundHub {
     pub async fn run(self, shutdown: CancellationToken) -> Result<()> {
         let limit = Arc::new(Semaphore::new(32));
         let mut sessions = JoinSet::new();
+        let rates = Arc::new(std::sync::Mutex::new(Rates::default()));
         let peers = Arc::new(pins(&self.config)?);
         let config = Arc::new(self.config.clone());
         let mut active = self.active;
@@ -116,7 +130,7 @@ impl BoundHub {
                 }
                 accepted=self.listener.accept()=>{
                     let(socket,_)=accepted?;let Ok(permit)=limit.clone().try_acquire_owned()else{continue;};
-                    let evidence=self.evidence.clone();let active=active.clone();let policy=active.as_ref().map_or(&self.config,|a|&a.effective).pqc.clone();let tls=self.tls.clone();let server_pin=fingerprint.clone();let acceptor=acceptor.clone();let peers=peers.clone();let config=config.clone();let state=self.handle.clone();let max=self.config.max_body_bytes;
+                    let rates=rates.clone();let evidence=self.evidence.clone();let active=active.clone();let policy=active.as_ref().map_or(&self.config,|a|&a.effective).pqc.clone();let tls=self.tls.clone();let server_pin=fingerprint.clone();let acceptor=acceptor.clone();let peers=peers.clone();let config=config.clone();let state=self.handle.clone();let max=self.config.max_body_bytes;
                     sessions.spawn(async move{let _permit=permit;let outcome=tokio::time::timeout(Duration::from_secs(10),async{
                         let mut stream=acceptor.accept(socket).await.inspect_err(|error|{
                             tracing::warn!(%error,"fleet TLS handshake refused");
@@ -141,9 +155,13 @@ impl BoundHub {
                         if !hybrid {tracing::warn!(host=%peer.host_id,"pq_downgrade");}
                         if policy.compat_mode {tracing::warn!(host=%peer.host_id,"fleet compatibility policy active");}
                         let target_kex=active.as_ref().and_then(|a|group.as_deref().map(|g|a.kex_matches(g,peer.role==FleetPeerRole::Agent)));
-                        let policy_restricted=active.as_ref().is_some_and(|a|a.mode==policy::Mode::Enforce) && target_kex!=Some(true);
-                        if policy_restricted{tracing::warn!(host=%peer.host_id,"outside signed KEX policy; limiting access to policy retrieval");}
+                        let count=rates.lock().map_err(|_|anyhow::anyhow!("rate counter poisoned"))?.observe(&peer.host_id,unix_ms());
+                        let limit=active.as_ref().and_then(|a|a.max_handshakes_per_minute);
+                        let anomaly=count>limit.unwrap_or(240);
+                        let policy_restricted=active.as_ref().is_some_and(|a|a.mode==policy::Mode::Enforce) && (target_kex!=Some(true) || (peer.role==FleetPeerRole::Agent && limit.is_some() && anomaly));
+                        if policy_restricted{tracing::warn!(host=%peer.host_id,"outside signed transport policy; limiting access to policy retrieval");}
                         let sample=json!({
+                            "handshakes_this_minute":count,"handshake_anomaly":anomaly,
                             "policy_restricted":policy_restricted,
                             "target_kex_match":target_kex,
                             "schema_version":2,"host":peer.host_id,"certificate_sha256":pin,"hub_certificate_sha256":server_pin,"method":"negotiated",
@@ -166,7 +184,11 @@ impl BoundHub {
                             let refusals=v["refusals"].clone();
                             let last=v["last_refused_ms"].clone();
                             let downgrades=v["downgrades"].as_u64().unwrap_or(0)+u64::from(!hybrid);
+                            let bursts=v["bursts"].as_u64().unwrap_or_default()+u64::from(count==limit.unwrap_or(240)+1);
+                            let restrictions=v["restrictions"].as_u64().unwrap_or_default()+u64::from(policy_restricted);
                             *v=sample;
+                            v["bursts"]=json!(bursts);
+                            v["restrictions"]=json!(restrictions);
                             v["peers"]=hosts;
                             v["refusals"]=refusals;
                             v["last_refused_ms"]=last;
@@ -461,7 +483,7 @@ async fn serve_request(
         return respond(
             stream,
             403,
-            json!({"error":"signed KEX policy requires an updated connection"}),
+            json!({"error":"signed transport policy restricts this connection"}),
         )
         .await;
     }
@@ -500,15 +522,27 @@ async fn serve_request(
         ("POST", "/v1/fleet/policy", FleetPeerRole::Agent) if active.is_some() => {
             let current = active.context("policy disabled")?;
             let known: String = serde_json::from_slice(&request.body)?;
-            if known == current.digest && !policy_restricted {
-                tls.send_modify(|v| v["peers"][&host]["agent_revision"] = json!(current.revision));
+            if known == current.digest {
+                if !policy_restricted {
+                    tls.send_modify(|v| {
+                        v["peers"][&host]["agent_revision"] = json!(current.revision)
+                    });
+                }
                 Ok(Value::Null)
             } else {
                 Ok(serde_json::to_value(current.envelope.as_ref())?)
             }
         }
         ("GET", "/v1/fleet/pqc", FleetPeerRole::Admin) => {
-            Ok(json!({"schema_version":2,"components":{"fleet_tls":tls.borrow().clone()}}))
+            let snapshot = tls.borrow().clone();
+            tokio::task::spawn_blocking(move||{
+                let budget=(1900usize*1024).saturating_sub(serde_json::to_vec(&snapshot)?.len());
+                let posture=state.posture(&snapshot,budget)?;
+                let mut report=json!({"schema_version":2,"generated_ms":unix_ms(),"components":{"fleet_tls":snapshot,"fleet_posture":posture}});
+                let signature=state.report_key.sign(&serde_json::to_vec(&report)?)?;
+                report["signature"]=json!(signature);
+                Ok(report)
+            }).await?
         }
         ("GET", "/v1/fleet/status", FleetPeerRole::Admin) => {
             tokio::task::spawn_blocking(move || Ok(serde_json::to_value(state.snapshot()?)?))
@@ -1100,4 +1134,13 @@ pub async fn run_agent(
             }
         }
     }
+}
+
+#[test]
+fn rates_are_per_authenticated_peer_and_minute() {
+    let mut rates = Rates::default();
+    assert_eq!(rates.observe("one", 100), 1);
+    assert_eq!(rates.observe("one", 110), 2);
+    assert_eq!(rates.observe("two", 110), 1);
+    assert_eq!(rates.observe("one", 60000), 1);
 }

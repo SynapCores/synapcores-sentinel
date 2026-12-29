@@ -1,6 +1,6 @@
 # Tier 1 defense pilot
 
-[Requirements and exit criteria](SRD-PQC-Tier1-Defense.md) · [Fleet setup](FLEET.md)
+[Requirements and exit criteria](SRD-PQC-Tier1-Defense.md) · [Fleet setup](FLEET.md) · [Operations and verification](TIER1-OPERATIONS.md)
 
 Use an isolated Linux pilot. [Managed credentials and retention](FLEET-LIFECYCLE.md)
 covers opt-in automatic leaf renewal, systemd credential sealing and bounded
@@ -119,12 +119,12 @@ trust to the assessor.
 |---|---|---|
 | TLS 1–3, ID 1 | AWS-LC rustls TLS 1.3, strict ML-DSA-65 mutual authentication, hybrid-only default, refusal telemetry | Qualify mixed vendor stacks and client-side exception reporting |
 | ID 2, KMS 1 | Scheduled CSR renewal, hot reload, managed lifetime checks and systemd sealing | TPM and OS backend qualification, boot and multi-host SSH testing |
-| DISC 1–4 | Passive Linux process, library and listener attribution, certificate references, explicit TLS/SSH probes and separate scoring | Full signature attribution, non-Linux platforms and cross-namespace visibility |
-| REM 1–4 | OpenSSH preference plan, signed operations, health checks and rollback | Additional services, privileged worker integration, interrupted transaction recovery and measured recovery deadline |
-| DET 1–3 | Downgrade and refusal events, certificate validity and weak signature counts | Anomaly detection, policy-driven response and ranked AI triage |
-| ATT 1, EV 1 | Bounded signed rollover with quiet-peer checkpoints, signed configured snapshots and file exports | Independent external checkpoints and universal signing including legacy paths and redirected stdout |
-| CBOM 1, RPT 1 | CycloneDX 1.6 peer observations, policy and HNDL indicators | Complete per-host declaration and service conformance across the fleet |
-| POL 1, CLI 1, API 1 | Signed role-specific TLS policy distribution, audit and enforcement modes, revision acknowledgements, private exports and admin JSON | Remote service inventory, managed signer rotation and fleet rollout qualification |
+| DISC 1–4 | Linux process and listener ownership, configuration references, verified TLS handshake signatures, SSH negotiation, conflicts and scoring | Visibility across namespaces and attribution where permissions or dynamic configuration obscure the source |
+| REM 1–4 | Approved SSH, Nginx and dedicated OpenSSL drop-ins, signed transaction records, re-probe, reversal by ID and interrupted transaction recovery | Site-specific systemd reload and restoration within one health interval |
+| DET 1–3 | Certificate, listener, refusal, downgrade and handshake rate alerts, optional signed rate enforcement and ranked triage | Tune thresholds under representative workloads and qualify the selected model |
+| ATT 1, EV 1 | Signed rolling journal, offline continuity checks, signed reports, CBOM and remediation records | Operators must preserve trusted keys, checkpoints and archives independently. Session keys alone cannot establish identity |
+| CBOM 1, RPT 1 | CycloneDX 1.6, peer negotiation, opt-in service summaries, policy status, severity and HNDL exposure | Check scan coverage, staleness and omitted rows before assessment |
+| POL 1, CLI 1, API 1 | Role-specific signed policy, acknowledgements, admin mTLS JSON, pinned exports and offline verification | Qualify rollout, recovery and signer replacement on the target fleet |
 
 The standard build is non-FIPS. The optional `sentinel-crypto/fips` feature
 selects the AWS-LC FIPS backend and defaults to `secp256r1MLKEM768`.
@@ -137,19 +137,33 @@ release gates. New groups require library support and policy mapping.
 
 ## Repeat acceptance checks
 
-```sh
-cargo test --workspace --locked
-cargo test --locked -p sentinel-crypto --features fips
-cargo build --locked -p sentineld -p sentinelctl
-python3 scripts/validate-pqc.py --schema /path/to/bom-1.6.schema.json
-python3 scripts/validate-fleet.py
-python3 scripts/validate-lifecycle.py
-python3 scripts/validate-policy.py
-cargo test --locked -p sentinel-enforce local_ssh_migration -- --ignored
-```
+Run the [consolidated Linux checks](TIER1-OPERATIONS.md#acceptance-and-release-boundary)
+on an isolated host. The combined fixture migrates temporary OpenSSL and
+Nginx listeners and checks the live Nginx observation through an enrolled
+agent, hub, signed fleet report and schema-validated CBOM. A separate fixture
+tests OpenSSH migration and rollback. The three local daemons share a kernel.
+Perform cross-host rollout and recovery trials before production use.
 
-The strict test runs three local daemons and verifies both peers and the
-signed CBOM with OpenSSL. Schema validation needs Python jsonschema and the
-CycloneDX 1.6 schema. The SSH fixture requires a suitable local OpenSSH server
-and privileges. It changes a temporary server separately from the fleet test.
-A combined three-host migration exercise remains outstanding.
+## Linux pilot results
+
+The locked workspace suite passed 218 tests. Of four tests excluded by
+default, the isolated SSH, TLS migration and handshake budget checks ran
+separately and passed. The managed AI engine restart fixture requires a
+qualified external engine and was excluded. Formatting and workspace
+Clippy passed with warnings denied. The initial checks exposed a Rust
+visibility error, an integration fixture binary path error and a partial
+read in the handshake benchmark. Each affected check passed after correction.
+
+| Check | Observation | Scope |
+|---|---|---|
+| Discovery | 156 ms | One Linux instance, including startup and signing |
+| TLS 1.3 mutual authentication | Median 2.741 ms X25519 and 2.313 ms X25519MLKEM768 | 31 in-memory handshakes per group with ML-DSA-65. This sample supports no general speed comparison |
+| Migration | Actual OpenSSH, OpenSSL and Nginx handshakes, hybrid re-probe and rollback | Temporary service processes on loopback. Production systemd units were untouched |
+| Evidence | Hub and two agents, signed API export, journal continuity and signed CycloneDX 1.6 CBOM | Local schema validation and independent OpenSSL verification of CBOM bytes |
+| Identity and compatibility | Live renewal of hub, administrator and both agents, rejected invalid updates and restart | In-memory test store. TPM sealing and boot restoration remain unverified |
+| FIPS backend | Four sentinel-crypto tests passed with the FIPS feature | Provider smoke test only |
+
+The release owner still needs the CI dependency audit, platform-specific
+key custody checks, representative hardware measurements and a staged
+multi-host availability exercise. Preserve the before and after observations
+and independently pinned public keys with the deployment evidence.

@@ -9,13 +9,23 @@ use std::path::PathBuf;
 pub enum Command {
     /// Query live fleet evidence over the admin mTLS channel.
     Fleet {
+        #[arg(long, requires = "public_key")]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        public_key: Option<PathBuf>,
         #[arg(long)]
         config: PathBuf,
     },
-    /// Plan a managed OpenSSH drop-in. Apply requires the exact plan ID.
+    /// Plan a managed SSH or TLS drop-in. Apply requires the exact plan ID.
     Remediate {
-        #[arg(long, default_value_t = 22)]
-        port: u16,
+        #[arg(long,default_value="sshd",value_parser=["sshd","nginx","openssl"])]
+        service: String,
+        #[arg(long)]
+        ca: Option<PathBuf>,
+        #[arg(long)]
+        server_name: Option<String>,
+        #[arg(long)]
+        port: Option<u16>,
         #[arg(long, conflicts_with = "apply")]
         dry_run: bool,
         #[arg(long,requires_all=["approve","key"])]
@@ -25,7 +35,12 @@ pub enum Command {
         #[arg(long, requires = "apply")]
         key: Option<PathBuf>,
     },
-    /// Restore the previous OpenSSH configuration using a signed plan.
+    /// Restore incomplete signed transactions after an interruption.
+    Recover {
+        #[arg(long)]
+        key: PathBuf,
+    },
+    /// Restore the previous configuration using a signed plan.
     Rollback {
         id: String,
         #[arg(long)]
@@ -78,7 +93,7 @@ pub struct Inputs {
     /// Write a new private file with a detached .sig sidecar.
     #[arg(long, requires = "signing_key")]
     output: Option<PathBuf>,
-    #[arg(long, requires = "output")]
+    #[arg(long)]
     signing_key: Option<PathBuf>,
     /// Read bounded .conf files from this directory.
     #[arg(long)]
@@ -105,6 +120,26 @@ pub struct Inputs {
 
 #[derive(clap::Subcommand)]
 pub enum Attest {
+    Inline {
+        file: PathBuf,
+        #[arg(long)]
+        public_key: PathBuf,
+    },
+    /// Verify each journal record and compare an independently saved head.
+    Journal {
+        file: PathBuf,
+        #[arg(long)]
+        public_key: PathBuf,
+        #[arg(long)]
+        previous: Option<String>,
+    },
+    /// Verify a signed remediation record without access to a private key.
+    Record {
+        file: PathBuf,
+        #[arg(long)]
+        public_key: PathBuf,
+    },
+
     Generate {
         key: PathBuf,
     },
@@ -141,6 +176,37 @@ fn emit(value: &serde_json::Value, output: Option<(PathBuf, PathBuf)>) -> Result
 fn attest(command: Attest) -> Result<()> {
     use sentinel_crypto::evidence::{verify, write_new, Signer};
     match command {
+        Attest::Inline { file, public_key } => {
+            sentinel_crypto::evidence::verify_inline(
+                serde_json::from_slice(&std::fs::read(file)?)?,
+                std::fs::read_to_string(public_key)?.trim(),
+            )?;
+            println!("Verified inline ML-DSA-65 signature");
+        }
+        Attest::Journal {
+            file,
+            public_key,
+            previous,
+        } => {
+            return emit(
+                &sentinel_crypto::evidence::checkpoint(
+                    &file,
+                    std::fs::read_to_string(public_key)?.trim(),
+                    previous.as_deref(),
+                )?,
+                None,
+            )
+        }
+        Attest::Record { file, public_key } => {
+            let row: serde_json::Value = serde_json::from_slice(&std::fs::read(file)?)?;
+            let payload = row["payload"].as_str().context("missing signed record")?;
+            verify(
+                payload.as_bytes(),
+                &serde_json::from_value(row["signature"].clone())?,
+                std::fs::read_to_string(public_key)?.trim(),
+            )?;
+            return emit(&serde_json::from_str(payload)?, None);
+        }
         Attest::Generate { key } => println!("{}", Signer::generate(&key)?),
         Attest::Sign { file, key } => {
             let sig = Signer::load(&key)?.sign(&std::fs::read(&file)?)?;
@@ -160,27 +226,76 @@ fn attest(command: Attest) -> Result<()> {
 pub async fn run(command: Command) -> Result<()> {
     rustix::process::umask(rustix::fs::Mode::from_raw_mode(0o077));
     let mut output = None;
+    let mut inline_key = None;
     let mut report = json!({"registry_revision":REVISION,"scope":SCOPE,"schema_version":1});
     let export = matches!(command, Command::Cbom(_));
     let scoring = matches!(command, Command::Readiness(_));
     let assessment = matches!(command, Command::Assess(_));
     match command {
-        Command::Fleet { config } => {
+        Command::Fleet {
+            config,
+            public_key,
+            output,
+        } => {
             let config = sentinel_core::Config::load(config)?;
-            return emit(
-                &sentinel_fleet::FleetClient::new(&config.fleet)?
-                    .pqc()
-                    .await?,
-                None,
-            );
+            let mut report = sentinel_fleet::FleetClient::new(&config.fleet)?
+                .pqc()
+                .await?;
+            if let Some(trust) = public_key {
+                let sig = report
+                    .as_object_mut()
+                    .and_then(|o| o.remove("signature"))
+                    .context("unsigned hub report")?;
+                let bytes = serde_json::to_vec(&report)?;
+                sentinel_crypto::evidence::verify(
+                    &bytes,
+                    &serde_json::from_value(sig.clone())?,
+                    std::fs::read_to_string(trust)?.trim(),
+                )?;
+                if let Some(path) = output {
+                    use sentinel_crypto::evidence::write_new;
+                    anyhow::ensure!(!sidecar(&path).try_exists()?, "signature exists");
+                    write_new(&path, &bytes)?;
+                    return write_new(&sidecar(&path), &serde_json::to_vec(&sig)?);
+                }
+                report["signature"] = sig;
+            }
+            return emit(&report, None);
         }
         Command::Remediate {
             port,
+            service,
+            ca,
+            server_name,
             apply,
             approve,
             key,
             ..
         } => {
+            if service != "sshd" {
+                use sentinel_enforce::remediation::tls;
+                let plan = tls::plan(
+                    service,
+                    port.context("--port required")?,
+                    ca.context("--ca required")?,
+                    server_name.context("--server-name required")?,
+                )?;
+                let result = if apply {
+                    tls::apply(
+                        &plan,
+                        approve.as_deref().context("approval required")?,
+                        key.as_deref().context("key required")?,
+                    )?
+                } else {
+                    plan
+                };
+                return emit(&result, None);
+            }
+            anyhow::ensure!(
+                ca.is_none() && server_name.is_none(),
+                "TLS options require a TLS service"
+            );
+            let port = port.unwrap_or(22);
             let result = if apply {
                 sentinel_enforce::remediation::apply(
                     port,
@@ -192,6 +307,9 @@ pub async fn run(command: Command) -> Result<()> {
                 sentinel_enforce::remediation::plan(port).await?
             };
             return emit(&result, None);
+        }
+        Command::Recover { key } => {
+            return emit(&sentinel_enforce::remediation::recover(&key).await?, None)
         }
         Command::Rollback { id, key } => {
             return emit(
@@ -244,6 +362,13 @@ pub async fn run(command: Command) -> Result<()> {
         | Command::Assess(mut args)
         | Command::Readiness(mut args)
         | Command::Cbom(mut args) => {
+            if args.output.is_none() {
+                inline_key = args
+                    .signing_key
+                    .as_ref()
+                    .map(|path| sentinel_crypto::evidence::Signer::load(path))
+                    .transpose()?;
+            }
             output = args.output.zip(args.signing_key);
             let include = !args.include_dir.is_empty();
             for dir in args.include_dir {
@@ -283,6 +408,7 @@ pub async fn run(command: Command) -> Result<()> {
                         .with_context(|| format!("reading {}", path.display()))?,
                 );
             }
+            let mut posture = serde_json::Value::Null;
             let mut peers = Vec::new();
             let mut omitted = false;
             let tls = if let Some(path) = args.report {
@@ -300,17 +426,19 @@ pub async fn run(command: Command) -> Result<()> {
                     report["report_signature_verified"] = json!(true);
                 } else {
                     anyhow::ensure!(
-                        output.is_none(),
+                        output.is_none() && inline_key.is_none(),
                         "signing imported evidence requires --report-public-key"
                     );
                     report["report_signature_verified"] = json!(false);
                 }
                 let mut snapshot: serde_json::Value = serde_json::from_slice(&data)?;
+                posture = snapshot["components"]["fleet_posture"].take();
                 let evidence = snapshot
                     .pointer_mut("/components/fleet_tls")
                     .context("report has no fleet TLS evidence")?
                     .take();
-                omitted = evidence["omitted_peers"].as_u64().unwrap_or(0) > 0;
+                omitted = posture["omitted"].as_u64().unwrap_or(0) > 0
+                    || evidence["omitted_peers"].as_u64().unwrap_or(0) > 0;
                 if let Some(map) = evidence["peers"].as_object() {
                     for sample in map.values() {
                         peers.push(serde_json::from_value::<cbom::Tls>(sample.clone())?);
@@ -356,9 +484,13 @@ pub async fn run(command: Command) -> Result<()> {
                     },
                     incomplete || omitted || services.as_ref().is_some_and(|s| s.partial),
                 );
+                cbom::attach_posture(&mut bom, &posture);
                 cbom::link_certificates(&mut bom, &references, &inventory_data);
                 if let Some(snapshot) = &services {
                     cbom::attach_services(&mut bom, snapshot);
+                }
+                if output.is_none() {
+                    bom = sentinel_crypto::evidence::inline(bom, inline_key.as_ref())?;
                 }
                 return emit(&bom, output);
             }
@@ -389,6 +521,9 @@ pub async fn run(command: Command) -> Result<()> {
                 report["assets"] = json!(assets);
             }
         }
+    }
+    if output.is_none() {
+        report = sentinel_crypto::evidence::inline(report, inline_key.as_ref())?;
     }
     emit(&report, output)
 }

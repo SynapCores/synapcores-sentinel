@@ -12,6 +12,7 @@ use std::{
     path::Path,
 };
 
+pub mod tls;
 const TARGET: &str = "/etc/ssh/sshd_config.d/00-sentinel-pqc.conf";
 const STATE: &str = "/var/lib/sentinel-pqc";
 const BODY: &str = "KexAlgorithms ^mlkem768x25519-sha256\n";
@@ -34,7 +35,7 @@ fn lock() -> Result<File> {
         fs::DirBuilder::new().mode(0o700).create(dir)?;
     }
     trusted(dir)?;
-    trusted(Path::new(TARGET).parent().unwrap())?;
+
     let f = File::open(dir)?;
     fs2::FileExt::try_lock_exclusive(&f)?;
     Ok(f)
@@ -88,23 +89,33 @@ fn record(dir: &Path, kind: &str, signer: &Signer, event: Value) -> Result<()> {
     Ok(())
 }
 fn install(path: &Path) -> Result<()> {
+    install_exact(path, BODY)
+}
+fn install_exact(path: &Path, body: &str) -> Result<()> {
     let parent = path.parent().context("invalid target")?;
     let mut staging = tempfile::NamedTempFile::new_in(parent)?;
-    staging.write_all(BODY.as_bytes())?;
+    staging.write_all(body.as_bytes())?;
     staging.as_file().sync_all()?;
     staging.persist_noclobber(path)?;
+    File::open(parent)?.sync_all()?;
     Ok(())
 }
 fn remove_owned(path: &Path) -> Result<()> {
+    remove_exact(path, BODY)
+}
+fn remove_exact(path: &Path, body: &str) -> Result<()> {
     ensure!(
-        path.symlink_metadata()?.is_file() && fs::read(path)? == BODY.as_bytes(),
+        path.symlink_metadata()?.is_file() && fs::read(path)? == body.as_bytes(),
         "operator changes detected; manual review required"
     );
     fs::remove_file(path)?;
+    File::open(path.parent().context("invalid path")?)?.sync_all()?;
     Ok(())
 }
 async fn restore(dir: &Path, signer: &Signer, port: u16) -> Result<Value> {
-    remove_owned(Path::new(TARGET))?;
+    if Path::new(TARGET).try_exists()? {
+        remove_owned(Path::new(TARGET))?;
+    }
     activate_ssh_config().await?;
     let observation = listener(port).observe()?;
     record(dir, "rolled-back", signer, observation.clone())?;
@@ -113,6 +124,7 @@ async fn restore(dir: &Path, signer: &Signer, port: u16) -> Result<Value> {
 pub async fn apply(port: u16, approval: &str, key: &Path) -> Result<Value> {
     let _guard = lock()?;
     let signer = Signer::load(key)?;
+    trusted(Path::new(TARGET).parent().unwrap())?;
     let before = listener(port).observe()?;
     let plan = plan(port).await?;
     ensure!(
@@ -121,6 +133,7 @@ pub async fn apply(port: u16, approval: &str, key: &Path) -> Result<Value> {
     );
     let dir = Path::new(STATE).join(approval);
     fs::create_dir(&dir)?;
+    File::open(STATE)?.sync_all()?;
     record(
         &dir,
         "prepared",
@@ -193,11 +206,14 @@ async fn failed_probe_restores_before_recording() -> Result<()> {
     Ok(())
 }
 pub async fn rollback(id: &str, key: &Path) -> Result<Value> {
+    let _guard = lock()?;
+    rollback_locked(id, key).await
+}
+async fn rollback_locked(id: &str, key: &Path) -> Result<Value> {
     ensure!(
         id.len() == 64 && id.bytes().all(|b| b.is_ascii_hexdigit()),
         "invalid plan ID"
     );
-    let _guard = lock()?;
     let signer = Signer::load(key)?;
     let dir = Path::new(STATE).join(id);
     trusted(&dir)?;
@@ -214,12 +230,47 @@ pub async fn rollback(id: &str, key: &Path) -> Result<Value> {
         plan["id"] == id && !dir.join("rolled-back").try_exists()?,
         "invalid or already reversed plan"
     );
+    ensure!(event["event"] == "prepared", "expected signed preparation");
+    if plan["listener"].is_object() {
+        return tls::rollback(plan, &dir, &signer);
+    }
+    trusted(Path::new(TARGET).parent().unwrap())?;
     restore(
         &dir,
         &signer,
         plan["port"].as_u64().context("missing port")?.try_into()?,
     )
     .await
+}
+/// Resume only operator-owned signed transactions which never committed.
+pub async fn recover(key: &Path) -> Result<Value> {
+    let state = Path::new(STATE);
+    trusted(state)?;
+    let mut restored = Vec::new();
+    for entry in fs::read_dir(state)? {
+        let entry = entry?;
+        let dir = entry.path();
+        if !entry.file_type()?.is_dir()
+            || !dir.join("prepared").is_file()
+            || dir.join("applied").try_exists()?
+            || dir.join("rolled-back").try_exists()?
+        {
+            continue;
+        }
+        let id = entry
+            .file_name()
+            .into_string()
+            .map_err(|_| anyhow::anyhow!("invalid transaction"))?;
+        // Recheck the commit marker while holding the same exclusion lock as apply.
+        let guard = lock()?;
+        if dir.join("applied").try_exists()? || dir.join("rolled-back").try_exists()? {
+            continue;
+        }
+        rollback_locked(&id, key).await?;
+        drop(guard);
+        restored.push(id);
+    }
+    Ok(json!({"recovered":restored}))
 }
 #[test]
 fn dropin_ownership() -> Result<()> {

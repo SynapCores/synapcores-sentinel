@@ -640,6 +640,9 @@ impl Reporter {
         })
     }
 
+    pub fn signed_snapshot(&self) -> Result<Value> {
+        sentinel_crypto::evidence::inline(self.snapshot(), self.signer.as_deref())
+    }
     pub fn html(&self) -> String {
         render_html(&self.snapshot())
     }
@@ -651,7 +654,24 @@ impl Reporter {
 
     pub fn export(&self, dir: &Path) -> Result<()> {
         fs::create_dir_all(dir)?;
-        let snapshot = self.snapshot();
+        let mut snapshot = self.snapshot();
+        let ephemeral;
+        let signer = if let Some(key) = &self.signer {
+            key.as_ref()
+        } else {
+            let marker = dir.join("session.pub");
+            ensure!(
+                marker.exists() || !dir.join("activity.json.sig").exists(),
+                "refusing to replace pinned report without key"
+            );
+            ephemeral = sentinel_crypto::evidence::Signer::ephemeral()?;
+            private_write(&marker, ephemeral.public().as_bytes())?;
+            snapshot["signer_scope"] = json!("ephemeral_unpinned");
+            &ephemeral
+        };
+        if self.signer.is_some() && dir.join("session.pub").try_exists()? {
+            fs::remove_file(dir.join("session.pub"))?;
+        }
         let json = serde_json::to_vec_pretty(&snapshot)?;
         let html = render_html(&snapshot);
         for (name, bytes) in [
@@ -659,11 +679,7 @@ impl Reporter {
             ("activity.html", html.as_bytes()),
         ] {
             let signature = dir.join(format!("{name}.sig"));
-            if let Some(signer) = &self.signer {
-                private_write(&signature, &serde_json::to_vec(&signer.sign(bytes)?)?)?;
-            } else if signature.exists() {
-                anyhow::bail!("refusing to replace signed report without key")
-            }
+            private_write(&signature, &serde_json::to_vec(&signer.sign(bytes)?)?)?;
             private_write(&dir.join(name), bytes)?;
         }
         Ok(())
@@ -870,10 +886,11 @@ pub fn render_html(snapshot: &Value) -> String {
         escape_html(&serde_json::to_string_pretty(&snapshot["components"]).unwrap_or_default());
     let sources =
         escape_html(&serde_json::to_string_pretty(&snapshot["top_sources"]).unwrap_or_default());
-    let pqc = pqc::render(
+    let mut pqc = pqc::render(
         &snapshot["components"]["pqc"],
         &snapshot["components"]["fleet_tls"],
     );
+    pqc.push_str(&pqc::fleet(&snapshot["components"]["fleet_posture"]));
     let ai = render_ai(&snapshot["ai"]);
     format!(
         r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="{CSP}"><meta http-equiv="refresh" content="15"><title>SynapCores Sentinel | Activity</title><style>{REPORT_CSS}</style></head><body><main id="overview">

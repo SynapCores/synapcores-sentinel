@@ -161,6 +161,29 @@ pub fn render(p: &Value, tls: &Value) -> String {
     html
 }
 
+pub fn fleet(posture: &Value) -> String {
+    let Some(rows) = posture["hosts"].as_array() else {
+        return String::new();
+    };
+    let mut html = String::from(
+        r#"<section><h2>Fleet cryptographic posture</h2><div class="scroll"><table><thead><tr><th>Host</th><th>Declared</th><th>Negotiated</th><th>Required hybrid</th><th>Policy</th><th>HNDL</th><th>Severity</th></tr></thead><tbody>"#,
+    );
+    for row in rows {
+        let field = |v: &Value| escape_html(v.as_str().unwrap_or("unknown"));
+        let declared = row["agent_report"]["declared"]
+            .as_u64()
+            .map(|v| v.to_string())
+            .unwrap_or_else(|| "unknown".into());
+        let enforced = row["enforced"]
+            .as_bool()
+            .map(|v| v.to_string())
+            .unwrap_or_else(|| "unknown".into());
+        write!(html,"<tr><td>{}</td><td>{declared}</td><td>{}</td><td>{enforced}</td><td>{}</td><td>{}</td><td>{}</td></tr>",field(&row["host"]),field(&row["negotiated"]),field(&row["policy"]),field(&row["hndl"]),field(&row["severity"])).unwrap();
+    }
+    write!(html,"</tbody></table></div><p>{} hosts omitted. Service details are reported by agents.</p></section>",posture["omitted"].as_u64().unwrap_or(0)).unwrap();
+    html
+}
+
 #[test]
 fn dashboard_projection() {
     let report = super::Reporter::new(4);

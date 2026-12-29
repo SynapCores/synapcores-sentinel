@@ -133,3 +133,38 @@ pub fn link_certificates(
         }
     }
 }
+
+pub fn attach_posture(bom: &mut Value, posture: &Value) {
+    let Some(rows) = bom["components"].as_array_mut() else {
+        return;
+    };
+    for (i, host) in posture["hosts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(1024)
+        .enumerate()
+    {
+        let name = host["host"].as_str().unwrap_or("unknown");
+        let mut props = vec![prop("evidence", "agent-summary-and-hub-observation")];
+        for field in ["policy", "hndl", "severity", "negotiated"] {
+            props.push(prop(field, host[field].as_str().unwrap_or("unknown")));
+        }
+        props.push(prop("enforced", host["enforced"].to_string()));
+        props.push(prop(
+            "declared-count",
+            host["agent_report"]["declared"].to_string(),
+        ));
+        rows.push(json!({"type":"device","bom-ref":format!("managed-{i}"),"name":name,"properties":props}));
+        for (j, s) in host["agent_report"]["listeners"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .take(16)
+            .enumerate()
+        {
+            let group = s["group"].as_str().unwrap_or("unknown");
+            rows.push(json!({"type":"application","bom-ref":format!("managed-{i}-listener-{j}"),"name":s["service"].as_str().filter(|s|!s.is_empty()).unwrap_or("listener"),"properties":[prop("host",name),prop("group",group),prop("port",s["port"].to_string()),prop("evidence","agent-observation"),prop("conformance",if s["conflict"]==true{"declaration_conflict"}else if s["hybrid"]==true{"hybrid_observed"}else{"hybrid_unconfirmed"})]}));
+        }
+    }
+}

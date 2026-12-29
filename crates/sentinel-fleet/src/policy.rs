@@ -20,6 +20,8 @@ pub struct Envelope {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Document {
+    #[serde(default)]
+    max_handshakes_per_minute: Option<u32>,
     schema: String,
     domain: String,
     revision: u64,
@@ -35,6 +37,7 @@ pub(crate) enum Mode {
 }
 
 pub(crate) struct Active {
+    pub max_handshakes_per_minute: Option<u32>,
     pub envelope: Arc<Envelope>,
     pub effective: FleetConfig,
     pub revision: u64,
@@ -60,7 +63,7 @@ impl Active {
     }
 
     pub fn status(&self) -> Value {
-        json!({"revision":self.revision,"sha256":self.digest,"mode":self.mode,"effective":self.effective.pqc,"targets":{"hub":self.hub,"agent":self.agent}})
+        json!({"max_handshakes_per_minute":self.max_handshakes_per_minute,"revision":self.revision,"sha256":self.digest,"mode":self.mode,"effective":self.effective.pqc,"targets":{"hub":self.hub,"agent":self.agent}})
     }
 
     pub fn save(&self, state: &Path) -> Result<()> {
@@ -131,6 +134,11 @@ pub(crate) fn check(
             "policy replay or conflicting revision"
         );
     }
+    ensure!(
+        doc.max_handshakes_per_minute
+            .is_none_or(|n| (60..=100000).contains(&n)),
+        "invalid handshake limit"
+    );
     doc.hub.provider()?;
     doc.agent.provider()?;
     ensure!(
@@ -174,6 +182,7 @@ pub(crate) fn check(
         }
     }
     Ok(Active {
+        max_handshakes_per_minute: doc.max_handshakes_per_minute,
         envelope: Arc::new(envelope),
         effective,
         revision: doc.revision,

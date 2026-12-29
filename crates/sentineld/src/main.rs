@@ -247,7 +247,7 @@ async fn serve_metrics(
                     else if request.starts_with("GET /metrics ") {(200,"text/plain; version=0.0.4",metrics(stats,hp))}
                     else if request.starts_with("GET /healthz ") {(200,"text/plain","ready\n".to_owned())}
                     else if reporting&&(request.starts_with("GET /report ")||request.starts_with("GET / ")) {(200,"text/html; charset=utf-8",reporter.html())}
-                    else if reporting&&request.starts_with("GET /api/report ") {(200,"application/json",serde_json::to_string(&reporter.snapshot())?)}
+                    else if reporting&&request.starts_with("GET /api/report ") {(200,"application/json",serde_json::to_string(&reporter.signed_snapshot()?)?)}
                     else {(404,"text/plain","not found\n".to_owned())};
                 let response=format!("HTTP/1.1 {status} OK\r\nContent-Type: {kind}\r\nContent-Security-Policy: {}\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",sentinel_report::CSP,body.len());
                 stream.write_all(response.as_bytes()).await?;
@@ -735,6 +735,8 @@ async fn main() -> Result<()> {
     let monitor_task = async move {
         let mut last_downgrades = 0;
         let mut last_refusals = 0;
+        let mut last_bursts = 0;
+        let mut last_restrictions = 0;
         let mut interval =
             tokio::time::interval(Duration::from_secs(reporting.export_interval_secs));
         let mut day = None;
@@ -779,7 +781,12 @@ async fn main() -> Result<()> {
                 let mut snapshot = tls.borrow().clone();
                 let downgrades = snapshot["downgrades"].as_u64().unwrap_or(0);
                 let refusals = snapshot["refusals"].as_u64().unwrap_or(0);
+                if let Some(h) = &hub_handle {
+                    monitor.set_component("fleet_posture", h.posture(&snapshot, 112 * 1024)?)?;
+                }
                 for (kind,count,previous,reason) in [
+                    ("handshake_burst",snapshot["bursts"].as_u64().unwrap_or(0),&mut last_bursts,"Authenticated connection rate exceeded the observation threshold."),
+                    ("policy_restricted",snapshot["restrictions"].as_u64().unwrap_or(0),&mut last_restrictions,"Signed policy restricted access to policy retrieval."),
                     ("pq_downgrade",downgrades,&mut last_downgrades,"Classical exchange observed. Upgrade peers and require hybrid KEX."),
                     ("fleet_tls_refused",refusals,&mut last_refusals,"TLS failed. Check protocol, hybrid support and enrollment before changing policy.")
                 ]{
@@ -787,10 +794,20 @@ async fn main() -> Result<()> {
                 }
                 if let Some(peers) = snapshot["peers"].as_object_mut() {
                     let count = peers.len();
-                    if count > 96 {
-                        let keep: Vec<_> = peers.keys().take(96).cloned().collect();
-                        peers.retain(|id, _| keep.contains(id));
-                        snapshot["omitted_peers"] = json!(count - 96);
+                    let mut remaining = 112 * 1024usize;
+                    peers.retain(|id, peer| {
+                        let size = id.len()
+                            + 4
+                            + serde_json::to_vec(peer).map_or(usize::MAX / 2, |v| v.len());
+                        if size > remaining {
+                            return false;
+                        }
+                        remaining -= size;
+                        true
+                    });
+                    let omitted = count - peers.len();
+                    if omitted > 0 {
+                        snapshot["omitted_peers"] = json!(omitted);
                     }
                 }
                 monitor.set_component("fleet_tls", snapshot)?;
@@ -832,12 +849,20 @@ async fn main() -> Result<()> {
         let pqc_reporter = reporter.clone();
         let tx = component_tx.clone();
         let cancel = shutdown.clone();
+        let share =
+            config.fleet.enabled && config.fleet.share_pqc && config.fleet.role == FleetRole::Agent;
+        let pq_events = component_tx.clone();
         // Probes may time out. Keep startup and other sensors independent.
         tasks.spawn(async move {
             loop {
                 tokio::select! {
                     _ = cancel.cancelled() => return Ok(()),
-                    _ = pqc::refresh(&pqc_reporter, &fleet_certs, &pqc_config) => {}
+                    scan = pqc::refresh(&pqc_reporter, &fleet_certs, &pqc_config) => {
+                        if share && scan["observed_ms"].is_number(){
+                            let _=pq_events.try_send(json!({"type":"pqc_posture","summary":sentinel_fleet::posture::project(&scan)}));
+                        }
+                        for alert in pqc::alerts(&scan){let _=pq_events.try_send(alert);}
+                    }
                 }
                 tokio::select! {
                     _ = cancel.cancelled() => return Ok(()),
@@ -906,7 +931,13 @@ async fn main() -> Result<()> {
             if let Err(error)=reporter.set_component("intel",json!(update.feeds)){tracing::warn!(%error,"feed report summary exceeded bound");}
             for feed in &update.feeds {bus.record(json!({"type":"feed_update","generation":update.generation,"feed":feed,"kernel_entries":update.kernel_entries.len()}));}
         },
-            Some(record)=component_rx.recv()=>{
+            Some(mut record)=component_rx.recv()=>{
+                if record["type"]=="pqc_alert" {
+                    let incident=sentinel_triage::pqc_incident(record["finding"].as_str().unwrap_or("unknown"),record["count"].as_u64().unwrap_or(1));
+                    record["guidance"]=json!(incident.context);
+                    record["decision"]=json!(policy.decide(&incident.event,&incident.finding,started.elapsed().as_secs()));
+                    if let Some(triage)=&triage_publisher{record["queued"]=json!(triage.try_enqueue(incident));}
+                }
                 if record["type"]=="environment_scan" {
                     if let Err(error)=reporter.set_environment(record["environment"].clone()){tracing::warn!(%error,"environment report projection failed");}
                     bus.record(json!({"type":"environment_scan","changed":record["changed"],"findings":record["environment"]["scan"]["findings"].as_array().map(Vec::len),"plan_id":record["environment"]["lockdown"]["id"]}));

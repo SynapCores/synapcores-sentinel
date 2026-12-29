@@ -914,6 +914,13 @@ impl Policy {
             proposal_id: None,
             reason: reason.to_owned(),
         };
+        if event.sensor.as_str() == "sentinel-pqc" && target.is_none() {
+            return decision(
+                ActionKind::Notify,
+                0,
+                "cryptographic posture requires operator review",
+            );
+        }
         let Some(ip) = target else {
             return decision(ActionKind::Ignore, 0, "no source address");
         };

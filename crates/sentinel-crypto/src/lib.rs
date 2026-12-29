@@ -38,6 +38,10 @@ impl Default for Policy {
     }
 }
 
+pub const fn fips_build() -> bool {
+    cfg!(feature = "fips")
+}
+
 pub const BACKEND: &str = if cfg!(feature = "fips") {
     "aws-lc-rs FIPS build (validation unverified)"
 } else {

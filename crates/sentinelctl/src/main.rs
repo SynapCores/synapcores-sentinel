@@ -58,6 +58,8 @@ enum Command {
     /// Export verified activity as JSON and a standalone HTML report.
     Report {
         audit: PathBuf,
+        #[arg(long)]
+        signing_key: Option<PathBuf>,
         #[arg(long, default_value = "./report")]
         output: PathBuf,
         #[arg(long)]
@@ -338,13 +340,17 @@ async fn main() -> Result<()> {
         },
         Command::Report {
             audit,
+            signing_key,
             output,
             json,
         } => {
-            let report = sentinel_report::Reporter::from_audit(&audit, 256)?;
+            let mut report = sentinel_report::Reporter::from_audit(&audit, 256)?;
+            if let Some(path) = signing_key {
+                report.set_signer(&path)?;
+            }
             report.export(&output)?;
             if json {
-                println!("{}", serde_json::to_string_pretty(&report.snapshot())?);
+                println!("{}", std::fs::read_to_string(output.join("activity.json"))?);
             } else {
                 println!("{}", output.join("activity.html").display());
             }

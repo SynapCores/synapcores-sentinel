@@ -15,6 +15,11 @@ pub struct Signature {
 
 pub struct Signer(PqdsaKeyPair);
 impl Signer {
+    pub fn ephemeral() -> Result<Self> {
+        Ok(Self(PqdsaKeyPair::generate(&ML_DSA_65_SIGNING).map_err(
+            |_| anyhow::anyhow!("ML-DSA key generation failed"),
+        )?))
+    }
     pub fn from_der(bytes: &[u8]) -> Result<Self> {
         Ok(Self(
             PqdsaKeyPair::from_pkcs8(&ML_DSA_65_SIGNING, bytes)
@@ -111,70 +116,100 @@ pub struct Journal {
     head: String,
     limit: u64,
 }
+struct Replay {
+    peers: Value,
+    head: String,
+    index: Vec<(u64, String, String)>,
+}
+fn replay(file: &File, public: &str, limit: u64) -> Result<Replay> {
+    use std::io::{BufRead, BufReader};
+    ensure!(
+        file.metadata()?.len() <= limit,
+        "evidence log exceeds limit"
+    );
+    let mut peers = json!({});
+    let mut head = String::new();
+
+    let mut index = Vec::new();
+    let mut offset = 0;
+    let mut through = None;
+    let mut reader = BufReader::new(file);
+    loop {
+        let mut line = Vec::new();
+        if reader.by_ref().take(32769).read_until(b'\n', &mut line)? == 0 {
+            break;
+        }
+        ensure!(
+            line.len() <= 32768 && line.pop() == Some(b'\n'),
+            "invalid evidence record length"
+        );
+        let row: Value = serde_json::from_slice(&line)?;
+        let bytes = row["payload"]
+            .as_str()
+            .context("missing signed payload")?
+            .as_bytes();
+        verify(
+            bytes,
+            &serde_json::from_value(row["signature"].clone())?,
+            public,
+        )?;
+        let payload: Value = serde_json::from_slice(bytes)?;
+        let start = offset;
+        offset += line.len() as u64 + 1;
+        if start == 0 && payload["schema"] == "sentinel-roll-v1" {
+            head = payload["resume"]
+                .as_str()
+                .context("invalid rollover")?
+                .to_owned();
+            through = Some(
+                payload["through"]
+                    .as_str()
+                    .context("missing rollover head")?
+                    .to_owned(),
+            );
+            continue;
+        }
+        ensure!(
+            payload["schema"] == "sentinel-fleet-v1",
+            "invalid journal schema"
+        );
+        ensure!(payload["previous"] == head, "evidence chain mismatch");
+        let sample = &payload["sample"];
+        let host = sample["host"].as_str().context("missing peer")?;
+        index.push((start, head, host.to_owned()));
+        peers[host] = sample.clone();
+        head = hex::encode(Sha256::digest(bytes));
+        if through.as_ref() == Some(&head) {
+            through = None;
+        }
+    }
+    ensure!(through.is_none(), "incomplete rollover");
+    Ok(Replay { peers, head, index })
+}
+
+/// Compare a verified journal with a digest retained by an independent observer.
+pub fn checkpoint(path: &Path, public: &str, previous: Option<&str>) -> Result<Value> {
+    ensure!(
+        path.symlink_metadata()?.is_file(),
+        "regular journal required"
+    );
+    let log = replay(&File::open(path)?, public, 128 * 1024 * 1024)?;
+    ensure!(!log.head.is_empty(), "empty journal");
+    if let Some(pin) = previous {
+        ensure!(
+            pin.len() == 64
+                && (log.head == pin || log.index.iter().any(|(_, hash, _)| hash == pin)),
+            "checkpoint missing: rolled beyond retained history or journal replaced"
+        );
+    }
+    Ok(
+        json!({"schema":"sentinel-checkpoint-v1","head":log.head,"records":log.index.len(),"peers":log.peers}),
+    )
+}
+
 impl Journal {
     pub fn open(path: &Path, file: File, signer: Signer, limit: u64) -> Result<(Self, Value)> {
-        use std::io::{BufRead, BufReader};
-        ensure!(
-            file.metadata()?.len() <= limit,
-            "evidence log exceeds limit"
-        );
-        let mut peers = json!({});
-        let mut head = String::new();
-        let public = signer.public();
-        let mut index = Vec::new();
-        let mut offset = 0;
-        let mut through = None;
-        let mut reader = BufReader::new(&file);
-        loop {
-            let mut line = Vec::new();
-            if reader.by_ref().take(32769).read_until(b'\n', &mut line)? == 0 {
-                break;
-            }
-            ensure!(
-                line.len() <= 32768 && line.pop() == Some(b'\n'),
-                "invalid evidence record length"
-            );
-            let row: Value = serde_json::from_slice(&line)?;
-            let bytes = row["payload"]
-                .as_str()
-                .context("missing signed payload")?
-                .as_bytes();
-            verify(
-                bytes,
-                &serde_json::from_value(row["signature"].clone())?,
-                &public,
-            )?;
-            let payload: Value = serde_json::from_slice(bytes)?;
-            let start = offset;
-            offset += line.len() as u64 + 1;
-            if start == 0 && payload["schema"] == "sentinel-roll-v1" {
-                head = payload["resume"]
-                    .as_str()
-                    .context("invalid rollover")?
-                    .to_owned();
-                through = Some(
-                    payload["through"]
-                        .as_str()
-                        .context("missing rollover head")?
-                        .to_owned(),
-                );
-                continue;
-            }
-            ensure!(
-                payload["schema"] == "sentinel-fleet-v1",
-                "invalid journal schema"
-            );
-            ensure!(payload["previous"] == head, "evidence chain mismatch");
-            let sample = &payload["sample"];
-            let host = sample["host"].as_str().context("missing peer")?;
-            index.push((start, head, host.to_owned()));
-            peers[host] = sample.clone();
-            head = hex::encode(Sha256::digest(bytes));
-            if through.as_ref() == Some(&head) {
-                through = None;
-            }
-        }
-        ensure!(through.is_none(), "incomplete rollover");
+        let Replay { peers, head, index } = replay(&file, &signer.public(), limit)?;
         Ok((
             Self {
                 path: path.into(),
@@ -334,5 +369,76 @@ fn rolls_replays_quiet_peers_and_rejects_modified_boundary() -> Result<()> {
     let first = bytes.iter().position(|b| *b == b'\n').unwrap();
     std::fs::write(&path, &bytes[first + 1..])?;
     assert!(open().is_err());
+    Ok(())
+}
+
+const INLINE: &str = "synapcores:sentinel:ml-dsa-65";
+/// The detached form authenticates exact bytes. Inline form signs compact JSON
+/// before inserting the signature (serde_json's deterministic key order).
+pub fn inline(mut document: Value, signer: Option<&Signer>) -> Result<Value> {
+    let temporary;
+    let ephemeral = signer.is_none();
+    let key = if let Some(s) = signer {
+        s
+    } else {
+        temporary = Signer::ephemeral()?;
+        &temporary
+    };
+    let cbom = document["bomFormat"] == "CycloneDX";
+    if ephemeral {
+        if cbom {
+            document["metadata"]["properties"]
+                .as_array_mut()
+                .context("missing CBOM properties")?
+                .push(
+                    json!({"name":"synapcores:sentinel:signer-scope","value":"ephemeral_unpinned"}),
+                );
+        } else {
+            document["signer_scope"] = json!("ephemeral_unpinned");
+        }
+    }
+    let sig = key.sign(&serde_json::to_vec(&document)?)?;
+    if cbom {
+        document["metadata"]["properties"]
+            .as_array_mut()
+            .context("missing CBOM properties")?
+            .push(json!({"name":INLINE,"value":serde_json::to_string(&sig)?}));
+    } else {
+        document["signature"] = json!(sig);
+    }
+    Ok(document)
+}
+
+pub fn verify_inline(mut document: Value, public: &str) -> Result<()> {
+    let sig: Signature = if document["bomFormat"] == "CycloneDX" {
+        let item = document["metadata"]["properties"]
+            .as_array_mut()
+            .and_then(Vec::pop)
+            .context("missing CBOM signature")?;
+        ensure!(item["name"] == INLINE, "expected final signature property");
+        serde_json::from_str(item["value"].as_str().context("invalid signature")?)?
+    } else {
+        serde_json::from_value(
+            document
+                .as_object_mut()
+                .and_then(|obj| obj.remove("signature"))
+                .context("missing inline signature")?,
+        )?
+    };
+    verify(&serde_json::to_vec(&document)?, &sig, public)
+}
+
+#[test]
+fn signed_inline_documents_bind_contents() -> Result<()> {
+    let key = Signer::ephemeral()?;
+    for value in [
+        json!({"items":1}),
+        json!({"bomFormat":"CycloneDX","metadata":{"properties":[]}}),
+    ] {
+        let mut signed = inline(value, Some(&key))?;
+        verify_inline(signed.clone(), &key.public())?;
+        signed["items"] = json!(2);
+        assert!(verify_inline(signed, &key.public()).is_err());
+    }
     Ok(())
 }

@@ -117,6 +117,8 @@ impl Default for TriageConfig {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct FleetConfig {
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub share_pqc: bool,
     pub policy_sync: Option<PolicySync>,
     pub reload_identity: bool,
     pub rotation_pins_file: Option<PathBuf>,
@@ -148,6 +150,7 @@ impl Default for FleetConfig {
     fn default() -> Self {
         Self {
             enabled: false,
+            share_pqc: false,
             policy_sync: None,
             reload_identity: false,
             rotation_pins_file: None,

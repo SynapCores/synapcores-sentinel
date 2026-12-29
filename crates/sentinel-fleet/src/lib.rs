@@ -3,6 +3,7 @@
 //! Host authority always comes from a CA-validated, explicitly pinned peer cert.
 mod journal;
 pub mod policy;
+pub mod posture;
 mod provision;
 mod tpm;
 mod transport;

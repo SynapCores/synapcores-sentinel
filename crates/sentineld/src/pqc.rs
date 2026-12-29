@@ -6,7 +6,7 @@ pub async fn refresh(
     reporter: &Reporter,
     paths: &[std::path::PathBuf],
     config: &sentinel_core::DiscoveryConfig,
-) {
+) -> Value {
     let config = config.clone();
     let paths = paths.to_vec();
     let value = tokio::task::spawn_blocking(move || {
@@ -49,10 +49,65 @@ pub async fn refresh(
     })
     .await
     .unwrap_or_else(|_| json!({"status":"unavailable"}));
-    if let Err(err) = reporter.set_component("pqc", value) {
+    if let Err(err) = reporter.set_component("pqc", value.clone()) {
         tracing::warn!(%err,"PQC projection unavailable");
         let _ = reporter.set_component("pqc", json!({"status":"unavailable"}));
     }
+    value
+}
+
+pub(crate) fn alerts(scan: &Value) -> Vec<Value> {
+    let listeners = scan["listeners"].as_array().map_or(&[][..], Vec::as_slice);
+    let mut alerts = Vec::new();
+    for (code, n) in [
+        (
+            "weak_signature",
+            scan["materials"]["weak_signatures"].as_u64().unwrap_or(0),
+        ),
+        (
+            "certificate_invalid",
+            scan["materials"]["outside_validity"].as_u64().unwrap_or(0),
+        ),
+        (
+            "declaration_conflict",
+            listeners
+                .iter()
+                .filter(|s| s["declaration_conflict"] == true)
+                .count() as u64,
+        ),
+        (
+            "classical_listener",
+            listeners.iter().filter(|s| s["hybrid"] == false).count() as u64,
+        ),
+        (
+            "probe_failed",
+            listeners
+                .iter()
+                .filter(|s| s["finding"] == "probe_unavailable")
+                .count() as u64,
+        ),
+        (
+            "weak_listener",
+            listeners
+                .iter()
+                .filter(|s| {
+                    ["signature", "cipher_suite", "group"].iter().any(|key| {
+                        let name = s[*key].as_str().unwrap_or("").to_ascii_lowercase();
+                        name == "ssh-rsa"
+                            || name.contains("sha1")
+                            || name.contains("3des")
+                            || name.contains("rc4")
+                            || name.contains("cbc")
+                    })
+                })
+                .count() as u64,
+        ),
+    ] {
+        if n > 0 {
+            alerts.push(json!({"type":"pqc_alert","finding":code,"count":n,"action":"notify"}));
+        }
+    }
+    alerts
 }
 
 fn project(scan: Discovery) -> Value {
@@ -87,4 +142,15 @@ fn public_rows_are_bounded_and_redacted() {
     assert_eq!(v["omitted_rows"], 8);
     assert!(v["readiness"]["score"].is_null());
     assert!(!v.to_string().contains("untrusted-data"));
+}
+
+#[test]
+fn legacy_and_expired_are_alerted_without_source_invention() {
+    let rows = alerts(
+        &json!({"listeners":[{"signature":"ssh-rsa","hybrid":false,"declaration_conflict":true}],"materials":{"outside_validity":1}}),
+    );
+    assert_eq!(rows.len(), 4);
+    assert!(rows
+        .iter()
+        .all(|r| r["action"] == "notify" && r["src"].is_null()));
 }

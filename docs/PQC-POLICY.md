@@ -174,3 +174,7 @@ The Linux fixture uses OpenSSL 3.5+, loopback sockets, visible procfs and
 temporary credentials. It starts one hub and two agents, verifies live
 listener attribution, switches groups, tests rejection and restarts with
 the cached policy.
+
+Agents can explicitly enable `fleet.share_pqc` to send a bounded summary.
+See the [operating guide](TIER1-OPERATIONS.md) for shared fields, signed
+handshake limits, alert handling and independent verification.

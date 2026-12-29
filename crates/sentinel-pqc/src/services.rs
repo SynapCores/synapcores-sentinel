@@ -232,6 +232,35 @@ impl Services {
     }
 }
 
+/// Fail closed when the managed process cannot be linked to the loopback port.
+pub fn owns_loopback(pid: u32, port: u16) -> bool {
+    if pid == 0 || port == 0 {
+        return false;
+    }
+    let Some(table) = text(Path::new("/proc/net/tcp"), 1024 * 1024) else {
+        return false;
+    };
+    let sockets: BTreeSet<_> = table
+        .lines()
+        .filter_map(socket)
+        .filter(|(_, addr)| {
+            addr.port() == port
+                && (addr.ip().is_unspecified() || addr.ip() == std::net::Ipv4Addr::LOCALHOST)
+        })
+        .map(|(inode, _)| format!("socket:[{inode}]"))
+        .collect();
+    if sockets.len() != 1 {
+        return false;
+    }
+    let Ok(mut fds) = fs::read_dir(format!("/proc/{pid}/fd")) else {
+        return false;
+    };
+    fds.by_ref()
+        .take(4096)
+        .flatten()
+        .filter_map(|fd| fs::read_link(fd.path()).ok())
+        .any(|path| sockets.contains(path.to_string_lossy().as_ref()))
+}
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -26,6 +26,58 @@ pub struct Listener {
     pub declaration: Option<PathBuf>,
 }
 
+// Delegate all authentication to WebPKI. Capture a scheme only after successful verification.
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::{DigitallySignedStruct, SignatureScheme};
+#[derive(Debug)]
+struct RecordingVerifier {
+    inner: Arc<dyn ServerCertVerifier>,
+    scheme: std::sync::Mutex<Option<SignatureScheme>>,
+}
+impl ServerCertVerifier for RecordingVerifier {
+    fn verify_server_cert(
+        &self,
+        end: &CertificateDer<'_>,
+        chain: &[CertificateDer<'_>],
+        name: &rustls::pki_types::ServerName<'_>,
+        ocsp: &[u8],
+        now: rustls::pki_types::UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        self.inner.verify_server_cert(end, chain, name, ocsp, now)
+    }
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        signature: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        let valid = self
+            .inner
+            .verify_tls12_signature(message, cert, signature)?;
+        if let Ok(mut scheme) = self.scheme.lock() {
+            *scheme = Some(signature.scheme);
+        }
+        Ok(valid)
+    }
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        signature: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        let valid = self
+            .inner
+            .verify_tls13_signature(message, cert, signature)?;
+        if let Ok(mut scheme) = self.scheme.lock() {
+            *scheme = Some(signature.scheme);
+        }
+        Ok(valid)
+    }
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.inner.supported_verify_schemes()
+    }
+}
+
 impl Listener {
     pub fn observe(&self) -> Result<Value> {
         ensure!(
@@ -105,14 +157,24 @@ impl Listener {
             roots.add(c?)?;
         }
         let provider = sentinel_crypto::Policy {
+            allow_alternate_hybrid: !sentinel_crypto::fips_build(),
             compat_mode: true,
             hybrid_required: false,
             ..Default::default()
         }
         .provider()?;
+        let verifier = Arc::new(RecordingVerifier {
+            inner: rustls::client::WebPkiServerVerifier::builder_with_provider(
+                Arc::new(roots),
+                provider.clone(),
+            )
+            .build()?,
+            scheme: Default::default(),
+        });
         let cfg = ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()?
-            .with_root_certificates(roots)
+            .dangerous()
+            .with_custom_certificate_verifier(verifier.clone())
             .with_no_client_auth();
         let name = self
             .server_name
@@ -145,7 +207,7 @@ impl Listener {
             .map(|der| crate::materials::certificate(std::path::Path::new("tls"), der))
             .collect::<std::io::Result<Vec<_>>>()?;
         Ok(
-            json!({"protocol":format!("{:?}",conn.protocol_version().context("missing protocol")?),"cipher_suite":format!("{:?}",conn.negotiated_cipher_suite().context("missing cipher")?.suite()),"group":conn.negotiated_key_exchange_group().map(|g|format!("{:?}",g.name())),"chain":chain,"authenticated":true}),
+            json!({"signature":verifier.scheme.lock().ok().and_then(|s|s.map(|v|format!("{v:?}"))),"protocol":format!("{:?}",conn.protocol_version().context("missing protocol")?),"cipher_suite":format!("{:?}",conn.negotiated_cipher_suite().context("missing cipher")?.suite()),"group":conn.negotiated_key_exchange_group().map(|g|format!("{:?}",g.name())),"chain":chain,"authenticated":true}),
         )
     }
     fn ssh(&self) -> Result<Value> {

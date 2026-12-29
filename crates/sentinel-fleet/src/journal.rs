@@ -58,9 +58,33 @@ pub struct HubSnapshot {
 }
 #[derive(Clone)]
 pub struct HubHandle {
+    pub(crate) report_key: Arc<sentinel_crypto::evidence::Signer>,
     pub(crate) inner: Arc<Mutex<HubState>>,
 }
 impl HubHandle {
+    pub fn posture(&self, tls: &Value, budget: usize) -> Result<Value> {
+        let state = self
+            .inner
+            .lock()
+            .map_err(|_| anyhow::anyhow!("fleet lock poisoned"))?;
+        let mut rows = Vec::new();
+        let mut used = 0;
+        for id in state.hosts.keys() {
+            let row = crate::posture::row(
+                id,
+                state.postures.get(id).unwrap_or(&Value::Null),
+                &tls["peers"][id],
+                unix_ms(),
+            );
+            used += serde_json::to_vec(&row)?.len() + 1;
+            if used > budget {
+                break;
+            }
+            rows.push(row);
+        }
+        Ok(json!({"schema_version":1,"omitted":state.hosts.len()-rows.len(),"hosts":rows}))
+    }
+
     pub fn snapshot(&self) -> Result<HubSnapshot> {
         Ok(self
             .inner
@@ -83,6 +107,7 @@ pub(crate) struct HubState {
     dir: PathBuf,
     hosts: BTreeMap<String, HostJournal>,
     recent: VecDeque<Value>,
+    postures: BTreeMap<String, Value>,
     recommendations: VecDeque<SignedRecommendation>,
     reporters: HashMap<IpAddr, BTreeMap<String, u64>>,
     anchors: AuditLog,
@@ -109,6 +134,7 @@ pub(crate) fn open(config: &FleetConfig, state_dir: &Path) -> Result<HubHandle> 
         dir,
         hosts: BTreeMap::new(),
         recent: VecDeque::new(),
+        postures: BTreeMap::new(),
         recommendations: VecDeque::new(),
         reporters: HashMap::new(),
         anchors,
@@ -200,7 +226,12 @@ pub(crate) fn open(config: &FleetConfig, state_dir: &Path) -> Result<HubHandle> 
         state.total_bytes()? <= config.max_disk_bytes,
         "existing fleet state exceeds disk cap"
     );
+    let signer = match &config.evidence_key {
+        Some(path) => sentinel_crypto::evidence::Signer::load(path)?,
+        None => sentinel_crypto::evidence::Signer::ephemeral()?,
+    };
     Ok(HubHandle {
+        report_key: Arc::new(signer),
         inner: Arc::new(Mutex::new(state)),
     })
 }
@@ -240,6 +271,11 @@ impl HubState {
         }
     }
     fn push_recent(&mut self, id: &str, entry: &AuditEntry) {
+        if entry.payload["type"] == "pqc_posture" {
+            if let Some(summary) = crate::posture::sanitize(&entry.payload["summary"]) {
+                self.postures.insert(id.to_owned(), summary);
+            }
+        }
         let event = &entry.payload["event"];
         self.recent.push_back(json!({"host_id":id,"seq":entry.seq,"ts_ms":entry.ts_ms,"type":entry.payload["type"],"sensor":event["sensor"],"service":event["service"],"src":event["src"],"score":entry.payload["finding"]["score"],"action":entry.payload["decision"]["action"],"head":entry.hash}));
         while self.recent.len() > 256 {
