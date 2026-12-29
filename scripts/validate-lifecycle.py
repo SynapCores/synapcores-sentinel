@@ -78,6 +78,12 @@ def main():
                 pass
             else:
                 raise AssertionError("TPM downgrade was accepted")
+            try:
+                agent.restore()
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("restored TPM bundle without TPM")
             life.atomic(agent.backend, previous)
         assert agent.bundle.read_bytes() == saved
 
@@ -142,12 +148,26 @@ def main():
         else:
             raise AssertionError("ambiguous pin map accepted")
         life.atomic(hub.live / hub.pins.name, good_pins)
+        before_restore = {path.name: path.read_bytes() for path in hub.run.iterdir()}
+        for broken in ({"evidence.der": b"incomplete"},
+                       dict(hub.load(), **{"tls.key.pem": agent.key.read_bytes()})):
+            with patch.object(hub, "load", return_value=broken):
+                try:
+                    hub.restore()
+                except (ValueError, subprocess.CalledProcessError):
+                    pass
+                else:
+                    raise AssertionError("invalid credentials published")
+            assert all((hub.run / k).read_bytes() == v for k, v in before_restore.items())
         processes["hub"].terminate()
         processes["hub"].wait(timeout=10)
         for item in [*hub.run.iterdir(), *hub.live.iterdir()]:
             item.unlink()
         hub.restore()
         assert hub.cert.read_bytes() == good
+        for filename, expected in before_restore.items():
+            assert (hub.run / filename).read_bytes() == expected
+            assert (hub.live / filename).read_bytes() == expected
         processes["hub"] = launch("hub")
         wait()
         print("Live hub, admin and two agents renewed. Invalid updates and restart checked.")

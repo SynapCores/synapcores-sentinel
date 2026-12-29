@@ -22,9 +22,10 @@ def main():
         env["CARGO_NET_OFFLINE"] = "true"
     checks = {
         "format": "cargo fmt --all --check",
+        "qualification": "python3 -m unittest discover -s tests -p test_tier1.py",
         "clippy": "cargo clippy --workspace --locked --all-targets -- -D warnings",
         "workspace": "cargo test --workspace --locked",
-        "build": "cargo build --locked -p sentineld -p sentinelctl",
+        "build": "cargo build --locked --workspace",
         "ssh": "cargo test --locked -p sentinel-enforce local_ssh_migration -- --ignored --nocapture",
         "tls-fleet": "cargo test --locked -p sentinel-enforce local_tls_migration -- --ignored --nocapture",
         "latency": "cargo test --locked -p sentinel-fleet --test latency -- --ignored --nocapture",

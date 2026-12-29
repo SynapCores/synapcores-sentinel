@@ -90,6 +90,9 @@ def main():
         configs = {}
         profiles = {}
         admin_context = ssl.create_default_context(cafile=str(pki / "ca.pem"))
+        # Deliberately exercise the legacy Python/OpenSSL client, including on
+        # systems whose OpenSSL defaults now include hybrid KEX.
+        admin_context.set_ecdh_curve("prime256v1")
         admin_context.load_cert_chain(str(pki / "admin.cert.pem"), str(pki / "admin.key.pem"))
         admin = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=admin_context))
         local = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -129,6 +132,12 @@ def main():
 
         for host, metrics_port, decoy_port in [("hub", hub_metrics, None), ("agent-a", a_metrics, a_decoy), ("agent-b", b_metrics, b_decoy), ("admin", 0, None)]:
             fleet = json.loads((pki / (host + ".fleet.json")).read_text())
+            if host == "hub":
+                # Only this disposable compatibility hub permits classical KEX.
+                # The Rust agents still require hybrid. Provisioning defaults
+                # and the independent strict-fleet test stay unchanged.
+                assert fleet["pqc"]["compat_mode"] and fleet["pqc"]["hybrid_required"]
+                fleet["pqc"]["hybrid_required"] = False
             fleet["bind"] = f"127.0.0.1:{hub_port}"
             fleet["hub_url"] = origin
             fleet["interval_secs"] = 1
@@ -190,6 +199,7 @@ def main():
             assert not any(row["payload"].get("decision", {}).get("target") == "198.51.100.123" and row["payload"]["decision"].get("action") in ("block", "would_block") for row in source_records("agent-b"))
             report["local_verified_evidence_and_allowlist_gates"] = True
             agent_context = ssl.create_default_context(cafile=str(pki / "ca.pem"))
+            agent_context.set_ecdh_curve("prime256v1")
             agent_context.load_cert_chain(str(pki / "agent-a.cert.pem"), str(pki / "agent-a.key.pem"))
             agent_http = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=agent_context))
             try:
@@ -245,9 +255,20 @@ def main():
             report["offline_restart_recovery_exact_ids"] = True
             report["remote_anchor_records"] = len((root / "state-hub/fleet-hub/anchors/audit.jsonl").read_text().splitlines())
             assert report["remote_anchor_records"] > 0
-            with local.open(f"http://127.0.0.1:{hub_metrics}/api/report", timeout=2) as response:
-                dashboard = json.loads(response.read(2 * 1024 * 1024))
-            assert "fleet_hub" in json.dumps(dashboard)
+            def updated_dashboard():
+                with local.open(f"http://127.0.0.1:{hub_metrics}/api/report", timeout=2) as response:
+                    snapshot = json.loads(response.read(2 * 1024 * 1024))
+                peers = (snapshot["components"].get("fleet_tls") or {}).get("peers") or {}
+                if all(h in peers for h in ("admin", "agent-a", "agent-b")):
+                    return snapshot
+
+            dashboard = wait_for(updated_dashboard)
+            assert "fleet_hub" in dashboard["components"]
+            tls = dashboard["components"]["fleet_tls"]
+            assert tls["downgrades"] > 0
+            assert tls["peers"]["admin"]["finding"] == "pq_downgrade"
+            assert all(tls["peers"][h]["hybrid"] for h in ("agent-a", "agent-b"))
+            report["compat_downgrade_visible"] = True
             report["fleet_report_visible"] = True
             report["hosts"] = [{"host_id": row["host_id"], "records": row["records"], "stale": row["stale"]} for row in final["hosts"]]
             report["passed"] = True

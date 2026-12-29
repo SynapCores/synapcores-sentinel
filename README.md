@@ -374,3 +374,9 @@ Add `--discover` explicitly when combining automatic inputs with files.
 `--report` imports fleet TLS observations from a snapshot (16 MiB maximum).
 Use `--report-public-key` to authenticate the snapshot before relying on it.
 Keep exports private because they may contain local paths and certificate names.
+
+### AWS-LC acknowledgments
+
+This product includes software developed by the OpenSSL Project for use in the OpenSSL Toolkit (http://www.openssl.org/).
+This product includes cryptographic software written by Eric Young (eay@cryptsoft.com).
+See the [AWS-LC FIPS notices](docs/AWS-LC-FIPS-LICENSE.txt) for redistribution terms.

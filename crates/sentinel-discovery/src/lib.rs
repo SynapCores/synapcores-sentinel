@@ -891,6 +891,10 @@ fn qualified_ssh_launch(properties: &str, cmdline: &[u8], env_file: Option<&str>
 }
 
 async fn ssh_service_proof(root: &Path, unit: &str) -> Result<String> {
+    Ok(ssh_service_identity(root, unit).await?.0)
+}
+
+async fn ssh_service_identity(root: &Path, unit: &str) -> Result<(String, u32)> {
     ensure!(
         root == Path::new("/") && matches!(unit, "ssh.service" | "sshd.service"),
         "unsupported SSH service qualification"
@@ -964,9 +968,12 @@ async fn ssh_service_proof(root: &Path, unit: &str) -> Result<String> {
     } else {
         None
     };
-    Ok(digest(&serde_json::to_vec(
-        &json!({"launch":launch,"unit_sha256":digest(&read_bounded(&Path::new(fragment).canonicalize()?)?),"environment":environment_snapshot}),
-    )?))
+    Ok((
+        digest(&serde_json::to_vec(
+            &json!({"launch":launch,"unit_sha256":digest(&read_bounded(&Path::new(fragment).canonicalize()?)?),"environment":environment_snapshot}),
+        )?),
+        pid,
+    ))
 }
 
 async fn collect_live(report: &mut EnvironmentReport) {
@@ -2044,18 +2051,21 @@ pub async fn rollback_plan(
 }
 
 /// Bind approval to the running, standard systemd SSH service and full config tree.
-pub async fn ssh_remediation_preimage() -> Result<String> {
+pub async fn ssh_remediation_preimage() -> Result<(String, u32)> {
     let root = Path::new("/");
     let mut proof = None;
     for unit in ["ssh.service", "sshd.service"] {
-        if let Ok(value) = ssh_service_proof(root, unit).await {
+        if let Ok(value) = ssh_service_identity(root, unit).await {
             proof = Some(value);
             break;
         }
     }
-    let identity = proof.context("standard SSH service required")?;
+    let (identity, pid) = proof.context("standard SSH service required")?;
     let fingerprint = ssh_tree_fingerprint(root)?;
-    Ok(digest(format!("{identity}:{fingerprint}").as_bytes()))
+    Ok((
+        digest(format!("{identity}:{fingerprint}:{pid}").as_bytes()),
+        pid,
+    ))
 }
 
 pub async fn activate_ssh_config() -> Result<()> {

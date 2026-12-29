@@ -65,7 +65,13 @@ pub async fn plan(port: u16) -> Result<Value> {
                     .split(|x| *x == b'\n')
                     .any(|s| s == b"mlkem768x25519-sha256")
         });
-    let tree = ssh_remediation_preimage().await;
+    let tree = ssh_remediation_preimage().await.and_then(|(digest, pid)| {
+        ensure!(
+            sentinel_pqc::services::owns_loopback(pid, port),
+            "SSH unit does not own the listener"
+        );
+        Ok(digest)
+    });
     let available = supported && tree.is_ok() && !Path::new(TARGET).try_exists()?;
     let id = tree
         .ok()
@@ -112,14 +118,52 @@ fn remove_exact(path: &Path, body: &str) -> Result<()> {
     File::open(path.parent().context("invalid path")?)?.sync_all()?;
     Ok(())
 }
-async fn restore(dir: &Path, signer: &Signer, port: u16) -> Result<Value> {
+// A reload command succeeding does not prove recovery. Bind the result to
+// the negotiated baseline and record wall time from the start of reversal.
+fn confirm_restore(
+    dir: &Path,
+    signer: &Signer,
+    before: &Value,
+    mut observed: Value,
+    start: std::time::Instant,
+) -> Result<Value> {
+    observed["rollback_ms"] = json!(start.elapsed().as_millis());
+    if !before["group"].is_string()
+        || ["protocol", "group", "authenticated"]
+            .iter()
+            .any(|&field| observed[field] != before[field])
+    {
+        let _ = record(dir, "recovery-failed", signer, observed);
+        anyhow::bail!("recovery negotiation differs from baseline; inspect service immediately")
+    }
+    record(dir, "rolled-back", signer, observed.clone())?;
+    Ok(observed)
+}
+
+#[test]
+fn mismatched_restore_is_never_committed() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let signer = Signer::ephemeral()?;
+    assert!(confirm_restore(
+        dir.path(),
+        &signer,
+        &json!({"group":"X25519"}),
+        json!({"group":"unknown"}),
+        std::time::Instant::now()
+    )
+    .is_err());
+    assert!(dir.path().join("recovery-failed").exists());
+    assert!(!dir.path().join("rolled-back").exists());
+    Ok(())
+}
+async fn restore(dir: &Path, signer: &Signer, port: u16, before: &Value) -> Result<Value> {
+    let start = std::time::Instant::now();
     if Path::new(TARGET).try_exists()? {
         remove_owned(Path::new(TARGET))?;
     }
     activate_ssh_config().await?;
     let observation = listener(port).observe()?;
-    record(dir, "rolled-back", signer, observation.clone())?;
-    Ok(observation)
+    confirm_restore(dir, signer, before, observation, start)
 }
 pub async fn apply(port: u16, approval: &str, key: &Path) -> Result<Value> {
     let _guard = lock()?;
@@ -140,7 +184,7 @@ pub async fn apply(port: u16, approval: &str, key: &Path) -> Result<Value> {
         &signer,
         json!({"plan":plan,"before":before}),
     )?;
-    let after = transaction(Path::new(TARGET), &dir, &signer, || async {
+    let after = transaction(Path::new(TARGET), &dir, &signer, &before, || async {
         activate_ssh_config().await?;
         listener(port).observe()
     })
@@ -152,6 +196,7 @@ async fn transaction<F: std::future::Future<Output = Result<Value>>>(
     target: &Path,
     dir: &Path,
     signer: &Signer,
+    before: &Value,
     mut activate_and_probe: impl FnMut() -> F,
 ) -> Result<Value> {
     install(target)?;
@@ -164,11 +209,12 @@ async fn transaction<F: std::future::Future<Output = Result<Value>>>(
         Ok(after)
     });
     if let Err(e) = result {
+        let start = std::time::Instant::now();
         remove_owned(target).context("cannot restore original drop-in state")?;
         let restored = activate_and_probe()
             .await
             .context("automatic rollback failed; check sshd immediately")?;
-        record(dir, "rolled-back", signer, restored)?;
+        confirm_restore(dir, signer, before, restored, start)?;
         return Err(e.context("change rolled back"));
     }
     result
@@ -182,9 +228,13 @@ async fn failed_probe_restores_before_recording() -> Result<()> {
     let public = Signer::generate(&path)?;
     let signer = Signer::load(&path)?;
     let target = dir.path().join("fixture.conf");
-    let result = transaction(&target, dir.path(), &signer, || async {
-        Ok(json!({"group":"curve25519-sha256","restored":!target.exists()}))
-    })
+    let result = transaction(
+        &target,
+        dir.path(),
+        &signer,
+        &json!({"group":"curve25519-sha256"}),
+        || async { Ok(json!({"group":"curve25519-sha256","restored":!target.exists()})) },
+    )
     .await;
     assert!(result.is_err() && !target.exists());
     let row: Value = serde_json::from_slice(&fs::read(dir.path().join("rolled-back"))?)?;
@@ -198,9 +248,13 @@ async fn failed_probe_restores_before_recording() -> Result<()> {
         serde_json::from_str::<Value>(payload)?["payload"]["restored"],
         true
     );
-    transaction(&target, dir.path(), &signer, || async {
-        Ok(json!({"group":"mlkem768x25519-sha256"}))
-    })
+    transaction(
+        &target,
+        dir.path(),
+        &signer,
+        &json!({"group":"curve25519-sha256"}),
+        || async { Ok(json!({"group":"mlkem768x25519-sha256"})) },
+    )
     .await?;
     assert!(target.exists() && dir.path().join("applied").exists());
     Ok(())
@@ -232,13 +286,14 @@ async fn rollback_locked(id: &str, key: &Path) -> Result<Value> {
     );
     ensure!(event["event"] == "prepared", "expected signed preparation");
     if plan["listener"].is_object() {
-        return tls::rollback(plan, &dir, &signer);
+        return tls::rollback(plan, &dir, &signer, &event["payload"]["before"]);
     }
     trusted(Path::new(TARGET).parent().unwrap())?;
     restore(
         &dir,
         &signer,
         plan["port"].as_u64().context("missing port")?.try_into()?,
+        &event["payload"]["before"],
     )
     .await
 }
@@ -324,8 +379,9 @@ async fn local_ssh_migration() -> Result<()> {
         child.wait()?;
         observation
     };
-    assert_eq!(run().await?["group"], "curve25519-sha256");
-    let result = transaction(&dropin, root, &signer, run).await?;
+    let before = run().await?;
+    assert_eq!(before["group"], "curve25519-sha256");
+    let result = transaction(&dropin, root, &signer, &before, run).await?;
     assert_eq!(result["hybrid"], true);
     remove_owned(&dropin)?;
     assert_eq!(run().await?["group"], "curve25519-sha256");

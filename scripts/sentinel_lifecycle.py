@@ -139,6 +139,10 @@ class Node:
         atomic(self.bundle, blob)
 
     def load(self):
+        mode = private(self.backend)
+        require(mode in (b"host", b"host+tpm2"), "invalid sealing mode")
+        require(mode != b"host+tpm2" or provider() == "host+tpm2",
+                "TPM unavailable, refusing credential restore")
         data = credential("decrypt", self.identity(), private(self.bundle))
         return {k: base64.b64decode(v, validate=True) for k, v in json.loads(data).items()}
 
@@ -169,9 +173,14 @@ class Node:
     def restore(self):
         require(self.identity() != "ca", "issuer key is only opened during signing")
         files = self.load()
-        for filename in ("evidence.der", "recommendations.key", "tls.key.pem", "tls.cert.pem"):
-            if filename in files:
-                atomic(self.run / filename, files[filename])
+        name = self.identity()
+        required = {"evidence.der", "tls.key.pem", "tls.cert.pem"}
+        if name in ("admin", "hub"):
+            required.add("recommendations.key")
+        require(set(files) == required and all(files.values()), "incomplete credential bundle")
+        self.validate(name, files["tls.cert.pem"], files["tls.key.pem"])
+        for filename in sorted(required):
+            atomic(self.run / filename, files[filename])
         self.publish()
 
     def validate(self, name, cert, key):
@@ -196,17 +205,14 @@ class Node:
         require(name == msg["node"] and name != "ca", "unexpected destination")
         action = msg["action"]
         if action == "request":
-            # Recover an interrupted publish from the durable sealed bundle.
-            files = self.load()
-            if (not self.cert.exists() or private(self.cert) != files["tls.cert.pem"]
-                    or not self.key.exists() or private(self.key) != files["tls.key.pem"]):
-                self.restore()
-            else:
-                self.publish()
-            cert = private(self.cert)
+            # An expired sealed leaf may identify a renewal request, but it
+            # must never be republished to a running service.
+            cert = self.load()["tls.cert.pem"]
             check = subprocess.run([OPENSSL, "x509", "-noout", "-checkend", str(RENEW_BEFORE)],
                                    input=cert, stdout=subprocess.DEVNULL, timeout=5)
             if check.returncode == 0:
+                # Repair an interrupted publication including missing evidence keys.
+                self.restore()
                 return {}
             require(check.returncode == 1, "expiry check failed")
             key = command(OPENSSL, "genpkey", "-algorithm", "ML-DSA-65")

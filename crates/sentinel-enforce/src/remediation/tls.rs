@@ -203,16 +203,15 @@ fn reverse(
     body: &str,
     dir: &Path,
     signer: &Signer,
+    before: &Value,
     mut probe: impl FnMut() -> Result<Value>,
 ) -> Result<Value> {
+    let start = std::time::Instant::now();
     if path.try_exists()? {
         remove_exact(path, body)?;
     }
     match probe() {
-        Ok(value) => {
-            record(dir, "rolled-back", signer, value.clone())?;
-            Ok(value)
-        }
+        Ok(value) => confirm_restore(dir, signer, before, value, start),
         Err(err) => {
             let _ = record(
                 dir,
@@ -230,6 +229,7 @@ fn change(
     body: &str,
     dir: &Path,
     signer: &Signer,
+    before: &Value,
     mut probe: impl FnMut() -> Result<Value>,
 ) -> Result<Value> {
     install_exact(path, body)?;
@@ -246,7 +246,7 @@ fn change(
         Ok(after)
     });
     if let Err(error) = result {
-        reverse(path, body, dir, signer, probe)?;
+        reverse(path, body, dir, signer, before, probe)?;
         return Err(error.context("health verification failed; change reversed"));
     }
     result
@@ -262,6 +262,10 @@ pub fn apply(plan: &Value, approval: &str, key: &Path) -> Result<Value> {
         "plan unavailable or changed"
     );
     let before = listener.observe()?;
+    ensure!(
+        before["group"].is_string(),
+        "cannot verify baseline key exchange"
+    );
     ensure!(eligible(p, &listener)? == approval, "preimage changed");
     let dir = Path::new(STATE).join(approval);
     fs::create_dir(&dir)?;
@@ -272,18 +276,18 @@ pub fn apply(plan: &Value, approval: &str, key: &Path) -> Result<Value> {
         &signer,
         json!({"plan":plan,"before":before}),
     )?;
-    let after = change(Path::new(p.target), p.body, &dir, &signer, || {
+    let after = change(Path::new(p.target), p.body, &dir, &signer, &before, || {
         reload(p, &listener)
     })?;
     Ok(json!({"id":approval,"after":after}))
 }
 
-pub(super) fn rollback(plan: &Value, dir: &Path, signer: &Signer) -> Result<Value> {
+pub(super) fn rollback(plan: &Value, dir: &Path, signer: &Signer, before: &Value) -> Result<Value> {
     let listener: Listener = serde_json::from_value(plan["listener"].clone())?;
     let p = profile(&listener.service)?;
     let path = Path::new(p.target);
     trusted(path.parent().unwrap())?;
-    reverse(path, p.body, dir, signer, || reload(p, &listener))
+    reverse(path, p.body, dir, signer, before, || reload(p, &listener))
 }
 
 #[cfg(target_os = "linux")]
@@ -293,7 +297,8 @@ fn tls_gate_rejects_failed_health_and_operator_edits() -> Result<()> {
     let dir = tmp.path();
     let signer = Signer::ephemeral()?;
     let path = dir.join("test");
-    let failed = change(&path, NGINX.body, dir, &signer, || {
+    let before = json!({"group":"X25519"});
+    let failed = change(&path, NGINX.body, dir, &signer, &before, || {
         Ok(json!({"group":"X25519"}))
     });
     assert!(failed.is_err() && !path.exists() && dir.join("rolled-back").exists());
@@ -403,7 +408,7 @@ fn local_tls_migration() -> Result<()> {
             &signer,
             json!({"before":before,"unit":p.unit}),
         )?;
-        let after = change(&target, p.body, dir, &signer, &mut probe)?;
+        let after = change(&target, p.body, dir, &signer, &before, &mut probe)?;
         assert_eq!(after["hybrid"], true);
         assert!(after["signature"].is_string());
         if p.unit == NGINX.unit {
@@ -422,8 +427,13 @@ fn local_tls_migration() -> Result<()> {
                 );
             }
         }
-        let restored = reverse(&target, p.body, dir, &signer, &mut probe)?;
+        let restored = reverse(&target, p.body, dir, &signer, &before, &mut probe)?;
         assert_eq!(restored["group"], before["group"]);
+        let elapsed = restored["rollback_ms"]
+            .as_u64()
+            .context("missing rollback measurement")?;
+        println!("{} rollback including probe {elapsed} ms", p.unit);
+        ensure!(elapsed < 5000, "exceeded five-second lab health interval");
     }
     Ok(())
 }

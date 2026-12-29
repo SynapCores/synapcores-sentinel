@@ -238,6 +238,7 @@ def main():
         else:
             for name in ["rustfmt", "clippy", "rust_tests"]:
                 suite.skip(name, "not selected; add --rust-checks")
+        suite.run("tier1_qualification", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_tier1.py", "-v"])
         suite.run("ai_evaluator_tests", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_ai_evaluation.py", "-v"])
         suite.run("release_package_tests", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_package_release.py", "-v"])
         suite.binaries()

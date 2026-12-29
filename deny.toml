@@ -4,6 +4,12 @@ ignore = []
 [licenses]
 allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "Zlib", "CDLA-Permissive-2.0"]
 
+# The bundled AWS-LC notices ship in docs with source and binary packages.
+# Re-review the license expression and notices before upgrading this binding.
+[[licenses.exceptions]]
+crate = "aws-lc-fips-sys@0.14.6"
+allow = ["OpenSSL"]
+
 [bans]
 multiple-versions = "warn"
 

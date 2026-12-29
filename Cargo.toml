@@ -20,7 +20,7 @@ license = "Apache-2.0"
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
 # Audit hashes must survive exact decimal round-trips, including AI confidence.
-serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 toml = "0.8"
 ipnet = { version = "2", features = ["serde"] }
 regex = "1"

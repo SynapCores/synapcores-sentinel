@@ -167,3 +167,5 @@ The release owner still needs the CI dependency audit, platform-specific
 key custody checks, representative hardware measurements and a staged
 multi-host availability exercise. Preserve the before and after observations
 and independently pinned public keys with the deployment evidence.
+
+See [production acceptance](TIER1-PRODUCTION.md) for deployment evidence and release gates.

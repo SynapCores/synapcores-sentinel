@@ -57,3 +57,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: EmbarkStudios/cargo-deny-action@v2
       - uses: actions-rust-lang/audit@v1
+  systemd-credentials:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify systemd credential sealing and isolated service recovery
+        run: sudo /usr/bin/python3 -I scripts/validate-systemd-credentials.py

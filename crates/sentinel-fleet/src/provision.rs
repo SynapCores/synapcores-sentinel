@@ -105,6 +105,8 @@ pub fn provision_with_policy(
             .context("ML-DSA-65 provisioning requires OpenSSL 3.5 or later")
     };
     generate("ca.key.pem")?;
+    // LibreSSL on macOS does not support req -addext on all runner images.
+    fs::write(dir.join("issuer.cnf"), "[req]\ndistinguished_name=dn\nx509_extensions=issuer\n[dn]\n[issuer]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n")?;
     call(&[
         "req",
         "-new",
@@ -118,13 +120,10 @@ pub fn provision_with_policy(
         "365",
         "-out",
         "ca.pem",
-        "-addext",
-        "basicConstraints=critical,CA:TRUE",
-        "-addext",
-        "keyUsage=critical,keyCertSign,cRLSign",
-        "-addext",
-        "subjectKeyIdentifier=hash",
+        "-config",
+        "issuer.cnf",
     ])?;
+    fs::remove_file(dir.join("issuer.cnf"))?;
     let mut peers = Vec::new();
     let identities = std::iter::once("hub".to_owned())
         .chain(std::iter::once("admin".to_owned()))
