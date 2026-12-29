@@ -17,6 +17,7 @@ tokio-util.workspace = true
 reqwest.workspace = true
 tracing.workspace = true
 tempfile.workspace = true
+x509-parser = "0.18"
 sentinel-core = { path = "../sentinel-core" }
 sentinel-store = { path = "../sentinel-store" }
 fs2 = "0.4"

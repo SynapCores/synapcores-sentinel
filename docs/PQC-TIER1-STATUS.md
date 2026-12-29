@@ -2,18 +2,12 @@
 
 [Requirements and exit criteria](SRD-PQC-Tier1-Defense.md) · [Fleet setup](FLEET.md)
 
-Use an isolated Linux pilot. **Do not deploy this build unattended.** Two
-conditions can interrupt the control plane.
-
-* Strict provisioning issues one-day leaf identities. Renew manually, update
-  the hub's DER pins and restart both ends before expiry. External issuance
-  still needs lifetime controls. The issuing CA has a separate lifetime.
-* Every accepted connection consumes signed journal space. Monitor
-  `state_dir/fleet-hub/tls.jsonl`. At the smaller of 128 MiB and the configured
-  fleet byte limit, new records that would exceed capacity fail and hub requests
-  can fail closed. Stop the pilot before capacity, preserve the journal and its
-  verification key, and verify the archive. Automatic rotation, uninterrupted
-  rollover and an external checkpoint for detecting tail removal remain open.
+Use an isolated Linux pilot. [Managed credentials and retention](FLEET-LIFECYCLE.md)
+covers opt-in automatic leaf renewal, systemd credential sealing and bounded
+signed rollover. Validate TPM or host-key access, SSH and boot restoration
+on the deployment platform before enabling unattended operation. Unmanaged
+profiles still require manual leaf renewal. All profiles require CA lifecycle
+planning and independent archival for long-term evidence.
 
 ## Upgrade and key custody
 
@@ -39,8 +33,7 @@ updating both ends and verifying a fresh handshake.
 
 Strict provisioning uses OpenSSL 3.5+ and owner-only files on tmpfs or ramfs.
 These keys are plaintext in memory and tmpfs can swap. Use a protected host
-and account for swap and crash dumps. Integrated TPM or OS sealing for ML-DSA
-is outstanding. The existing TPM RSA client path requires compatibility.
+and account for swap and crash dumps. Managed profiles seal persistent keys with systemd-creds. The existing TPM RSA client path requires compatibility.
 Keep the issuing key off agents. Preserve each node's evidence key separately
 from its rotating TLS identity using an external protected credential store.
 Restore the same evidence key to volatile storage before journal replay.
@@ -125,11 +118,11 @@ trust to the assessor.
 | SRD items | Evidence delivered | Remaining work |
 |---|---|---|
 | TLS 1–3, ID 1 | AWS-LC rustls TLS 1.3, strict ML-DSA-65 mutual authentication, hybrid-only default, refusal telemetry | Qualify mixed vendor stacks and client-side exception reporting |
-| ID 2, KMS 1 | Short-lived provisioning and volatile key checks | Automatic rotation, sealed storage and external lifetime enforcement |
+| ID 2, KMS 1 | Scheduled CSR renewal, hot reload, managed lifetime checks and systemd sealing | TPM and OS backend qualification, boot and multi-host SSH testing |
 | DISC 1–4 | Include directories, explicit listeners, TLS and SSH observations, declaration comparison and separate scoring | Automatic service mapping, full signature and chain attribution across services |
 | REM 1–4 | OpenSSH preference plan, signed operations, health checks and rollback | Additional services, privileged worker integration, interrupted transaction recovery and measured recovery deadline |
 | DET 1–3 | Downgrade and refusal events, certificate validity and weak signature counts | Anomaly detection, policy-driven response and ranked AI triage |
-| ATT 1, EV 1 | Signed chained handshake records with replay, signed configured snapshots and file exports | Rolling retention, independent checkpoints and universal signing including legacy paths and redirected stdout |
+| ATT 1, EV 1 | Bounded signed rollover with quiet-peer checkpoints, signed configured snapshots and file exports | Independent external checkpoints and universal signing including legacy paths and redirected stdout |
 | CBOM 1, RPT 1 | CycloneDX 1.6 peer observations, policy and HNDL indicators | Complete per-host declaration and service conformance across the fleet |
 | POL 1, CLI 1, API 1 | Versioned local policy, CLI operations, private file outputs and admin JSON | Distribution, role-specific policy and complete remote service inventory |
 
@@ -150,6 +143,7 @@ cargo test --locked -p sentinel-crypto --features fips
 cargo build --locked -p sentineld -p sentinelctl
 python3 scripts/validate-pqc.py --schema /path/to/bom-1.6.schema.json
 python3 scripts/validate-fleet.py
+python3 scripts/validate-lifecycle.py
 cargo test --locked -p sentinel-enforce local_ssh_migration -- --ignored
 ```
 

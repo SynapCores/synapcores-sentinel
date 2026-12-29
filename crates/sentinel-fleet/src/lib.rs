@@ -69,6 +69,21 @@ pub fn validate_config(config: &FleetConfig) -> Result<()> {
         matches!(config.key_provider.as_str(), "file" | "tpm2"),
         "fleet key_provider must be file or tpm2"
     );
+    if config.reload_identity {
+        ensure!(
+            !config.pqc.compat_mode && config.key_provider == "file",
+            "managed rotation requires strict file credentials"
+        );
+        ensure!(
+            (config.role == FleetRole::Hub) == config.rotation_pins_file.is_some(),
+            "managed hub requires a rotation pin file"
+        );
+    } else {
+        ensure!(
+            config.rotation_pins_file.is_none(),
+            "rotation pins require identity reload"
+        );
+    }
     if config.key_provider == "file" {
         ensure!(
             config.key_file.as_ref().is_some_and(|p| p.is_file()),

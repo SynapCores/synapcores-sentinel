@@ -117,6 +117,8 @@ impl Default for TriageConfig {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct FleetConfig {
+    pub reload_identity: bool,
+    pub rotation_pins_file: Option<PathBuf>,
     pub evidence_key: Option<PathBuf>,
     pub pqc: sentinel_crypto::Policy,
     pub enabled: bool,
@@ -145,6 +147,8 @@ impl Default for FleetConfig {
     fn default() -> Self {
         Self {
             enabled: false,
+            reload_identity: false,
+            rotation_pins_file: None,
             evidence_key: None,
             pqc: Default::default(),
             role: FleetRole::Agent,

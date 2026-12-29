@@ -54,6 +54,11 @@ includes fleet status for local operators.
 
 ## Certificate roles and renewal
 
+For automatic one-day leaf renewal and hot reload, follow the
+[managed lifecycle guide](FLEET-LIFECYCLE.md). It also covers sealed storage,
+pin updates, emergency revocation and signed evidence rollover. The remaining
+manual renewal instructions apply to unmanaged profiles.
+
 - **Agent certificate:** append only to its registered host's chain, submit its
   matching heartbeat, and read signed recommendations. It cannot query another
   host's activity, publish recommendations, change configuration, or unblock.
@@ -68,9 +73,8 @@ Strict leaf certificates last one day. Legacy provisioning with `--compat-mode` 
 registered certificate fingerprint, and restart the hub/agent to activate the
 new identity. Removing a pin and restarting revokes that identity immediately
 for new connections. The hub closes each HTTP connection after one request;
-there is no indefinite authenticated connection surviving a pin update. The
-current software does not automate your certificate issuer or expose an
-unauthenticated enrollment service.
+there is no indefinite authenticated connection surviving a pin update.
+Managed renewal uses a separate authenticated SSH channel.
 
 ## Durable evidence and remote anchors
 

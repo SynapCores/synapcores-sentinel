@@ -1590,6 +1590,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tempfile",
 ]
 
 [[package]]
@@ -1662,6 +1663,7 @@ dependencies = [
  "tokio-util",
  "toml",
  "tracing",
+ "x509-parser",
 ]
 
 [[package]]

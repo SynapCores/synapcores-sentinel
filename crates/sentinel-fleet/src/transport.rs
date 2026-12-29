@@ -54,6 +54,7 @@ impl FleetStats {
 pub struct BoundHub {
     listener: TcpListener,
     acceptor: TlsAcceptor,
+    fingerprint: String,
     config: FleetConfig,
     handle: HubHandle,
     tls: tokio::sync::watch::Sender<Value>,
@@ -74,22 +75,27 @@ impl BoundHub {
     pub async fn run(self, shutdown: CancellationToken) -> Result<()> {
         let limit = Arc::new(Semaphore::new(32));
         let mut sessions = JoinSet::new();
-        let peers = Arc::new(
-            self.config
-                .peers
-                .iter()
-                .cloned()
-                .map(|p| (p.cert_sha256.to_ascii_lowercase(), p))
-                .collect::<HashMap<_, _>>(),
-        );
+        let peers = Arc::new(pins(&self.config)?);
+        let config = Arc::new(self.config.clone());
+        let mut acceptor = self.acceptor;
+        let mut fingerprint = self.fingerprint;
+        let mut refresh = tokio::time::interval(Duration::from_secs(2));
+        refresh.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
             tokio::select! {
                 biased;
                 _=shutdown.cancelled()=>break,
                 Some(_)=sessions.join_next(),if !sessions.is_empty()=>{},
+                _=refresh.tick(),if self.config.reload_identity=>{
+                    match reload(&self.config,&fingerprint,||server_identity(&self.config)){
+                        Ok(Some((next,digest)))=>{acceptor=next;fingerprint=digest;tracing::info!("fleet hub identity renewed");}
+                        Ok(None)=>{}
+                        Err(error)=>tracing::warn!(%error,"rejecting replacement hub identity"),
+                    }
+                }
                 accepted=self.listener.accept()=>{
                     let(socket,_)=accepted?;let Ok(permit)=limit.clone().try_acquire_owned()else{continue;};
-                    let evidence=self.evidence.clone();let policy=self.config.pqc.clone();let tls=self.tls.clone();let acceptor=self.acceptor.clone();let peers=peers.clone();let state=self.handle.clone();let max=self.config.max_body_bytes;
+                    let evidence=self.evidence.clone();let policy=self.config.pqc.clone();let tls=self.tls.clone();let server_pin=fingerprint.clone();let acceptor=acceptor.clone();let peers=peers.clone();let config=config.clone();let state=self.handle.clone();let max=self.config.max_body_bytes;
                     sessions.spawn(async move{let _permit=permit;let outcome=tokio::time::timeout(Duration::from_secs(10),async{
                         let mut stream=acceptor.accept(socket).await.inspect_err(|error|{
                             tracing::warn!(%error,"fleet TLS handshake refused");
@@ -100,14 +106,21 @@ impl BoundHub {
                             });
                         })?;
                         let cert=stream.get_ref().1.peer_certificates().and_then(|c|c.first()).context("fleet peer certificate absent")?;
-                        let pin=hex::encode(Sha256::digest(cert.as_ref()));let peer=peers.get(&pin).context("unregistered fleet certificate")?;
+                        let pin=hex::encode(Sha256::digest(cert.as_ref()));
+                        // Consult the atomic trust file after mTLS so a just-renewed
+                        // identity never races an interval-based pin cache.
+                        let peers=if config.reload_identity {
+                            check_lifetime(cert)?;
+                            Arc::new(pins(&config).inspect_err(|error|tracing::error!(%error,"invalid renewal pins"))?)
+                        }else{peers};
+                        let peer=peers.get(&pin).context("unregistered fleet certificate")?;
                         let session=stream.get_ref().1;
                         let group=session.negotiated_key_exchange_group().map(|g|format!("{:?}",g.name()));
                         let hybrid=group.as_deref().is_some_and(|g|g.eq_ignore_ascii_case(&policy.preferred_group));
                         if !hybrid {tracing::warn!(host=%peer.host_id,"pq_downgrade");}
                         if policy.compat_mode {tracing::warn!(host=%peer.host_id,"fleet compatibility policy active");}
                         let sample=json!({
-                            "schema_version":2,"host":peer.host_id,"method":"negotiated",
+                            "schema_version":2,"host":peer.host_id,"certificate_sha256":pin,"hub_certificate_sha256":server_pin,"method":"negotiated",
                             "observed_ms":unix_ms(),"protocol":session.protocol_version().map(|v|format!("{v:?}")),
                             "cipher_suite":session.negotiated_cipher_suite().map(|s|format!("{:?}",s.suite())),
                             "group":group,"key_exchange_group":group,"provider":sentinel_crypto::BACKEND,
@@ -144,12 +157,7 @@ impl BoundHub {
     }
 }
 
-pub async fn bind_hub(config: &FleetConfig, state_dir: &Path) -> Result<BoundHub> {
-    validate_config(config)?;
-    ensure!(
-        config.enabled && config.role == FleetRole::Hub,
-        "fleet hub role required"
-    );
+fn server_identity(config: &FleetConfig) -> Result<TlsAcceptor> {
     let ca = read_public(config.ca_file.as_deref().context("fleet CA missing")?)?;
     let cert = read_public(
         config
@@ -172,6 +180,18 @@ pub async fn bind_hub(config: &FleetConfig, state_dir: &Path) -> Result<BoundHub
     }
     ensure!(!roots.is_empty(), "fleet CA has no certificates");
     let provider = config.pqc.provider()?;
+    if config.reload_identity {
+        let certs = CertificateDer::pem_slice_iter(&cert).collect::<Result<Vec<_>, _>>()?;
+        let leaf = certs.first().context("missing server leaf")?;
+        check_lifetime(leaf)?;
+        rustls::client::verify_server_cert_signed_by_trust_anchor(
+            &rustls::server::ParsedCertificate::try_from(leaf)?,
+            &roots,
+            &certs[1..],
+            rustls::pki_types::UnixTime::now(),
+            provider.signature_verification_algorithms.all,
+        )?;
+    }
     let verifier =
         WebPkiClientVerifier::builder_with_provider(Arc::new(roots), provider.clone()).build()?;
     let certs = CertificateDer::pem_slice_iter(&cert)
@@ -182,11 +202,97 @@ pub async fn bind_hub(config: &FleetConfig, state_dir: &Path) -> Result<BoundHub
         .with_protocol_versions(&[&rustls::version::TLS13])?
         .with_client_cert_verifier(verifier)
         .with_single_cert(certs, key)?;
+    Ok(TlsAcceptor::from(Arc::new(server)))
+}
+
+fn identity_hash(config: &FleetConfig) -> Result<String> {
+    let bytes = read_public(config.cert_file.as_deref().context("missing leaf")?)?;
+    let leaf = CertificateDer::from_pem_slice(&bytes)?;
+    Ok(hex::encode(Sha256::digest(leaf.as_ref())))
+}
+
+fn check_lifetime(leaf: &CertificateDer<'_>) -> Result<()> {
+    let (_, cert) = x509_parser::parse_x509_certificate(leaf.as_ref())
+        .map_err(|_| anyhow::anyhow!("invalid leaf"))?;
+    let validity = cert.validity();
+    ensure!(
+        validity.is_valid()
+            && (1..=86400)
+                .contains(&(validity.not_after.timestamp() - validity.not_before.timestamp())),
+        "managed identity must be current with lifetime <=24h"
+    );
+    Ok(())
+}
+
+fn reload<T>(
+    cfg: &FleetConfig,
+    current: &str,
+    load: impl FnOnce() -> Result<T>,
+) -> Result<Option<(T, String)>> {
+    let digest = identity_hash(cfg)?;
+    if current == digest {
+        return Ok(None);
+    }
+    let next = load()?;
+    ensure!(
+        identity_hash(cfg)? == digest,
+        "identity changed during reload"
+    );
+    Ok(Some((next, digest)))
+}
+
+// Only the configured host list grants roles. A pin file cannot create a peer.
+fn pins(cfg: &FleetConfig) -> Result<HashMap<String, FleetPeerConfig>> {
+    let Some(path) = &cfg.rotation_pins_file else {
+        return Ok(cfg
+            .peers
+            .iter()
+            .cloned()
+            .map(|p| (p.cert_sha256.to_ascii_lowercase(), p))
+            .collect());
+    };
+    let mut rotated: HashMap<String, Vec<String>> =
+        serde_json::from_slice(&private_file(path, 2 * 1024 * 1024)?)?;
+    let mut out = HashMap::new();
+    for peer in &cfg.peers {
+        let keys = rotated
+            .remove(&peer.host_id)
+            .context("missing managed peer")?;
+        ensure!(keys.len() <= 16, "too many overlapping certificates");
+        for id in keys {
+            ensure!(
+                id.len() == 64 && id.bytes().all(|x| x.is_ascii_hexdigit()),
+                "invalid rotation fingerprint"
+            );
+            let id = id.to_ascii_lowercase();
+            let mut entry = peer.clone();
+            entry.cert_sha256 = id.clone();
+            ensure!(out.insert(id, entry).is_none(), "ambiguous renewal pin");
+        }
+    }
+    ensure!(rotated.is_empty(), "unregistered renewal identity");
+    Ok(out)
+}
+
+pub async fn bind_hub(config: &FleetConfig, state_dir: &Path) -> Result<BoundHub> {
+    validate_config(config)?;
+    ensure!(
+        config.enabled && config.role == FleetRole::Hub,
+        "fleet hub role required"
+    );
+    pins(config)?;
+    let fingerprint = identity_hash(config)?;
+    let acceptor = server_identity(config)?;
+    ensure!(
+        identity_hash(config)? == fingerprint,
+        "identity changed during startup"
+    );
     let handle = journal::open(config, state_dir)?;
     let (evidence, initial) = if let Some(path) = &config.evidence_key {
         use sentinel_crypto::evidence::{Journal, Signer};
         let file = journal::private_open(&state_dir.join("fleet-hub/tls.jsonl"), true)?;
         let (log, peers) = Journal::open(
+            &state_dir.join("fleet-hub/tls.jsonl"),
             file,
             Signer::load(path)?,
             config.max_disk_bytes.min(128 * 1024 * 1024),
@@ -212,7 +318,8 @@ pub async fn bind_hub(config: &FleetConfig, state_dir: &Path) -> Result<BoundHub
         evidence,
         tls: tokio::sync::watch::channel(initial).0,
         listener,
-        acceptor: TlsAcceptor::from(Arc::new(server)),
+        acceptor,
+        fingerprint,
         config: config.clone(),
         handle,
     })
@@ -428,6 +535,20 @@ impl FleetClient {
                 .context("fleet client certificate required")?,
         )?)
         .collect::<std::result::Result<Vec<_>, _>>()?;
+        if config.reload_identity {
+            let leaf = certs.first().context("missing client leaf")?;
+            check_lifetime(leaf)?;
+            WebPkiClientVerifier::builder_with_provider(
+                Arc::new(roots.clone()),
+                config.pqc.provider()?,
+            )
+            .build()?
+            .verify_client_cert(
+                leaf,
+                &certs[1..],
+                rustls::pki_types::UnixTime::now(),
+            )?;
+        }
         let tls = rustls::ClientConfig::builder_with_provider(config.pqc.provider()?)
             .with_protocol_versions(&[&rustls::version::TLS13])?
             .with_root_certificates(roots);
@@ -769,7 +890,12 @@ pub async fn run_agent(
         config.enabled && config.role == FleetRole::Agent,
         "fleet agent role required"
     );
-    let client = FleetClient::new(&config)?;
+    let mut fingerprint = identity_hash(&config)?;
+    let mut client = FleetClient::new(&config)?;
+    ensure!(
+        identity_hash(&config)? == fingerprint,
+        "identity changed during startup"
+    );
     let state = state_dir.clone();
     let source = audit_path.clone();
     let journal = Arc::new(std::sync::Mutex::new(
@@ -780,6 +906,17 @@ pub async fn run_agent(
     let mut delay = config.interval_secs;
     loop {
         tokio::select! {_=shutdown.cancelled()=>return Ok(()),_=tokio::time::sleep(Duration::from_secs(delay))=>{}}
+        if config.reload_identity {
+            match reload(&config, &fingerprint, || FleetClient::new(&config)) {
+                Ok(Some((next, digest))) => {
+                    client = next;
+                    fingerprint = digest;
+                    tracing::info!("fleet agent identity renewed");
+                }
+                Ok(None) => {}
+                Err(error) => tracing::warn!(%error,"rejecting replacement agent identity"),
+            }
+        }
         let cycle: Result<bool> = async {
             let cap = config.max_body_bytes;
             let log = journal.clone();

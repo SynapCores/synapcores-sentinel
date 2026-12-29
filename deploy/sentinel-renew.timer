@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Sentinel fleet certificate expiry every 30 minutes
+
+[Timer]
+OnBootSec=1min
+OnCalendar=*-*-* *:00,30:00
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target
