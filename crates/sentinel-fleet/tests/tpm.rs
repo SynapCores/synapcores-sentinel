@@ -3,7 +3,7 @@ use anyhow::{ensure, Result};
 use rustls::pki_types::{pem::PemObject, CertificateDer};
 use rustls::sign::SigningKey;
 use sentinel_core::FleetConfig;
-use sentinel_fleet::{bind_hub, provision, FleetClient, TpmSigningKey};
+use sentinel_fleet::{bind_hub, provision_with_policy, FleetClient, TpmSigningKey};
 use sentinel_store::AuditLog;
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -35,7 +35,7 @@ async fn external_signer_proves_possession_in_real_mutual_tls_without_pem_identi
         fs::set_permissions(temp.path(), fs::Permissions::from_mode(0o700))?;
     }
     let pki = temp.path().join("pki");
-    provision(&pki, &["agent-a".into()], &[], 1)?;
+    provision_with_policy(&pki, &["agent-a".into()], &[], 1, true)?;
     openssl(
         &pki,
         &[

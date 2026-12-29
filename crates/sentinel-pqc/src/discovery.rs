@@ -17,10 +17,14 @@ pub struct Source {
 }
 
 pub fn discover() -> Discovery {
-    scan(Path::new("/etc"))
+    discover_with(&[])
 }
 
-fn scan(root: &Path) -> Discovery {
+pub fn discover_with(extra: &[std::path::PathBuf]) -> Discovery {
+    scan(Path::new("/etc"), extra)
+}
+
+fn scan(root: &Path, extra: &[std::path::PathBuf]) -> Discovery {
     let mut result = Discovery::default();
     let mut files = [
         "ssh/sshd_config",
@@ -40,8 +44,12 @@ fn scan(root: &Path) -> Discovery {
         "apache2/conf-enabled",
         "httpd/conf.d",
         "openvpn/server",
-    ] {
-        let path = root.join(dir);
+    ]
+    .into_iter()
+    .map(|dir| root.join(dir))
+    .chain(extra.iter().cloned())
+    {
+        let path = dir;
         let entries = match fs::read_dir(&path) {
             Ok(entries) => entries,
             Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
@@ -70,6 +78,7 @@ fn scan(root: &Path) -> Discovery {
         }
     }
     files.sort();
+    files.dedup();
     result.truncated |= files.len() > 64;
     for file in files.into_iter().take(64) {
         let (status, count) = match inventory(&file) {
@@ -106,9 +115,9 @@ fn local_files_and_dropins() {
     )
     .unwrap();
     fs::write(root.join("nginx/conf.d/key.pem"), "Groups X25519").unwrap();
-    let scan = scan(root);
+    let scan = scan(root, &[]);
     assert_eq!(scan.sources.len(), 2);
     assert_eq!(scan.sources[0].status, "unreadable_or_unsupported");
     assert_eq!(scan.assets.len(), 3);
-    assert_eq!(super::readiness(&scan.assets).score, Some(50));
+    assert_eq!(super::readiness(&scan.assets).score, None);
 }

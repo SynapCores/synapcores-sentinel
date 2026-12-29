@@ -7,7 +7,8 @@ mod tpm;
 mod transport;
 
 pub use journal::{HubHandle, HubSnapshot};
-pub use provision::provision;
+pub use provision::{provision, provision_with_policy};
+
 pub use tpm::TpmSigningKey;
 pub use transport::{bind_hub, run_agent, BoundHub, FleetClient, FleetStats};
 

@@ -218,6 +218,19 @@ impl Config {
         {
             bail!("report max_recent must be 1..4096 and export interval 5..86400 seconds");
         }
+        if self.discovery.pqc_listeners.len() > 16
+            || self.discovery.pqc_include_dirs.len() > 16
+            || self.discovery.pqc_listeners.iter().any(|p| {
+                !p.address.ip().is_loopback()
+                    || p.address.port() == 0
+                    || !matches!(p.protocol.as_str(), "ssh" | "tls")
+            })
+        {
+            bail!("PQC discovery requires bounded local listeners and directories");
+        }
+        if self.fleet.enabled {
+            self.fleet.pqc.provider()?;
+        }
         if !(60..=604800).contains(&self.discovery.rescan_secs) {
             bail!("discovery rescan interval must be 60..604800 seconds");
         }

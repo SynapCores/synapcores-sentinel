@@ -10,6 +10,7 @@ use tokio::net::UnixStream;
 
 pub mod authority;
 mod feeds;
+pub mod remediation;
 pub use feeds::{FeedReplaceRequest, KernelFeedEntry};
 
 const MAX_FRAME: u64 = 2048;

@@ -82,7 +82,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="sentinel-fleet-e2e-") as temporary:
         root = Path(temporary)
         pki = root / "pki"
-        subprocess.run([str(ctl), "fleet", "provision", str(pki), "--hosts", "agent-a,agent-b", "--hub-name", "localhost", "--days", "1"],
+        subprocess.run([str(ctl), "fleet", "provision", str(pki), "--compat-mode", "--hosts", "agent-a,agent-b", "--hub-name", "localhost", "--days", "1"],
                        capture_output=True, check=True, timeout=30)
         reservations = reserve_ports(6)
         hub_port, hub_metrics, a_metrics, b_metrics, a_decoy, b_decoy = [sock.getsockname()[1] for sock in reservations]

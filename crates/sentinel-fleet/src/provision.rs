@@ -16,6 +16,19 @@ use std::{
 /// Creates a private reviewable PKI/config directory; installs nothing and does
 /// not start a service. The CA and signing seed stay on the operator's machine.
 pub fn provision(dir: &Path, hosts: &[String], hub_names: &[String], days: u32) -> Result<Value> {
+    provision_with_policy(dir, hosts, hub_names, days, false)
+}
+
+pub fn provision_with_policy(
+    dir: &Path,
+    hosts: &[String],
+    hub_names: &[String],
+    days: u32,
+    compat_mode: bool,
+) -> Result<Value> {
+    if !compat_mode {
+        ensure!(days == 1, "strict identities have a 24-hour lifetime");
+    }
     ensure!(
         !dir.exists(),
         "fleet provisioning destination already exists"
@@ -48,6 +61,9 @@ pub fn provision(dir: &Path, hosts: &[String], hub_names: &[String], days: u32) 
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(parent)?;
+    if !compat_mode {
+        sentinel_crypto::require_volatile(parent)?;
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -73,10 +89,22 @@ pub fn provision(dir: &Path, hosts: &[String], hub_names: &[String], days: u32) 
     }
     let dir = dir.canonicalize()?;
     let call = |args: &[&str]| -> Result<()> {
-        openssl_bounded(&dir, args, false)?;
+        let args: Vec<_> = args
+            .iter()
+            .copied()
+            .filter(|a| compat_mode || *a != "-sha256")
+            .collect();
+        openssl_bounded(&dir, &args, false)?;
         Ok(())
     };
-    write_tls_private_key(&dir.join("ca.key.pem"))?;
+    let generate = |name: &str| -> Result<()> {
+        if compat_mode {
+            return write_tls_private_key(&dir.join(name));
+        }
+        call(&["genpkey", "-algorithm", "ML-DSA-65", "-out", name])
+            .context("ML-DSA-65 provisioning requires OpenSSL 3.5 or later")
+    };
+    generate("ca.key.pem")?;
     call(&[
         "req",
         "-new",
@@ -107,7 +135,7 @@ pub fn provision(dir: &Path, hosts: &[String], hub_names: &[String], days: u32) 
         let csr = format!("{id}.csr.pem");
         let cert = format!("{id}.cert.pem");
         let subject = format!("/CN={id}");
-        write_tls_private_key(&dir.join(&key))?;
+        generate(&key)?;
         call(&[
             "req", "-new", "-sha256", "-key", &key, "-subj", &subject, "-out", &csr,
         ])?;
@@ -177,7 +205,21 @@ pub fn provision(dir: &Path, hosts: &[String], hub_names: &[String], days: u32) 
     fs::write(dir.join("recommendations.key"), format!("{seed_text}\n"))?;
     let public_key = hex::encode(signing.verifying_key().to_bytes());
     fs::write(dir.join("recommendations.pub"), format!("{public_key}\n"))?;
+    let evidence_key = |id: &str| -> Result<Option<std::path::PathBuf>> {
+        if compat_mode {
+            return Ok(None);
+        }
+        let path = dir.join(format!("{id}.evidence.der"));
+        let public = sentinel_crypto::evidence::Signer::generate(&path)?;
+        fs::write(dir.join(format!("{id}.evidence.pub")), public)?;
+        Ok(Some(path))
+    };
     let base = FleetConfig {
+        evidence_key: evidence_key("hub")?,
+        pqc: sentinel_crypto::Policy {
+            compat_mode,
+            ..Default::default()
+        },
         enabled: true,
         host_id: "hub".into(),
         role: FleetRole::Hub,
@@ -199,6 +241,7 @@ pub fn provision(dir: &Path, hosts: &[String], hub_names: &[String], days: u32) 
         .chain(std::iter::once("admin"))
     {
         let config = FleetConfig {
+            evidence_key: evidence_key(host)?,
             role: FleetRole::Agent,
             host_id: host.into(),
             hub_url: Some("https://127.0.0.1:9791".into()),
@@ -224,7 +267,7 @@ pub fn provision(dir: &Path, hosts: &[String], hub_names: &[String], days: u32) 
         }
     }
     let mut readme = fs::File::create(dir.join("README.txt"))?;
-    writeln!(readme,"Fleet PKI created for {days} days. No services started.\nKeep ca.key.pem and recommendations.key on the operator/hub only.\nEach agent receives only ca.pem, its own cert/key, recommendations.pub and reviewed configuration.\nMerge the JSON fleet object into your daemon [fleet] TOML, updating paths and hub_url.\nHub bind defaults loopback; explicitly choose a fleet interface and matching SAN DNS/IP before deployment.\nCertificates expire automatically; renew, update configured DER certificate pins, then restart to activate/revoke.\nProvisioned profiles use owner-only software private keys. An optional TPM2 RSA-PSS client signer is available; see docs/FLEET.md for its hardware qualification boundary.")?;
+    writeln!(readme,"Fleet PKI created for {days} days. No services started.\nKeep ca.key.pem and recommendations.key on the operator/hub only.\nEach agent receives only ca.pem, its own cert/key, recommendations.pub and reviewed configuration.\nMerge the JSON fleet object into your daemon [fleet] TOML, updating paths and hub_url.\nHub bind defaults loopback; explicitly choose a fleet interface and matching SAN DNS/IP before deployment.\nCertificates expire automatically; renew, update configured DER certificate pins, then restart to activate/revoke.\nStrict profiles require volatile storage for each identity and its corresponding .evidence.der key. Keep the public evidence key separately for verification. An optional TPM2 RSA-PSS client signer is available; see docs/FLEET.md for its hardware qualification boundary.")?;
     Ok(
         json!({"directory":dir,"hosts":hosts,"certificate_days":days,"hub_names":hub_names,"recommendations_public_key":public_key,"peer_certificate_pins":peers,"services_started":false,"review_required":true}),
     )
@@ -232,14 +275,14 @@ pub fn provision(dir: &Path, hosts: &[String], hub_names: &[String], days: u32) 
 
 fn write_tls_private_key(path: &Path) -> Result<()> {
     // Some LibreSSL versions emit a short SEC1 scalar for P-256 keys whose
-    // private value starts with zero. Ring correctly requires the fixed-width
+    // private value starts with zero. The backend requires the fixed-width
     // encoding. Generate explicit P-256 PKCS8 with the already qualified Rust
     // provider; OpenSSL continues to issue certificates with the same policy.
     let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)
         .context("generate fleet TLS key")?;
     let pem = key.serialize_pem();
     let parsed = PrivateKeyDer::from_pem_slice(pem.as_bytes())?;
-    rustls::crypto::ring::sign::any_supported_type(&parsed)
+    rustls::crypto::aws_lc_rs::sign::any_supported_type(&parsed)
         .context("generated fleet TLS key is not supported by the TLS provider")?;
     let parent = path.parent().context("fleet TLS key parent")?;
     let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
@@ -318,7 +361,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn generated_tls_keys_are_private_pkcs8_and_accepted_by_ring() {
+    fn generated_tls_keys_are_private_pkcs8_and_accepted_by_aws_lc() {
         let directory = tempfile::tempdir().unwrap();
         for name in ["ca.key.pem", "hub.key.pem", "agent.key.pem"] {
             let path = directory.path().join(name);
@@ -326,7 +369,7 @@ mod tests {
             let bytes = fs::read(&path).unwrap();
             let key = PrivateKeyDer::from_pem_slice(&bytes).unwrap();
             assert!(matches!(key, PrivateKeyDer::Pkcs8(_)));
-            let signing = rustls::crypto::ring::sign::any_supported_type(&key).unwrap();
+            let signing = rustls::crypto::aws_lc_rs::sign::any_supported_type(&key).unwrap();
             assert!(signing
                 .choose_scheme(&[rustls::SignatureScheme::ECDSA_NISTP256_SHA256])
                 .is_some());

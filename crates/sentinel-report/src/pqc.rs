@@ -9,6 +9,43 @@ pub fn render(p: &Value, tls: &Value) -> String {
     let num = |v: &Value| v.as_u64().unwrap_or_default();
     let label = |v: &Value| escape_html(v.as_str().unwrap_or("—"));
     if tls.is_object() {
+        write!(
+            html,
+            "<p>Refused handshakes {} · Classical downgrades {} · Compatibility mode {} · {}</p>",
+            num(&tls["refusals"]),
+            num(&tls["downgrades"]),
+            tls["policy"]["compat_mode"] == true,
+            label(&tls["finding"])
+        )
+        .unwrap();
+        for peer in tls["peers"]
+            .as_object()
+            .into_iter()
+            .flat_map(|p| p.values())
+        {
+            write!(
+                html,
+                "<p>Peer {} · {} · Hybrid required and negotiated {} · HNDL {}</p>",
+                label(&peer["host"]),
+                label(&peer["group"]),
+                peer["enforced"] == true,
+                label(&peer["hndl"])
+            )
+            .unwrap();
+        }
+    }
+    for obs in p["listeners"].as_array().into_iter().flatten() {
+        write!(
+            html,
+            "<p>Listener {} · {} · {} · {}</p>",
+            label(&obs["service"]),
+            label(&obs["address"]),
+            label(&obs["group"]),
+            label(&obs["finding"])
+        )
+        .unwrap();
+    }
+    if tls["protocol"].is_string() {
         write!(html,"<p><strong>Latest fleet hub handshake</strong> · {} · {} · Group {} · {} · Unix ms {}</p>",label(&tls["protocol"]),label(&tls["cipher_suite"]),label(&tls["group"]),label(&tls["provider"]),num(&tls["observed_ms"])).unwrap();
     }
     let m = &p["materials"];
@@ -62,7 +99,7 @@ pub fn render(p: &Value, tls: &Value) -> String {
             "<p><strong>Partial discovery.</strong> The score covers only collected evidence.</p>",
         );
     }
-    html.push_str("<p>Each distinct declaration earns 100 points for a matching NIST parameter, 50 for a recognized ML-KEM hybrid and zero otherwise. The average includes unknowns. This does not establish negotiated use or FIPS compliance.</p>");
+    html.push_str("<p>The latest fleet exchange scores 100 for required hybrid KEX, 50 for negotiated hybrid and 0 for classical exchange. Declarations alone are unscored. This sample cannot establish fleet-wide protection or FIPS validation.</p>");
     if let Some(rows) = p["findings"].as_array().filter(|a| !a.is_empty()) {
         html.push_str(r#"<div class="scroll"><table><thead><tr><th>Algorithm</th><th>Source</th><th>Standard</th><th>Finding</th><th>Next step</th></tr></thead><tbody>"#);
         for row in rows {

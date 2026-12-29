@@ -2,7 +2,7 @@ use anyhow::Result;
 use rustls::pki_types::{pem::PemObject, CertificateDer};
 use sentinel_core::FleetConfig;
 use sentinel_fleet::{
-    bind_hub, provision, run_agent, verify_recommendation, FleetClient, FleetStats,
+    bind_hub, provision_with_policy, run_agent, verify_recommendation, FleetClient, FleetStats,
 };
 use sentinel_store::AuditLog;
 use serde_json::json;
@@ -25,11 +25,12 @@ impl Fixture {
             fs::set_permissions(temp.path(), fs::Permissions::from_mode(0o700))?;
         }
         let pki = temp.path().join("pki");
-        provision(
+        provision_with_policy(
             &pki,
             &["agent-a".into(), "agent-b".into(), "unregistered".into()],
             &[],
             1,
+            true,
         )?;
         let mut hub: FleetConfig = serde_json::from_slice(&fs::read(pki.join("hub.fleet.json"))?)?;
         hub.bind = "127.0.0.1:0".parse()?;
@@ -93,6 +94,8 @@ async fn mtls_roles_identity_and_original_hash_chains_are_enforced() -> Result<(
             .seq,
         1
     );
+    assert_eq!(tls.borrow()["group"], "X25519MLKEM768");
+    assert_eq!(tls.borrow()["protocol"], "TLSv1_3");
     for key in ["protocol", "cipher_suite", "group"] {
         assert!(tls.borrow()[key].is_string(), "{key}");
     }
@@ -101,6 +104,11 @@ async fn mtls_roles_identity_and_original_hash_chains_are_enforced() -> Result<(
         .await
         .is_err());
     assert!(agent.status().await.is_err());
+    assert!(agent.pqc().await.is_err());
+    assert_eq!(
+        admin.pqc().await?["components"]["fleet_tls"]["peers"]["agent-a"]["group"],
+        "X25519MLKEM768"
+    );
     assert_eq!(
         admin
             .status()
@@ -360,6 +368,127 @@ async fn expired_mtls_identity_is_refused() -> Result<()> {
     let mut config = fixture.client("agent-a", &url)?;
     config.cert_file = Some(cert);
     assert!(FleetClient::new(&config)?.recommendations().await.is_err());
+    cancel.cancel();
+    task.await??;
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn strict_mldsa_fleet() -> Result<()> {
+    if !std::process::Command::new("/usr/bin/openssl")
+        .args(["list", "-signature-algorithms"])
+        .output()?
+        .stdout
+        .windows(9)
+        .any(|w| w == b"ML-DSA-65")
+    {
+        eprintln!("ML-DSA provisioning unavailable on this OpenSSL version");
+        return Ok(());
+    }
+    let temp = tempfile::tempdir_in("/dev/shm")?;
+    let dir = temp.path().join("fleet");
+    sentinel_fleet::provision(&dir, &["one".into(), "two".into()], &[], 1)?;
+    let mut cfg: FleetConfig = serde_json::from_slice(&fs::read(dir.join("hub.fleet.json"))?)?;
+    cfg.bind = "127.0.0.1:0".parse()?;
+    let hub = bind_hub(&cfg, &temp.path().join("state")).await?;
+    let url = format!("https://{}", hub.local_addr()?);
+    let tls = hub.tls_evidence();
+    let cancel = CancellationToken::new();
+    let task = tokio::spawn(hub.run(cancel.clone()));
+    for id in ["admin", "one", "two"] {
+        let mut client: FleetConfig =
+            serde_json::from_slice(&fs::read(dir.join(format!("{id}.fleet.json")))?)?;
+        client.hub_url = Some(url.clone());
+        let result = FleetClient::new(&client)?.status().await;
+        if id == "admin" {
+            result?;
+        }
+        assert_eq!(tls.borrow()["peers"][id]["group"], "X25519MLKEM768");
+    }
+    cancel.cancel();
+    task.await??;
+    let state = temp.path().join("state");
+    let reloaded = bind_hub(&cfg, &state).await?;
+    assert_eq!(
+        reloaded.tls_evidence().borrow()["peers"]["one"]["enforced"],
+        true
+    );
+    drop(reloaded);
+    let path = state.join("fleet-hub/tls.jsonl");
+    let mut bytes = fs::read(&path)?;
+    let pos = bytes.windows(5).position(|w| w == b"admin").unwrap();
+    bytes[pos] = b'X';
+    fs::write(&path, bytes)?;
+    assert!(bind_hub(&cfg, &state).await.is_err());
+    Ok(())
+}
+
+#[tokio::test]
+async fn classical_only_refused_and_reported() -> Result<()> {
+    let f = Fixture::new()?;
+    let hub = bind_hub(&f.hub, &f.state).await?;
+    let addr = hub.local_addr()?;
+    let tls = hub.tls_evidence();
+    let cancel = CancellationToken::new();
+    let task = tokio::spawn(hub.run(cancel.clone()));
+    let mut provider = rustls::crypto::aws_lc_rs::default_provider();
+    provider.kx_groups = vec![rustls::crypto::aws_lc_rs::kx_group::X25519];
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add(CertificateDer::from_pem_slice(&fs::read(
+        f.pki.join("ca.pem"),
+    )?)?)?;
+    let cfg = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
+        .with_protocol_versions(&[&rustls::version::TLS13])?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    let stream = tokio::net::TcpStream::connect(addr).await?;
+    let err = tokio_rustls::TlsConnector::from(Arc::new(cfg))
+        .connect("localhost".try_into()?, stream)
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("HandshakeFailure"), "{err}");
+    assert_eq!(tls.borrow()["refusals"], 1);
+    cancel.cancel();
+    task.await??;
+    Ok(())
+}
+
+#[tokio::test]
+async fn compatibility_records_classical_exchange() -> Result<()> {
+    use rustls::pki_types::PrivateKeyDer;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut fixture = Fixture::new()?;
+    fixture.hub.pqc.hybrid_required = false;
+    let hub = bind_hub(&fixture.hub, &fixture.state).await?;
+    let tls = hub.tls_evidence();
+    let addr = hub.local_addr()?;
+    let cancel = CancellationToken::new();
+    let task = tokio::spawn(hub.run(cancel.clone()));
+    let mut provider = rustls::crypto::aws_lc_rs::default_provider();
+    provider.kx_groups = vec![rustls::crypto::aws_lc_rs::kx_group::X25519];
+    let read = |name: &str| fs::read(fixture.pki.join(name));
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add(CertificateDer::from_pem_slice(&read("ca.pem")?)?)?;
+    let cfg = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
+        .with_protocol_versions(&[&rustls::version::TLS13])?
+        .with_root_certificates(roots)
+        .with_client_auth_cert(
+            vec![CertificateDer::from_pem_slice(&read("admin.cert.pem")?)?],
+            PrivateKeyDer::from_pem_slice(&read("admin.key.pem")?)?,
+        )?;
+    let tcp = tokio::net::TcpStream::connect(addr).await?;
+    let mut stream = tokio_rustls::TlsConnector::from(Arc::new(cfg))
+        .connect("localhost".try_into()?, tcp)
+        .await?;
+    stream
+        .write_all(b"GET /v1/fleet/status HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        .await?;
+    let mut buf = [0; 16];
+    stream.read_exact(&mut buf).await?;
+    assert_eq!(tls.borrow()["finding"], "pq_downgrade");
+    assert_eq!(tls.borrow()["downgrades"], 1);
+    assert_eq!(tls.borrow()["enforced"], false);
     cancel.cancel();
     task.await??;
     Ok(())

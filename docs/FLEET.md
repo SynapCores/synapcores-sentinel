@@ -12,10 +12,12 @@ same journal without altering the SynapCores cursor.
 
 ## Create a private fleet
 
-Use the supplied CLI with OpenSSL installed at `/usr/bin/openssl`:
+Read the [Tier 1 pilot limits](PQC-TIER1-STATUS.md) before upgrading.
+Strict mode needs Linux tmpfs or ramfs for keys and OpenSSL 3.5+ at
+`/usr/bin/openssl` for provisioning. Use this example for a disposable pilot.
 
 ```sh
-sentinelctl fleet provision ./fleet-pki --hosts web-a,web-b --hub-name fleet.example.internal --days 7
+sentinelctl fleet provision /dev/shm/fleet-pki --hosts web-a,web-b --hub-name fleet.example.internal --days 1
 ```
 
 This creates a **new mode-0700 directory**, a private CA, short-lived client and
@@ -27,7 +29,7 @@ per-command deadline; existing destinations are refused.
 
 Keep `ca.key.pem` on the issuing/operator machine. Keep
 `recommendations.key` on the hub/operator only. An agent receives **only**
-`ca.pem`, its own certificate/private key, the pinned recommendation public key,
+`ca.pem`, its own certificate/private key and evidence signing key, the pinned recommendation public key,
 and its reviewed daemon configuration. Never copy the entire PKI directory to
 an agent. The private keys and profiles are owner-only files.
 
@@ -41,9 +43,9 @@ isolated validation and the supplied `--hub-name` values for deployment.
 Run the reviewed hub and agent profiles:
 
 ```sh
-sentineld --config fleet-pki/hub.toml
+sentineld --config /dev/shm/fleet-pki/hub.toml
 sentineld --config /etc/sentineld/web-a.toml
-sentinelctl fleet status --config fleet-pki/admin.toml
+sentinelctl fleet status --config /dev/shm/fleet-pki/admin.toml
 ```
 
 No unauthenticated fleet HTTP endpoint exists. Remote status/activity requires
@@ -62,7 +64,7 @@ includes fleet status for local operators.
   name and certificate validity are checked by the client; redirects and
   environment proxy settings are disabled.
 
-Certificates are issued for 1–30 days. Renew through the operator CA, update the
+Strict leaf certificates last one day. Legacy provisioning with `--compat-mode` allows 1–30 days. Renew through the operator CA, update the
 registered certificate fingerprint, and restart the hub/agent to activate the
 new identity. Removing a pin and restarting revokes that identity immediately
 for new connections. The hub closes each HTTP connection after one request;
@@ -109,7 +111,7 @@ Two options are available:
 1. An administrator explicitly publishes a signed recommendation:
 
    ```sh
-   sentinelctl fleet recommend 192.0.2.44 --config fleet-pki/admin.toml --ttl-secs 600 --reason 'Confirmed attack in reviewed evidence'
+   sentinelctl fleet recommend 192.0.2.44 --config /dev/shm/fleet-pki/admin.toml --ttl-secs 600 --reason 'Confirmed attack in reviewed evidence'
    ```
 
 2. With `allow_auto_block = true` on the hub and a configured signing key, the

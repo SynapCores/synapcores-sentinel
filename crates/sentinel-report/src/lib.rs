@@ -105,6 +105,7 @@ struct State {
 
 #[derive(Clone)]
 pub struct Reporter {
+    signer: Option<Arc<sentinel_crypto::evidence::Signer>>,
     state: Arc<Mutex<State>>,
     max_recent: usize,
 }
@@ -400,6 +401,7 @@ fn ai_snapshot(state: &State, max_recent: usize) -> Value {
 impl Reporter {
     pub fn new(max_recent: usize) -> Self {
         Self {
+            signer: None,
             state: Arc::new(Mutex::new(State {
                 started_ms: unix_ms(),
                 ..Default::default()
@@ -600,6 +602,29 @@ impl Reporter {
             .and_then(|v| v["mode"].as_str())
             .or(state.mode.as_deref())
             .unwrap_or("unknown");
+        let mut components = state.components.clone();
+        if let Some(tls) = components
+            .get("fleet_tls")
+            .filter(|v| v["hybrid"].is_boolean())
+        {
+            let hybrid = tls["hybrid"] == true;
+            let enforced = hybrid && tls["enforced"] == true;
+            if let Some(pqc) = components
+                .get_mut("pqc")
+                .filter(|v| v["readiness"].is_object())
+            {
+                let r = &mut pqc["readiness"];
+                r["score"] = json!(if enforced {
+                    100
+                } else if hybrid {
+                    50
+                } else {
+                    0
+                });
+                r["negotiated"] = json!(true);
+                r["enforced"] = json!(enforced);
+            }
+        }
         json!({
             "schema_version":1,"mode":mode,"started_ms":state.started_ms,"updated_ms":state.updated_ms,
             "generated_ms":unix_ms(),"records":state.records,"events":state.events,
@@ -607,7 +632,7 @@ impl Reporter {
             "triage_completed":state.triage_completed,"feed_updates":state.feed_updates,"fleet_records":state.fleet_records,
             "sensors":state.sensors.values().collect::<Vec<_>>(),"actions":state.actions,"rules":state.rules,
             "top_sources":sources,"counter_overflow_events":state.counters_overflow,
-            "recent":state.recent.iter().rev().collect::<Vec<_>>(),"components":state.components,"environment":state.environment,
+            "recent":state.recent.iter().rev().collect::<Vec<_>>(),"components":components,"environment":state.environment,
             "ai":ai_snapshot(&state,self.max_recent.min(256)),
             "retention":{"max_recent":self.max_recent,"max_ai_recent":self.max_recent.min(256),"max_counter_keys":MAX_KEYS},
             "scope":"Observed activity. Proposed actions are distinct from successful enforcement. Source IPs do not establish a person's identity."
@@ -619,18 +644,28 @@ impl Reporter {
         render_html(&self.snapshot())
     }
 
-    /// Atomic current JSON + self-contained HTML. No credentials or raw payloads.
+    pub fn set_signer(&mut self, key: &Path) -> Result<()> {
+        self.signer = Some(Arc::new(sentinel_crypto::evidence::Signer::load(key)?));
+        Ok(())
+    }
+
     pub fn export(&self, dir: &Path) -> Result<()> {
         fs::create_dir_all(dir)?;
         let snapshot = self.snapshot();
-        private_write(
-            &dir.join("activity.json"),
-            &serde_json::to_vec_pretty(&snapshot)?,
-        )?;
-        private_write(
-            &dir.join("activity.html"),
-            render_html(&snapshot).as_bytes(),
-        )?;
+        let json = serde_json::to_vec_pretty(&snapshot)?;
+        let html = render_html(&snapshot);
+        for (name, bytes) in [
+            ("activity.json", json.as_slice()),
+            ("activity.html", html.as_bytes()),
+        ] {
+            let signature = dir.join(format!("{name}.sig"));
+            if let Some(signer) = &self.signer {
+                private_write(&signature, &serde_json::to_vec(&signer.sign(bytes)?)?)?;
+            } else if signature.exists() {
+                anyhow::bail!("refusing to replace signed report without key")
+            }
+            private_write(&dir.join(name), bytes)?;
+        }
         Ok(())
     }
 

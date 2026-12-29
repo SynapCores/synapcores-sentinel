@@ -218,14 +218,16 @@ load ([Flood behaviour](docs/DDOS.md)).
 
 ## Fleet
 
+Review the [Tier 1 pilot limits and migration steps](docs/PQC-TIER1-STATUS.md) before upgrading. Strict profiles require Linux volatile key storage and OpenSSL 3.5+ for provisioning.
+
 Protect several servers together. One command creates certificates and profiles
 for a hub and its hosts. Hosts report to the hub over mutual TLS, and
 administrators publish signed, expiring block recommendations to the fleet.
 
 ```sh
-sentinelctl fleet provision ./fleet-pki --hosts edge-a,edge-b --hub-name hub.example.net --days 7
-sentineld --config ./fleet-pki/hub.toml
-sentinelctl fleet status --config ./fleet-pki/admin.toml
+sentinelctl fleet provision /dev/shm/fleet-pki --hosts edge-a,edge-b --hub-name hub.example.net --days 1
+sentineld --config /dev/shm/fleet-pki/hub.toml
+sentinelctl fleet status --config /dev/shm/fleet-pki/admin.toml
 ```
 
 Each host appends only its own hash-chained records, and acting on a fleet
@@ -321,21 +323,16 @@ per directory, 64 candidate files and 8192 declarations. Missing defaults
 are skipped. Inspect source statuses and discovery_truncated for incomplete
 scans. Symlink files are unsupported. Explicit file errors stop the command.
 
-Sentinel's declarations-v1 model counts each distinct source, directive
-and algorithm once, normalizing case and standard parameter aliases.
-A matching NIST parameter earns 100 points, a hybrid with a recognized
-ML-KEM component earns 50, and all other declarations earn zero, including
-purpose mismatches. The score is the average rounded down. Unknowns count
-in the denominator. Without recognized evidence the score is null.
-Recognized percentage measures identifier coverage within the collected
-declarations. Neither percentage measures host coverage or security strength.
-These weights are a Sentinel heuristic, independent of NIST validation.
+The transport-v2 model scores the latest fleet exchange. Required hybrid
+key exchange earns 100, observed optional hybrid earns 50 and classical earns
+zero. Without a handshake the score is null. Declaration recognition measures
+identifier coverage separately. Neither measure establishes host-wide security.
 
 With discovery enabled, sentineld refreshes the dashboard at startup and
 on the discovery rescan schedule. The Quantum readiness section and
 `/api/report` under `components.pqc` show the latest local scan.
 Only the first 32 findings are published, with unknown names masked.
-The score includes all collected declarations. Audit-only replay has no
+Audit-only replay has no
 live scan. Use the local CLI for the full inventory.
 
 ### Certificates, providers and runtime TLS
@@ -363,17 +360,13 @@ environment and a five-second timeout via /usr/bin/timeout on Linux.
 Results describe that CLI process. Other applications can load different
 providers. Review provider_unavailable and certificate_errors for gaps.
 
-A fleet hub records its most recent completed mTLS handshake with a registered
-peer. The report refresh publishes protocol, cipher suite, key exchange group
-when available, provider and observation time under components.fleet_tls.
-There is no active probing or storage of session keys. The latest sample
-resets at restart. The dashboard displays this sample and summarizes
-certificate dates and providers. The readiness calculation still uses only
-declarations.
+Strict hubs sign and persist pinned peer observations. The dashboard shows
+negotiated groups and policy evidence under components.fleet_tls. Local probes
+are opt-in. See the [Tier 1 guide](docs/PQC-TIER1-STATUS.md) for retention
+limits, signed imports, probe configuration and remediation safeguards.
 
 `pqc cbom` emits CycloneDX 1.6 JSON. Without inputs it enables discovery.
 Add `--discover` explicitly when combining automatic inputs with files.
-`--report` imports only the TLS observation from a trusted Sentinel JSON
-snapshot (16 MiB maximum). It fails if no observation exists. Check the
-timestamp and provenance before relying on an imported sample. Keep
-exports private because they may contain local paths and certificate names.
+`--report` imports fleet TLS observations from a snapshot (16 MiB maximum).
+Use `--report-public-key` to authenticate the snapshot before relying on it.
+Keep exports private because they may contain local paths and certificate names.

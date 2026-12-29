@@ -117,6 +117,8 @@ impl Default for TriageConfig {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct FleetConfig {
+    pub evidence_key: Option<PathBuf>,
+    pub pqc: sentinel_crypto::Policy,
     pub enabled: bool,
     pub role: FleetRole,
     pub host_id: String,
@@ -143,6 +145,8 @@ impl Default for FleetConfig {
     fn default() -> Self {
         Self {
             enabled: false,
+            evidence_key: None,
+            pqc: Default::default(),
             role: FleetRole::Agent,
             host_id: String::new(),
             hub_url: None,
@@ -190,6 +194,8 @@ pub enum FleetPeerRole {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct DiscoveryConfig {
+    pub pqc_listeners: Vec<sentinel_pqc::probe::Listener>,
+    pub pqc_include_dirs: Vec<PathBuf>,
     pub enabled: bool,
     pub auto_sensors: bool,
     pub prompt_lockdown: bool,
@@ -199,6 +205,8 @@ impl Default for DiscoveryConfig {
     fn default() -> Self {
         Self {
             enabled: true,
+            pqc_listeners: vec![],
+            pqc_include_dirs: vec![],
             auto_sensors: true,
             prompt_lockdown: true,
             rescan_secs: 86_400,

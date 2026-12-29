@@ -1,10 +1,11 @@
 #![forbid(unsafe_code)]
-//! Read-only declaration inventory. No cryptographic operations or validation claims.
+//! Read-only inventory and operator-configured loopback observations.
 pub mod cbom;
 mod discovery;
 pub mod materials;
+pub mod probe;
 mod readiness;
-pub use discovery::{discover, Discovery};
+pub use discovery::{discover, discover_with, Discovery};
 pub use readiness::{readiness, Readiness};
 use serde::Serialize;
 use std::{
@@ -15,7 +16,7 @@ use std::{
 
 pub const REVISION: &str = "2024-08-13.1";
 pub const SCOPE: &str =
-    "Scores cover declarations only. Fleet TLS evidence is limited to the supplied observation. FIPS validation is unverified.";
+    "Declarations never earn protection credit. Fleet TLS evidence is limited to the supplied observation. FIPS validation is unverified.";
 #[derive(Serialize)]
 pub struct Standard {
     pub id: &'static str,

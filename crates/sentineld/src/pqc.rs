@@ -1,13 +1,31 @@
-use sentinel_pqc::{assess, discover, readiness, Class, Discovery, REVISION, SCOPE};
+use sentinel_pqc::{assess, discover_with, readiness, Class, Discovery, REVISION, SCOPE};
 use sentinel_report::Reporter;
 use serde_json::{json, Value};
 
-pub async fn refresh(reporter: &Reporter, paths: &[std::path::PathBuf]) {
+pub async fn refresh(
+    reporter: &Reporter,
+    paths: &[std::path::PathBuf],
+    config: &sentinel_core::DiscoveryConfig,
+) {
+    let config = config.clone();
     let paths = paths.to_vec();
     let value = tokio::task::spawn_blocking(move || {
-        let mut snapshot = project(discover());
+        let scan=discover_with(&config.pqc_include_dirs);
+        let mut snapshot = project(scan);
+        let mut observations=Vec::new();
+        for listener in config.pqc_listeners{
+            let mut obs=listener.observe().unwrap_or_else(|_|json!({"service":listener.service,"address":listener.address,"finding":"probe_unavailable"}));
+            if let Some(chain)=obs.get_mut("chain"){*chain=json!(chain.as_array().into_iter().flatten().take(8).map(|c|&c["sha256"]).collect::<Vec<_>>());}
+            if obs["hybrid"]==false{tracing::warn!(service=%listener.service,"hybrid_unconfirmed");}
+            observations.push(obs);
+        }
+        snapshot["listeners"]=json!(observations);
+        snapshot["schema_version"]=json!(2);
+        snapshot["host"]=json!(std::fs::read_to_string("/etc/hostname").unwrap_or_default().trim());
+
         let inventory = sentinel_pqc::materials::discover(&paths);
         snapshot["materials"] = json!({
+         "weak_signatures":inventory.certificates.iter().filter(|c|matches!(c.signature_oid.as_str(),"1.2.840.113549.1.1.4"|"1.2.840.113549.1.1.5"|"1.2.840.10045.4.1")).count(),
          "certificates":inventory.certificates.len(),
          "outside_validity":inventory.certificates.iter().filter(|c|!c.time_valid).count(),
          "certificate_errors":inventory.certificate_errors.len(),
@@ -33,7 +51,7 @@ fn project(scan: Discovery) -> Value {
         .map(|asset| {
             let f = assess(asset);
             json!({"algorithm":if asset.class==Class::Unknown{"unrecognized"}else{&asset.algorithm},
- "directive":asset.directive,"line":asset.line,"source":asset.source,
+ "method":"declared","directive":asset.directive,"line":asset.line,"source":asset.source,
  "standard":asset.standard,"disposition":f.disposition,"action":f.action})
         })
         .collect();

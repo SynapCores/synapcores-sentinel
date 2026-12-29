@@ -47,7 +47,7 @@ fn algorithm(oid: &x509_parser::der_parser::oid::Oid<'_>) -> String {
     oid2sn(oid, oid_registry()).map(str::to_owned).unwrap_or(id)
 }
 
-fn certificate(path: &Path, data: &[u8]) -> io::Result<Certificate> {
+pub(crate) fn certificate(path: &Path, data: &[u8]) -> io::Result<Certificate> {
     let (tail, c) =
         parse_x509_certificate(data).map_err(|_| io::Error::other("invalid X.509 DER"))?;
     if !tail.is_empty() {

@@ -482,10 +482,13 @@ async fn main() -> Result<()> {
         .await
         .context("binding monitoring endpoint")?;
     let audit = AuditLog::open(&config.state_dir, config.max_spool_bytes)?;
-    let reporter = Reporter::from_audit(
+    let mut reporter = Reporter::from_audit(
         &config.state_dir.join("audit.jsonl"),
         config.reporting.max_recent,
     )?;
+    if let Some(key) = &config.fleet.evidence_key {
+        reporter.set_signer(key)?;
+    }
     let ai_provider = if config.managed_backend.enabled {
         config.managed_backend.provider.clone()
     } else {
@@ -510,14 +513,12 @@ async fn main() -> Result<()> {
     } else {
         sentineld::dispositions::Dispositions::new(1, config.triage.max_incident_age_secs)
     };
+    let pqc_config = config.discovery.clone();
     let fleet_certs: Vec<_> = [config.fleet.cert_file.clone(), config.fleet.ca_file.clone()]
         .into_iter()
         .flatten()
         .filter(|_| config.fleet.enabled)
         .collect();
-    if config.discovery.enabled {
-        pqc::refresh(&reporter, &fleet_certs).await;
-    }
     reporter.set_component("configuration",json!({"path":boot.config_path,"mode":config.mode,"triage":if config.triage.enabled{"enabled"}else{"disabled: configure an authenticated SynapCores backend"},"fleet":if config.fleet.enabled{"enabled"}else{"standalone: enroll with sentinelctl fleet init"}}))?;
     if let Some(first) = &boot.discovery {
         reporter.set_environment(json!({"scan":first.report,"lockdown":first.plan}))?;
@@ -730,7 +731,10 @@ async fn main() -> Result<()> {
     let cancel = shutdown.clone();
     let report_dir = config.state_dir.join("reports");
     let reporting = config.reporting.clone();
+    let pq_alerts = component_tx.clone();
     let monitor_task = async move {
+        let mut last_downgrades = 0;
+        let mut last_refusals = 0;
         let mut interval =
             tokio::time::interval(Duration::from_secs(reporting.export_interval_secs));
         let mut day = None;
@@ -772,7 +776,24 @@ async fn main() -> Result<()> {
             }
             monitor.set_component("fleet_agent", fleet_monitor.snapshot())?;
             if let Some(tls) = &tls_evidence {
-                monitor.set_component("fleet_tls", tls.borrow().clone())?;
+                let mut snapshot = tls.borrow().clone();
+                let downgrades = snapshot["downgrades"].as_u64().unwrap_or(0);
+                let refusals = snapshot["refusals"].as_u64().unwrap_or(0);
+                for (kind,count,previous,reason) in [
+                    ("pq_downgrade",downgrades,&mut last_downgrades,"Classical exchange observed. Upgrade peers and require hybrid KEX."),
+                    ("fleet_tls_refused",refusals,&mut last_refusals,"TLS failed. Check protocol, hybrid support and enrollment before changing policy.")
+                ]{
+                    if count>*previous && pq_alerts.try_send(json!({"type":"pqc_alert","finding":kind,"count":count-*previous,"action":"notify","reason":reason})).is_ok(){*previous=count;}
+                }
+                if let Some(peers) = snapshot["peers"].as_object_mut() {
+                    let count = peers.len();
+                    if count > 96 {
+                        let keep: Vec<_> = peers.keys().take(96).cloned().collect();
+                        peers.retain(|id, _| keep.contains(id));
+                        snapshot["omitted_peers"] = json!(count - 96);
+                    }
+                }
+                monitor.set_component("fleet_tls", snapshot)?;
             }
             if let Some(hub) = &hub_handle {
                 let mut snapshot = serde_json::to_value(hub.snapshot()?)?;
@@ -811,8 +832,21 @@ async fn main() -> Result<()> {
         let pqc_reporter = reporter.clone();
         let tx = component_tx.clone();
         let cancel = shutdown.clone();
+        // Probes may time out. Keep startup and other sensors independent.
+        tasks.spawn(async move {
+            loop {
+                tokio::select! {
+                    _ = cancel.cancelled() => return Ok(()),
+                    _ = pqc::refresh(&pqc_reporter, &fleet_certs, &pqc_config) => {}
+                }
+                tokio::select! {
+                    _ = cancel.cancelled() => return Ok(()),
+                    _ = tokio::time::sleep(Duration::from_secs(period)) => {}
+                }
+            }
+        });
+        let cancel = shutdown.clone();
         tasks.spawn(async move{loop {tokio::select!{_=cancel.cancelled()=>return Ok(()),_=tokio::time::sleep(Duration::from_secs(period))=>{}}
-            pqc::refresh(&pqc_reporter,&fleet_certs).await;
             match sentinel_discovery::load_or_scan(&sentinel_discovery::ScanOptions{state_dir:state.clone(),..Default::default()}).await {
                 Ok(first)=>{let _=tx.try_send(json!({"type":"environment_scan","environment":{"scan":first.report,"lockdown":first.plan},"changed":first.changed}));}
                 Err(e)=>{let _=tx.try_send(json!({"type":"component_error","component":"discovery","error":e.to_string()}));}

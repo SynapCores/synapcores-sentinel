@@ -6,6 +6,9 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+anyhow.workspace=true
+rustls={version="=0.23.46",default-features=false,features=["aws_lc_rs","std","tls12"]}
+sentinel-crypto = {path="../sentinel-crypto"}
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

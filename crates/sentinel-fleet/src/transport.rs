@@ -57,6 +57,7 @@ pub struct BoundHub {
     config: FleetConfig,
     handle: HubHandle,
     tls: tokio::sync::watch::Sender<Value>,
+    evidence: Option<Arc<std::sync::Mutex<sentinel_crypto::evidence::Journal>>>,
 }
 impl BoundHub {
     /// Last successful handshake with a pinned peer, without peer identity or session secrets.
@@ -88,20 +89,49 @@ impl BoundHub {
                 Some(_)=sessions.join_next(),if !sessions.is_empty()=>{},
                 accepted=self.listener.accept()=>{
                     let(socket,_)=accepted?;let Ok(permit)=limit.clone().try_acquire_owned()else{continue;};
-                    let tls=self.tls.clone();let acceptor=self.acceptor.clone();let peers=peers.clone();let state=self.handle.clone();let max=self.config.max_body_bytes;
+                    let evidence=self.evidence.clone();let policy=self.config.pqc.clone();let tls=self.tls.clone();let acceptor=self.acceptor.clone();let peers=peers.clone();let state=self.handle.clone();let max=self.config.max_body_bytes;
                     sessions.spawn(async move{let _permit=permit;let outcome=tokio::time::timeout(Duration::from_secs(10),async{
-                        let mut stream=acceptor.accept(socket).await?;
+                        let mut stream=acceptor.accept(socket).await.inspect_err(|error|{
+                            tracing::warn!(%error,"fleet TLS handshake refused");
+                            tls.send_modify(|v|{
+                                if v.is_null(){*v=json!({});}
+                                v["refusals"]=json!(v["refusals"].as_u64().unwrap_or(0).saturating_add(1));
+                                v["last_refused_ms"]=json!(unix_ms());
+                            });
+                        })?;
                         let cert=stream.get_ref().1.peer_certificates().and_then(|c|c.first()).context("fleet peer certificate absent")?;
                         let pin=hex::encode(Sha256::digest(cert.as_ref()));let peer=peers.get(&pin).context("unregistered fleet certificate")?;
                         let session=stream.get_ref().1;
-                        tls.send_replace(json!({
-                            "observed_ms":unix_ms(),
-                            "protocol":session.protocol_version().map(|v|format!("{v:?}")),
+                        let group=session.negotiated_key_exchange_group().map(|g|format!("{:?}",g.name()));
+                        let hybrid=group.as_deref().is_some_and(|g|g.eq_ignore_ascii_case(&policy.preferred_group));
+                        if !hybrid {tracing::warn!(host=%peer.host_id,"pq_downgrade");}
+                        if policy.compat_mode {tracing::warn!(host=%peer.host_id,"fleet compatibility policy active");}
+                        let sample=json!({
+                            "schema_version":2,"host":peer.host_id,"method":"negotiated",
+                            "observed_ms":unix_ms(),"protocol":session.protocol_version().map(|v|format!("{v:?}")),
                             "cipher_suite":session.negotiated_cipher_suite().map(|s|format!("{:?}",s.suite())),
-                            "group":session.negotiated_key_exchange_group().map(|g|format!("{:?}",g.name())),
-                            "provider":"rustls/ring"
-                        }));
-                        serve_request(&mut stream,peer,state,max).await
+                            "group":group,"key_exchange_group":group,"provider":sentinel_crypto::BACKEND,
+                            "policy":policy,"hybrid":hybrid,"enforced":policy.hybrid_required && hybrid,
+                            "finding":if hybrid{"hybrid_negotiated"}else{"pq_downgrade"},
+                            "hndl":if hybrid{"hybrid_exchange"}else{"high"}
+                        });
+                        if let Some(log)=evidence{
+                            let event=sample.clone();
+                            tokio::task::spawn_blocking(move||log.lock().map_err(|_|anyhow::anyhow!("journal unavailable"))?.append(&event)).await??;
+                        }
+                        tls.send_modify(|v|{
+                            if v.is_null(){*v=json!({});} let mut hosts=v["peers"].take();
+                            hosts[&peer.host_id]=sample.clone();
+                            let refusals=v["refusals"].clone();
+                            let last=v["last_refused_ms"].clone();
+                            let downgrades=v["downgrades"].as_u64().unwrap_or(0)+u64::from(!hybrid);
+                            *v=sample;
+                            v["peers"]=hosts;
+                            v["refusals"]=refusals;
+                            v["last_refused_ms"]=last;
+                            v["downgrades"]=json!(downgrades);
+                        });
+                        serve_request(&mut stream,peer,state,max,&tls).await
                     }).await;
                     if !matches!(outcome,Ok(Ok(()))){tracing::debug!("fleet connection refused or timed out");}
                     });
@@ -127,6 +157,11 @@ pub async fn bind_hub(config: &FleetConfig, state_dir: &Path) -> Result<BoundHub
             .as_deref()
             .context("fleet certificate missing")?,
     )?;
+    if !config.pqc.compat_mode {
+        sentinel_crypto::require_volatile(
+            config.key_file.as_deref().context("fleet key required")?,
+        )?;
+    }
     let key = private_file(
         config.key_file.as_deref().context("fleet key missing")?,
         64 * 1024,
@@ -136,20 +171,46 @@ pub async fn bind_hub(config: &FleetConfig, state_dir: &Path) -> Result<BoundHub
         roots.add(cert?)?;
     }
     ensure!(!roots.is_empty(), "fleet CA has no certificates");
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = config.pqc.provider()?;
     let verifier =
         WebPkiClientVerifier::builder_with_provider(Arc::new(roots), provider.clone()).build()?;
     let certs = CertificateDer::pem_slice_iter(&cert)
         .collect::<std::result::Result<Vec<CertificateDer<'static>>, _>>()?;
     let key: PrivateKeyDer<'static> = PrivateKeyDer::from_pem_slice(&key)?;
+    config.pqc.check_key(&key)?;
     let server = ServerConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()?
+        .with_protocol_versions(&[&rustls::version::TLS13])?
         .with_client_cert_verifier(verifier)
         .with_single_cert(certs, key)?;
     let handle = journal::open(config, state_dir)?;
+    let (evidence, initial) = if let Some(path) = &config.evidence_key {
+        use sentinel_crypto::evidence::{Journal, Signer};
+        let file = journal::private_open(&state_dir.join("fleet-hub/tls.jsonl"), true)?;
+        let (log, peers) = Journal::open(
+            file,
+            Signer::load(path)?,
+            config.max_disk_bytes.min(128 * 1024 * 1024),
+        )?;
+        let mut restored = peers
+            .as_object()
+            .and_then(|map| map.values().max_by_key(|v| v["observed_ms"].as_u64()))
+            .cloned()
+            .unwrap_or_else(|| json!({}));
+        restored["peers"] = peers;
+        restored["schema_version"] = json!(2);
+        restored["replayed"] = json!(true);
+        (Some(Arc::new(std::sync::Mutex::new(log))), restored)
+    } else {
+        ensure!(
+            config.pqc.compat_mode,
+            "strict fleet requires an evidence signing key"
+        );
+        (None, Value::Null)
+    };
     let listener = TcpListener::bind(config.bind).await?;
     Ok(BoundHub {
-        tls: tokio::sync::watch::channel(Value::Null).0,
+        evidence,
+        tls: tokio::sync::watch::channel(initial).0,
         listener,
         acceptor: TlsAcceptor::from(Arc::new(server)),
         config: config.clone(),
@@ -232,6 +293,7 @@ async fn serve_request(
     peer: &FleetPeerConfig,
     state: HubHandle,
     max: usize,
+    tls: &tokio::sync::watch::Sender<Value>,
 ) -> Result<()> {
     let request = match read_request(stream, max).await {
         Ok(r) => r,
@@ -267,6 +329,9 @@ async fn serve_request(
                 Ok(serde_json::to_value(receipt)?)
             })
             .await?
+        }
+        ("GET", "/v1/fleet/pqc", FleetPeerRole::Admin) => {
+            Ok(json!({"schema_version":2,"components":{"fleet_tls":tls.borrow().clone()}}))
         }
         ("GET", "/v1/fleet/status", FleetPeerRole::Admin) => {
             tokio::task::spawn_blocking(move || Ok(serde_json::to_value(state.snapshot()?)?))
@@ -351,53 +416,55 @@ impl FleetClient {
             .timeout(Duration::from_secs(8))
             .https_only(true)
             .tls_built_in_root_certs(false);
-        if config.key_provider == "tpm2" {
-            let mut roots = RootCertStore::empty();
-            for certificate in CertificateDer::pem_slice_iter(&ca_bytes) {
-                roots.add(certificate?)?;
-            }
-            let certs = CertificateDer::pem_slice_iter(&read_public(
-                config
-                    .cert_file
-                    .as_deref()
-                    .context("fleet client certificate required")?,
-            )?)
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let mut roots = RootCertStore::empty();
+        for certificate in CertificateDer::pem_slice_iter(&ca_bytes) {
+            roots.add(certificate?)?;
+        }
+        ensure!(!roots.is_empty(), "fleet CA has no certificates");
+        let certs = CertificateDer::pem_slice_iter(&read_public(
+            config
+                .cert_file
+                .as_deref()
+                .context("fleet client certificate required")?,
+        )?)
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+        let tls = rustls::ClientConfig::builder_with_provider(config.pqc.provider()?)
+            .with_protocol_versions(&[&rustls::version::TLS13])?
+            .with_root_certificates(roots);
+        let tls = if config.key_provider == "tpm2" {
+            ensure!(
+                config.pqc.compat_mode,
+                "RSA TPM identity requires compat_mode"
+            );
             let key = rustls::sign::CertifiedKey::new(
                 certs,
                 Arc::new(crate::TpmSigningKey::from_config(config)?),
             );
-            let tls = rustls::ClientConfig::builder_with_provider(Arc::new(
-                rustls::crypto::ring::default_provider(),
-            ))
-            .with_safe_default_protocol_versions()?
-            .with_root_certificates(roots)
-            .with_client_cert_resolver(Arc::new(rustls::sign::SingleCertAndKey::from(key)));
-            builder = builder.use_preconfigured_tls(tls);
+            tls.with_client_cert_resolver(Arc::new(rustls::sign::SingleCertAndKey::from(key)))
         } else {
             ensure!(
                 config.key_provider == "file",
                 "unsupported fleet key provider"
             );
-            for cert in CertificateDer::pem_slice_iter(&ca_bytes) {
-                builder =
-                    builder.add_root_certificate(reqwest::Certificate::from_der(cert?.as_ref())?);
+            if !config.pqc.compat_mode {
+                sentinel_crypto::require_volatile(
+                    config
+                        .key_file
+                        .as_deref()
+                        .context("fleet client key required")?,
+                )?;
             }
-            let mut identity = read_public(
-                config
-                    .cert_file
-                    .as_deref()
-                    .context("fleet client certificate required")?,
-            )?;
-            identity.extend(private_file(
+            let der = PrivateKeyDer::from_pem_slice(&private_file(
                 config
                     .key_file
                     .as_deref()
                     .context("fleet client key required")?,
                 64 * 1024,
-            )?);
-            builder = builder.identity(reqwest::Identity::from_pem(&identity)?);
-        }
+            )?)?;
+            config.pqc.check_key(&der)?;
+            tls.with_client_auth_cert(certs, der)?
+        };
+        builder = builder.use_preconfigured_tls(tls);
         let base = reqwest::Url::parse(
             config
                 .hub_url
@@ -482,6 +549,9 @@ impl FleetClient {
             })?),
         )
         .await
+    }
+    pub async fn pqc(&self) -> Result<Value> {
+        self.call("/v1/fleet/pqc", None).await
     }
     pub async fn status(&self) -> Result<HubSnapshot> {
         self.call("/v1/fleet/status", None).await

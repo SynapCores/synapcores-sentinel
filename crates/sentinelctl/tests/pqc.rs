@@ -70,7 +70,7 @@ fn readiness_matches_assessment() {
         run(&["assess", "--config", path])["readiness"]
     );
     assert_eq!(r["readiness"]["mismatches"], 1);
-    assert_eq!(r["readiness"]["score"], 16);
+    assert!(r["readiness"]["score"].is_null());
 }
 
 #[test]
@@ -113,4 +113,40 @@ fn public_certificate_and_runtime_cbom() {
         .unwrap();
     assert!(!rejected.status.success());
     assert!(rejected.stdout.is_empty());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn detached_cbom_signature() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+    let ctl = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_sentinelctl"))
+            .current_dir(dir.path())
+            .arg("pqc")
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let key = dir.path().join("key.der");
+    let public = ctl(&["attest", "generate", key.to_str().unwrap()]);
+    assert!(public.status.success(), "{:?}", public.stderr);
+    fs::write(dir.path().join("public"), public.stdout).unwrap();
+    let signed = ctl(&[
+        "cbom",
+        "--algorithm",
+        "ML-DSA-65",
+        "--output",
+        "cbom.json",
+        "--signing-key",
+        "key.der",
+    ]);
+    assert!(signed.status.success(), "{:?}", signed.stderr);
+    let file = dir.path().join("cbom.json");
+    assert_eq!(file.metadata().unwrap().permissions().mode() & 0o777, 0o600);
+    let verify = ["attest", "verify", "cbom.json", "--public-key", "public"];
+    assert!(ctl(&verify).status.success());
+    fs::write(file, "{}").unwrap();
+    assert!(!ctl(&verify).status.success());
+    assert!(!ctl(&["remediate", "--apply"]).status.success());
 }

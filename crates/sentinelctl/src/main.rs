@@ -144,8 +144,11 @@ enum FleetCommand {
         hosts: Vec<String>,
         #[arg(long, default_value = "localhost")]
         hub_name: Vec<String>,
-        #[arg(long, default_value_t = 7)]
+        #[arg(long, default_value_t = 1)]
         days: u32,
+        /// Explicitly generate legacy classical identities. Hybrid KEX remains required.
+        #[arg(long)]
+        compat_mode: bool,
     },
     Status {
         #[arg(long)]
@@ -258,7 +261,7 @@ fn mine(path: &Path) -> Result<Value> {
 #[tokio::main]
 async fn main() -> Result<()> {
     match Args::parse().command {
-        Command::Pqc(command) => pqc::run(command)?,
+        Command::Pqc(command) => pqc::run(command).await?,
         Command::Setup {
             state_dir,
             no_prompt,
@@ -361,8 +364,15 @@ async fn main() -> Result<()> {
                 hosts,
                 hub_name,
                 days,
+                compat_mode,
             } => {
-                let summary = sentinel_fleet::provision(&directory, &hosts, &hub_name, days)?;
+                let summary = sentinel_fleet::provision_with_policy(
+                    &directory,
+                    &hosts,
+                    &hub_name,
+                    days,
+                    compat_mode,
+                )?;
                 let dir = directory.canonicalize()?;
                 for host in std::iter::once("hub".to_owned())
                     .chain(std::iter::once("admin".to_owned()))

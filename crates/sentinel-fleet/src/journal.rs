@@ -538,7 +538,7 @@ pub(crate) fn private_open(path: &Path, append: bool) -> Result<File> {
     let mut opts = OpenOptions::new();
     opts.write(true).create(true);
     if append {
-        opts.append(true);
+        opts.read(true).append(true);
     } else {
         opts.truncate(true);
     }

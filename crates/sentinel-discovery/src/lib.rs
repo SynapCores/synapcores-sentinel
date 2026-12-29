@@ -2043,6 +2043,27 @@ pub async fn rollback_plan(
     restore(&manifest, options).await
 }
 
+/// Bind approval to the running, standard systemd SSH service and full config tree.
+pub async fn ssh_remediation_preimage() -> Result<String> {
+    let root = Path::new("/");
+    let mut proof = None;
+    for unit in ["ssh.service", "sshd.service"] {
+        if let Ok(value) = ssh_service_proof(root, unit).await {
+            proof = Some(value);
+            break;
+        }
+    }
+    let identity = proof.context("standard SSH service required")?;
+    let fingerprint = ssh_tree_fingerprint(root)?;
+    Ok(digest(format!("{identity}:{fingerprint}").as_bytes()))
+}
+
+pub async fn activate_ssh_config() -> Result<()> {
+    let sshd = executable(&["/usr/sbin/sshd", "/sbin/sshd"]).context("missing sshd")?;
+    command(&sshd, &["-t"]).await?;
+    reload_ssh().await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
