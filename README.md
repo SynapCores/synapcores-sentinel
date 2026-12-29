@@ -271,6 +271,8 @@ Apache License 2.0. See [LICENSE](LICENSE).
 
 ## Post-quantum inventory (v0.4 preview, source builds)
 
+[Read the v0.4 preview release notes](docs/RELEASE_NOTES_0.4_PREVIEW.md).
+
 Run these read-only commands from the repository after building the CLI.
 Each prints JSON to standard output. No daemon or network connection is needed.
 
