@@ -28,7 +28,7 @@ Set `compat_mode = true` to permit classical authentication. Only set
 necessary. The hub reports classical exchanges as `pq_downgrade`. Legacy
 provisioning via `--compat-mode` retains the hybrid requirement by default.
 Review the effective profile with `sentinelctl pqc policy --config hub.toml`.
-Coordinate changes manually across the fleet. Restore strict mode after
+Use [signed policy distribution](PQC-POLICY.md) on enrolled daemons. Restore strict mode after
 updating both ends and verifying a fresh handshake.
 
 Strict provisioning uses OpenSSL 3.5+ and owner-only files on tmpfs or ramfs.
@@ -119,12 +119,12 @@ trust to the assessor.
 |---|---|---|
 | TLS 1–3, ID 1 | AWS-LC rustls TLS 1.3, strict ML-DSA-65 mutual authentication, hybrid-only default, refusal telemetry | Qualify mixed vendor stacks and client-side exception reporting |
 | ID 2, KMS 1 | Scheduled CSR renewal, hot reload, managed lifetime checks and systemd sealing | TPM and OS backend qualification, boot and multi-host SSH testing |
-| DISC 1–4 | Include directories, explicit listeners, TLS and SSH observations, declaration comparison and separate scoring | Automatic service mapping, full signature and chain attribution across services |
+| DISC 1–4 | Passive Linux process, library and listener attribution, certificate references, explicit TLS/SSH probes and separate scoring | Full signature attribution, non-Linux platforms and cross-namespace visibility |
 | REM 1–4 | OpenSSH preference plan, signed operations, health checks and rollback | Additional services, privileged worker integration, interrupted transaction recovery and measured recovery deadline |
 | DET 1–3 | Downgrade and refusal events, certificate validity and weak signature counts | Anomaly detection, policy-driven response and ranked AI triage |
 | ATT 1, EV 1 | Bounded signed rollover with quiet-peer checkpoints, signed configured snapshots and file exports | Independent external checkpoints and universal signing including legacy paths and redirected stdout |
 | CBOM 1, RPT 1 | CycloneDX 1.6 peer observations, policy and HNDL indicators | Complete per-host declaration and service conformance across the fleet |
-| POL 1, CLI 1, API 1 | Versioned local policy, CLI operations, private file outputs and admin JSON | Distribution, role-specific policy and complete remote service inventory |
+| POL 1, CLI 1, API 1 | Signed role-specific TLS policy distribution, audit and enforcement modes, revision acknowledgements, private exports and admin JSON | Remote service inventory, managed signer rotation and fleet rollout qualification |
 
 The standard build is non-FIPS. The optional `sentinel-crypto/fips` feature
 selects the AWS-LC FIPS backend and defaults to `secp256r1MLKEM768`.
@@ -144,6 +144,7 @@ cargo build --locked -p sentineld -p sentinelctl
 python3 scripts/validate-pqc.py --schema /path/to/bom-1.6.schema.json
 python3 scripts/validate-fleet.py
 python3 scripts/validate-lifecycle.py
+python3 scripts/validate-policy.py
 cargo test --locked -p sentinel-enforce local_ssh_migration -- --ignored
 ```
 

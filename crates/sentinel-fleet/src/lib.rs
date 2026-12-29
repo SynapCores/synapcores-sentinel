@@ -2,6 +2,7 @@
 //! Mutual-TLS fleet telemetry and signed, expiring single-IP recommendations.
 //! Host authority always comes from a CA-validated, explicitly pinned peer cert.
 mod journal;
+pub mod policy;
 mod provision;
 mod tpm;
 mod transport;

@@ -37,7 +37,16 @@ pub fn export(assets: &[Asset], m: &Materials, tls: &[Tls], incomplete: bool) ->
         let mut props = vec![
             prop("source", &a.source),
             prop("directive", &a.directive),
-            prop("evidence", "declaration"),
+            prop(
+                "evidence",
+                if a.method == "declared" {
+                    "declaration"
+                } else {
+                    a.method
+                },
+            ),
+            prop("service", a.service.unwrap_or("unknown")),
+            prop("attribution", a.attribution.unwrap_or("unknown")),
             prop("conformance", "unverified"),
             prop("finding", crate::assess(a).disposition),
         ];
@@ -72,4 +81,55 @@ pub fn export(assets: &[Asset], m: &Materials, tls: &[Tls], incomplete: bool) ->
     }
     json!({"bomFormat":"CycloneDX","specVersion":"1.6","version":1,"components":components,
  "metadata":{"properties":[prop("registry",REVISION),prop("discovery-incomplete",incomplete),prop("certificate-errors",m.certificate_errors.len()),prop("provider-unavailable",m.provider_unavailable)]}})
+}
+
+/// Process names, mappings and sockets are correlations only.
+pub fn attach_services(bom: &mut Value, services: &crate::services::Services) {
+    let host = crate::services::hostname();
+    let Some(rows) = bom["components"].as_array_mut() else {
+        return;
+    };
+    for proc in &services.processes {
+        let mut props = vec![
+            prop("host", &host),
+            prop("pid", proc.pid),
+            prop("evidence", proc.method),
+        ];
+        for addr in &proc.listeners {
+            props.push(prop("tcp-listener", addr));
+        }
+        for lib in proc.libraries.iter().flatten() {
+            props.push(prop("mapped-library", lib));
+        }
+        rows.push(json!({"type":"application","bom-ref":format!("process-{}",proc.pid),"name":proc.service,"properties":props}));
+    }
+}
+
+pub fn link_certificates(
+    bom: &mut Value,
+    refs: &[crate::CertificateReference],
+    materials: &Materials,
+) {
+    let Some(rows) = bom["components"].as_array_mut() else {
+        return;
+    };
+    for row in rows {
+        let Some(cert) = row["bom-ref"]
+            .as_str()
+            .and_then(|s| s.strip_prefix("certificate-"))
+            .and_then(|n| n.parse::<usize>().ok())
+            .and_then(|n| materials.certificates.get(n))
+        else {
+            continue;
+        };
+        let Some(properties) = row["properties"].as_array_mut() else {
+            continue;
+        };
+        for r in refs.iter().filter(|r| r.path == cert.source).take(16) {
+            properties.push(prop(
+                "declared-by",
+                format!("{} {}:{}", r.service, r.source, r.line),
+            ));
+        }
+    }
 }

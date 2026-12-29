@@ -18,11 +18,14 @@ pub struct Policy {
     pub compat_mode: bool,
     pub hybrid_required: bool,
     pub preferred_group: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub allow_alternate_hybrid: bool,
 }
 impl Default for Policy {
     fn default() -> Self {
         Self {
             version: 1,
+            allow_alternate_hybrid: false,
             compat_mode: false,
             hybrid_required: true,
             preferred_group: if cfg!(feature = "fips") {
@@ -55,6 +58,14 @@ impl Policy {
             _ => anyhow::bail!("unsupported hybrid group"),
         };
         p.kx_groups = vec![hybrid];
+        if self.allow_alternate_hybrid {
+            p.kx_groups
+                .push(if self.preferred_group == "X25519MLKEM768" {
+                    kx_group::SECP256R1MLKEM768
+                } else {
+                    kx_group::X25519MLKEM768
+                });
+        }
         if !self.hybrid_required {
             if !cfg!(feature = "fips") {
                 p.kx_groups.push(kx_group::X25519);

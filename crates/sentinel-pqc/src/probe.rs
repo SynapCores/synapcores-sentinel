@@ -45,6 +45,7 @@ impl Listener {
         let pq = crate::identify(group).parameter == Some("ML-KEM-768")
             || crate::identify(group).parameter == Some("ML-KEM-1024");
         sample["hybrid"] = json!(pq && crate::identify(group).class == crate::Class::Hybrid);
+        sample["host"] = json!(crate::services::hostname());
         sample["method"] = json!("negotiated");
         sample["service"] = json!(self.service);
         sample["address"] = json!(self.address);
@@ -71,10 +72,13 @@ impl Listener {
                         })
                         .collect();
                     if !keys.is_empty() && !group.is_empty() {
-                        let conflict =
-                            !keys.iter().any(|a| a.algorithm.eq_ignore_ascii_case(group));
+                        let matched = keys
+                            .iter()
+                            .find(|a| a.algorithm.eq_ignore_ascii_case(group));
+                        let conflict = matched.is_none();
                         sample["declaration_conflict"] = json!(conflict);
-                        sample["declaration"] = json!({"source":path,"line":keys[0].line});
+                        sample["declaration"] =
+                            json!({"source":path,"line":matched.map_or(keys[0].line,|a|a.line)});
                         if conflict {
                             sample["finding"] = json!("declared_negotiated_mismatch");
                         }

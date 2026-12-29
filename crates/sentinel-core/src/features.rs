@@ -117,6 +117,7 @@ impl Default for TriageConfig {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct FleetConfig {
+    pub policy_sync: Option<PolicySync>,
     pub reload_identity: bool,
     pub rotation_pins_file: Option<PathBuf>,
     pub evidence_key: Option<PathBuf>,
@@ -147,6 +148,7 @@ impl Default for FleetConfig {
     fn default() -> Self {
         Self {
             enabled: false,
+            policy_sync: None,
             reload_identity: false,
             rotation_pins_file: None,
             evidence_key: None,
@@ -173,6 +175,14 @@ impl Default for FleetConfig {
             tpm2_key_context: None,
         }
     }
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PolicySync {
+    pub domain: String,
+    pub public_key: PathBuf,
+    pub min_revision: u64,
+    pub source: Option<PathBuf>,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

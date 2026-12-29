@@ -220,6 +220,8 @@ load ([Flood behaviour](docs/DDOS.md)).
 
 Review the [Tier 1 pilot limits and migration steps](docs/PQC-TIER1-STATUS.md) before upgrading. Strict profiles require Linux volatile key storage and OpenSSL 3.5+ for provisioning.
 
+Use [signed fleet policy](docs/PQC-POLICY.md) to stage and enforce role-specific TLS changes and inspect service attribution.
+
 The [managed lifecycle guide](docs/FLEET-LIFECYCLE.md) covers automatic renewal, sealed credentials and rolling evidence retention.
 
 Protect several servers together. One command creates certificates and profiles

@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use sentinel_pqc::{assess, identify, inventory, REVISION, SCOPE, STANDARDS};
+use sentinel_pqc::{assess, identify, inventory_with_references, REVISION, SCOPE, STANDARDS};
 use sentinel_pqc::{cbom, materials};
 use serde_json::json;
 use std::io::Read;
@@ -202,7 +202,14 @@ pub async fn run(command: Command) -> Result<()> {
         Command::Attest { command } => return attest(command),
         Command::Policy { config } => {
             let policy = if let Some(path) = config {
-                sentinel_core::Config::load(path)?.fleet.pqc
+                let cfg = sentinel_core::Config::load(path)?;
+                if cfg.fleet.policy_sync.is_some() {
+                    return emit(
+                        &sentinel_fleet::policy::inspect(&cfg.fleet, &cfg.state_dir)?,
+                        None,
+                    );
+                }
+                cfg.fleet.pqc
             } else {
                 sentinel_crypto::Policy::default()
             };
@@ -228,7 +235,9 @@ pub async fn run(command: Command) -> Result<()> {
                 ca,
                 declaration,
             };
-            return emit(&probe.observe()?, None);
+            let mut obs = probe.observe()?;
+            obs["listener_pids"] = json!(sentinel_pqc::services::Services::local().owners(address));
+            return emit(&obs, None);
         }
         Command::Standards => report["standards"] = json!(STANDARDS),
         Command::Inventory(mut args)
@@ -314,39 +323,50 @@ pub async fn run(command: Command) -> Result<()> {
             } else {
                 None
             };
+            report["host"] = json!(sentinel_pqc::services::hostname());
+            let services = args.discover.then(sentinel_pqc::services::Services::local);
             let discovery = if args.discover {
                 sentinel_pqc::discover()
             } else {
                 Default::default()
             };
             report["discovery_truncated"] = json!(discovery.truncated);
+            let mut references = discovery.certificate_references;
             let mut assets = discovery.assets;
             let mut sources: Vec<_> = discovery.sources.iter().map(|s| json!(s)).collect();
             for path in args.config {
-                let found =
-                    inventory(&path).with_context(|| format!("reading {}", path.display()))?;
+                let (found, refs) = inventory_with_references(&path)
+                    .with_context(|| format!("reading {}", path.display()))?;
+                references.extend(refs);
                 sources.push(json!({"path":path.display().to_string(),"declarations":found.len()}));
                 assets.extend(found);
             }
             assets.extend(args.algorithm.iter().map(|x| identify(x)));
+            report["certificate_references"] = json!(references);
             if export {
                 let incomplete =
                     discovery.truncated || discovery.sources.iter().any(|s| s.status != "read");
-                return emit(
-                    &cbom::export(
-                        &assets,
-                        &inventory_data,
-                        if peers.is_empty() {
-                            tls.as_slice()
-                        } else {
-                            &peers
-                        },
-                        incomplete || omitted,
-                    ),
-                    output,
+                let mut bom = cbom::export(
+                    &assets,
+                    &inventory_data,
+                    if peers.is_empty() {
+                        tls.as_slice()
+                    } else {
+                        &peers
+                    },
+                    incomplete || omitted || services.as_ref().is_some_and(|s| s.partial),
                 );
+                cbom::link_certificates(&mut bom, &references, &inventory_data);
+                if let Some(snapshot) = &services {
+                    cbom::attach_services(&mut bom, snapshot);
+                }
+                return emit(&bom, output);
             }
-            let additional = tls.is_some()
+            if let Some(snapshot) = services {
+                report["services"] = json!(snapshot);
+            }
+            let additional = !references.is_empty()
+                || tls.is_some()
                 || !inventory_data.certificates.is_empty()
                 || !inventory_data.openssl_providers.is_empty();
             report["materials"] = json!(inventory_data);

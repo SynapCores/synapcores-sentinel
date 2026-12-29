@@ -10,6 +10,8 @@ local detection, firewall enforcement, reporting and its native audit journal
 when the hub is unavailable. An independent durable `fleet.cursor` replays the
 same journal without altering the SynapCores cursor.
 
+See [signed fleet policy and service evidence](PQC-POLICY.md) for optional policy enrollment, audit mode and staged group changes.
+
 ## Create a private fleet
 
 Read the [Tier 1 pilot limits](PQC-TIER1-STATUS.md) before upgrading.

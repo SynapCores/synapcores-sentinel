@@ -5,6 +5,7 @@ mod discovery;
 pub mod materials;
 pub mod probe;
 mod readiness;
+pub mod services;
 pub use discovery::{discover, discover_with, Discovery};
 pub use readiness::{readiness, Readiness};
 use serde::Serialize;
@@ -72,6 +73,9 @@ pub enum Class {
 }
 #[derive(Debug, Serialize)]
 pub struct Asset {
+    pub method: &'static str,
+    pub service: Option<&'static str>,
+    pub attribution: Option<&'static str>,
     pub source: String,
     pub line: Option<usize>,
     pub directive: String,
@@ -83,6 +87,9 @@ pub struct Asset {
 
 pub fn identify(name: &str) -> Asset {
     let mut asset = Asset {
+        method: "argument",
+        service: None,
+        attribution: None,
         source: "argument".into(),
         line: None,
         directive: "algorithm".into(),
@@ -146,7 +153,23 @@ pub fn identify(name: &str) -> Asset {
     asset
 }
 
+#[derive(Debug, Serialize)]
+pub struct CertificateReference {
+    pub service: &'static str,
+    pub method: &'static str,
+    pub source: String,
+    pub line: usize,
+    pub path: String,
+}
+
 pub fn inventory(path: &Path) -> io::Result<Vec<Asset>> {
+    inventory_with_references(path).map(|(assets, _)| assets)
+}
+
+pub fn inventory_with_references(
+    path: &Path,
+) -> io::Result<(Vec<Asset>, Vec<CertificateReference>)> {
+    let mut refs = Vec::new();
     const LIMIT: u64 = 256 * 1024;
     if !path.symlink_metadata()?.is_file() {
         return Err(io::Error::other("expected regular configuration file"));
@@ -165,12 +188,56 @@ pub fn inventory(path: &Path) -> io::Result<Vec<Asset>> {
             continue;
         };
         let mut directive = key.to_ascii_lowercase();
+        let (service, attribution) = if let Some(name) = services::source_service(path) {
+            (Some(name), Some("configuration_path"))
+        } else {
+            let service = match directive.as_str() {
+                "ssl_conf_command" | "ssl_ecdh_curve" => Some("nginx"),
+                "sslopensslconfcmd" => Some("apache"),
+                "tls-groups" => Some("openvpn"),
+                "kexalgorithms"
+                | "hostkeyalgorithms"
+                | "casignaturealgorithms"
+                | "pubkeyacceptedalgorithms" => Some("ssh"),
+                _ => None,
+            };
+            (service, service.map(|_| "directive_family"))
+        };
         let mut value = value
             .trim()
             .trim_start_matches('=')
             .trim()
             .trim_end_matches(';')
             .trim();
+        // Record literal certificate references only. A declaration cannot
+        // authorize us to open another file or expand arbitrary variables.
+        let cert_service = match directive.as_str() {
+            "ssl_certificate" => Some("nginx"),
+            "sslcertificatefile" => Some("apache"),
+            "cert" if service == Some("openvpn") => Some("openvpn"),
+            _ => None,
+        };
+        if let Some(name) = cert_service {
+            let literal = value.trim_matches('"');
+            if literal.starts_with('/')
+                && literal.len() <= 512
+                && literal
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"-_./+".contains(&b))
+            {
+                if refs.len() >= 128 {
+                    return Err(io::Error::other("too many certificate references"));
+                }
+                refs.push(CertificateReference {
+                    service: name,
+                    method: "declared",
+                    source: path.display().to_string(),
+                    line: i + 1,
+                    path: literal.into(),
+                });
+            }
+            continue;
+        }
         if matches!(directive.as_str(), "ssl_conf_command" | "sslopensslconfcmd") {
             let Some((option, list)) = value.split_once(char::is_whitespace) else {
                 continue;
@@ -226,6 +293,9 @@ pub fn inventory(path: &Path) -> io::Result<Vec<Asset>> {
                 )));
             }
             assets.push(Asset {
+                method: "declared",
+                service,
+                attribution,
                 source: path.display().to_string(),
                 line: Some(i + 1),
                 directive: directive.clone(),
@@ -233,7 +303,7 @@ pub fn inventory(path: &Path) -> io::Result<Vec<Asset>> {
             });
         }
     }
-    Ok(assets)
+    Ok((assets, refs))
 }
 
 #[derive(Serialize)]

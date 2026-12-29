@@ -1,5 +1,6 @@
 use crate::{
     journal::{self, Heartbeat, Receipt, RecordBatch},
+    policy::{self, Active, Envelope},
     private_file, validate_config, verify_recommendation, HubHandle, HubSnapshot,
     SignedRecommendation, GENESIS, MAX_BATCH,
 };
@@ -42,16 +43,19 @@ pub struct FleetStats {
     pub errors: AtomicU64,
     pub heartbeat_ms: AtomicU64,
     pub pending: AtomicU64,
+    pub policy_revision: AtomicU64,
     pub suggestions: AtomicU64,
     pub last_sync_ms: AtomicU64,
 }
 impl FleetStats {
     pub fn snapshot(&self) -> Value {
-        json!({"records_sent":self.records_sent.load(Ordering::Relaxed),"errors":self.errors.load(Ordering::Relaxed),"heartbeat_ms":self.heartbeat_ms.load(Ordering::Relaxed),"pending":self.pending.load(Ordering::Relaxed),"suggestions":self.suggestions.load(Ordering::Relaxed),"last_sync_ms":self.last_sync_ms.load(Ordering::Relaxed)})
+        json!({"policy_revision":self.policy_revision.load(Ordering::Relaxed),"records_sent":self.records_sent.load(Ordering::Relaxed),"errors":self.errors.load(Ordering::Relaxed),"heartbeat_ms":self.heartbeat_ms.load(Ordering::Relaxed),"pending":self.pending.load(Ordering::Relaxed),"suggestions":self.suggestions.load(Ordering::Relaxed),"last_sync_ms":self.last_sync_ms.load(Ordering::Relaxed)})
     }
 }
 
 pub struct BoundHub {
+    active: Option<Arc<Active>>,
+    state_dir: PathBuf,
     listener: TcpListener,
     acceptor: TlsAcceptor,
     fingerprint: String,
@@ -77,6 +81,7 @@ impl BoundHub {
         let mut sessions = JoinSet::new();
         let peers = Arc::new(pins(&self.config)?);
         let config = Arc::new(self.config.clone());
+        let mut active = self.active;
         let mut acceptor = self.acceptor;
         let mut fingerprint = self.fingerprint;
         let mut refresh = tokio::time::interval(Duration::from_secs(2));
@@ -86,8 +91,24 @@ impl BoundHub {
                 biased;
                 _=shutdown.cancelled()=>break,
                 Some(_)=sessions.join_next(),if !sessions.is_empty()=>{},
-                _=refresh.tick(),if self.config.reload_identity=>{
-                    match reload(&self.config,&fingerprint,||server_identity(&self.config)){
+                _=refresh.tick(),if self.config.reload_identity || active.is_some()=>{
+                    if active.is_some(){
+                        let update=policy::candidate(&self.config,active.as_deref()).and_then(|next|{
+                            if let Some(next)=next{
+                                let identity=server_identity(&next.effective)?;
+                                ensure!(identity_hash(&next.effective)?==fingerprint,"identity update pending");
+                                next.save(&self.state_dir)?;
+                                tracing::info!(revision=next.revision,"fleet policy activated");
+                                acceptor=identity;
+                                active=Some(Arc::new(next));
+                            }
+                            Ok(())
+                        });
+                        if let Err(error)=update{tracing::warn!(%error,"policy update rejected; keeping last verified revision");}
+                    }
+                    if !self.config.reload_identity {continue;}
+                    let effective=active.as_ref().map_or(&self.config,|a|&a.effective);
+                    match reload(effective,&fingerprint,||server_identity(effective)){
                         Ok(Some((next,digest)))=>{acceptor=next;fingerprint=digest;tracing::info!("fleet hub identity renewed");}
                         Ok(None)=>{}
                         Err(error)=>tracing::warn!(%error,"rejecting replacement hub identity"),
@@ -95,7 +116,7 @@ impl BoundHub {
                 }
                 accepted=self.listener.accept()=>{
                     let(socket,_)=accepted?;let Ok(permit)=limit.clone().try_acquire_owned()else{continue;};
-                    let evidence=self.evidence.clone();let policy=self.config.pqc.clone();let tls=self.tls.clone();let server_pin=fingerprint.clone();let acceptor=acceptor.clone();let peers=peers.clone();let config=config.clone();let state=self.handle.clone();let max=self.config.max_body_bytes;
+                    let evidence=self.evidence.clone();let active=active.clone();let policy=active.as_ref().map_or(&self.config,|a|&a.effective).pqc.clone();let tls=self.tls.clone();let server_pin=fingerprint.clone();let acceptor=acceptor.clone();let peers=peers.clone();let config=config.clone();let state=self.handle.clone();let max=self.config.max_body_bytes;
                     sessions.spawn(async move{let _permit=permit;let outcome=tokio::time::timeout(Duration::from_secs(10),async{
                         let mut stream=acceptor.accept(socket).await.inspect_err(|error|{
                             tracing::warn!(%error,"fleet TLS handshake refused");
@@ -116,15 +137,20 @@ impl BoundHub {
                         let peer=peers.get(&pin).context("unregistered fleet certificate")?;
                         let session=stream.get_ref().1;
                         let group=session.negotiated_key_exchange_group().map(|g|format!("{:?}",g.name()));
-                        let hybrid=group.as_deref().is_some_and(|g|g.eq_ignore_ascii_case(&policy.preferred_group));
+                        let hybrid=group.as_deref().is_some_and(|g|matches!(g.to_ascii_lowercase().as_str(),"x25519mlkem768"|"secp256r1mlkem768"));
                         if !hybrid {tracing::warn!(host=%peer.host_id,"pq_downgrade");}
                         if policy.compat_mode {tracing::warn!(host=%peer.host_id,"fleet compatibility policy active");}
+                        let target_kex=active.as_ref().and_then(|a|group.as_deref().map(|g|a.kex_matches(g,peer.role==FleetPeerRole::Agent)));
+                        let policy_restricted=active.as_ref().is_some_and(|a|a.mode==policy::Mode::Enforce) && target_kex!=Some(true);
+                        if policy_restricted{tracing::warn!(host=%peer.host_id,"outside signed KEX policy; limiting access to policy retrieval");}
                         let sample=json!({
+                            "policy_restricted":policy_restricted,
+                            "target_kex_match":target_kex,
                             "schema_version":2,"host":peer.host_id,"certificate_sha256":pin,"hub_certificate_sha256":server_pin,"method":"negotiated",
                             "observed_ms":unix_ms(),"protocol":session.protocol_version().map(|v|format!("{v:?}")),
                             "cipher_suite":session.negotiated_cipher_suite().map(|s|format!("{:?}",s.suite())),
                             "group":group,"key_exchange_group":group,"provider":sentinel_crypto::BACKEND,
-                            "policy":policy,"hybrid":hybrid,"enforced":policy.hybrid_required && hybrid,
+                            "policy_revision":active.as_ref().map(|a|a.revision),"policy_mode":active.as_ref().map(|a|a.mode),"policy":policy,"hybrid":hybrid,"enforced":policy.hybrid_required && hybrid,
                             "finding":if hybrid{"hybrid_negotiated"}else{"pq_downgrade"},
                             "hndl":if hybrid{"hybrid_exchange"}else{"high"}
                         });
@@ -134,7 +160,9 @@ impl BoundHub {
                         }
                         tls.send_modify(|v|{
                             if v.is_null(){*v=json!({});} let mut hosts=v["peers"].take();
+                            let ack=hosts[&peer.host_id]["agent_revision"].clone();
                             hosts[&peer.host_id]=sample.clone();
+                            if !ack.is_null(){hosts[&peer.host_id]["agent_revision"]=ack;}
                             let refusals=v["refusals"].clone();
                             let last=v["last_refused_ms"].clone();
                             let downgrades=v["downgrades"].as_u64().unwrap_or(0)+u64::from(!hybrid);
@@ -144,7 +172,7 @@ impl BoundHub {
                             v["last_refused_ms"]=last;
                             v["downgrades"]=json!(downgrades);
                         });
-                        serve_request(&mut stream,peer,state,max,&tls).await
+                        serve_request(&mut stream,peer,state,max,&tls,active.as_deref(),policy_restricted).await
                     }).await;
                     if !matches!(outcome,Ok(Ok(()))){tracing::debug!("fleet connection refused or timed out");}
                     });
@@ -282,12 +310,24 @@ pub async fn bind_hub(config: &FleetConfig, state_dir: &Path) -> Result<BoundHub
     );
     pins(config)?;
     let fingerprint = identity_hash(config)?;
-    let acceptor = server_identity(config)?;
+    let handle = journal::open(config, state_dir)?;
+    let old = policy::cached(config, state_dir)?;
+    let candidate = match policy::candidate(config, old.as_ref()) {
+        Ok(next) => next,
+        Err(error) if old.is_some() => {
+            tracing::warn!(%error,"using cached signed policy");
+            None
+        }
+        Err(error) => return Err(error),
+    };
+    let changed = candidate.is_some();
+    let active = candidate.or(old).map(Arc::new);
+    let effective = active.as_ref().map_or(config, |a| &a.effective);
+    let acceptor = server_identity(effective)?;
     ensure!(
         identity_hash(config)? == fingerprint,
         "identity changed during startup"
     );
-    let handle = journal::open(config, state_dir)?;
     let (evidence, initial) = if let Some(path) = &config.evidence_key {
         use sentinel_crypto::evidence::{Journal, Signer};
         let file = journal::private_open(&state_dir.join("fleet-hub/tls.jsonl"), true)?;
@@ -308,13 +348,20 @@ pub async fn bind_hub(config: &FleetConfig, state_dir: &Path) -> Result<BoundHub
         (Some(Arc::new(std::sync::Mutex::new(log))), restored)
     } else {
         ensure!(
-            config.pqc.compat_mode,
+            effective.pqc.compat_mode,
             "strict fleet requires an evidence signing key"
         );
         (None, Value::Null)
     };
     let listener = TcpListener::bind(config.bind).await?;
+    if changed {
+        if let Some(a) = &active {
+            a.save(state_dir)?;
+        }
+    }
     Ok(BoundHub {
+        active,
+        state_dir: state_dir.into(),
         evidence,
         tls: tokio::sync::watch::channel(initial).0,
         listener,
@@ -401,6 +448,8 @@ async fn serve_request(
     state: HubHandle,
     max: usize,
     tls: &tokio::sync::watch::Sender<Value>,
+    active: Option<&Active>,
+    policy_restricted: bool,
 ) -> Result<()> {
     let request = match read_request(stream, max).await {
         Ok(r) => r,
@@ -408,6 +457,14 @@ async fn serve_request(
             return respond(stream, 400, json!({"error":"invalid bounded HTTP request"})).await;
         }
     };
+    if policy_restricted && request.path != "/v1/fleet/policy" {
+        return respond(
+            stream,
+            403,
+            json!({"error":"signed KEX policy requires an updated connection"}),
+        )
+        .await;
+    }
     let host = peer.host_id.clone();
     let role = peer.role;
     let result: Result<Value> = match (request.method.as_str(), request.path.as_str(), role) {
@@ -436,6 +493,19 @@ async fn serve_request(
                 Ok(serde_json::to_value(receipt)?)
             })
             .await?
+        }
+        ("GET", "/v1/fleet/policy", _) if active.is_some() => {
+            Ok(active.context("policy disabled")?.status())
+        }
+        ("POST", "/v1/fleet/policy", FleetPeerRole::Agent) if active.is_some() => {
+            let current = active.context("policy disabled")?;
+            let known: String = serde_json::from_slice(&request.body)?;
+            if known == current.digest && !policy_restricted {
+                tls.send_modify(|v| v["peers"][&host]["agent_revision"] = json!(current.revision));
+                Ok(Value::Null)
+            } else {
+                Ok(serde_json::to_value(current.envelope.as_ref())?)
+            }
         }
         ("GET", "/v1/fleet/pqc", FleetPeerRole::Admin) => {
             Ok(json!({"schema_version":2,"components":{"fleet_tls":tls.borrow().clone()}}))
@@ -890,8 +960,15 @@ pub async fn run_agent(
         config.enabled && config.role == FleetRole::Agent,
         "fleet agent role required"
     );
+    let base = config;
+    let mut active = policy::cached(&base, &state_dir)?;
+    let mut config = active.as_ref().map_or(&base, |a| &a.effective).clone();
     let mut fingerprint = identity_hash(&config)?;
     let mut client = FleetClient::new(&config)?;
+    let mut poll = Instant::now();
+    if let Some(a) = &active {
+        stats.policy_revision.store(a.revision, Ordering::Relaxed);
+    }
     ensure!(
         identity_hash(&config)? == fingerprint,
         "identity changed during startup"
@@ -918,6 +995,32 @@ pub async fn run_agent(
             }
         }
         let cycle: Result<bool> = async {
+            if base.policy_sync.is_some() && (active.is_none() || Instant::now() >= poll) {
+                let known = active.as_ref().map_or("", |a| a.digest.as_str());
+                let update: Option<Envelope> =
+                    client.call("/v1/fleet/policy", Some(json!(known))).await?;
+                if let Some(envelope) = update {
+                    let next = policy::check(&base, envelope, active.as_ref())?;
+                    let candidate = FleetClient::new(&next.effective)?;
+                    // Prove the proposed transport can still reach this hub before committing.
+                    let status: Value = candidate.call("/v1/fleet/policy", None).await?;
+                    ensure!(
+                        status["sha256"] == next.digest,
+                        "hub policy changed during activation"
+                    );
+                    next.save(&state_dir)?;
+                    stats
+                        .policy_revision
+                        .store(next.revision, Ordering::Relaxed);
+                    config = next.effective.clone();
+                    client = candidate;
+                    active = Some(next);
+                    poll = Instant::now();
+                } else {
+                    ensure!(active.is_some(), "missing initial fleet policy");
+                    poll = Instant::now() + Duration::from_secs(15);
+                }
+            }
             let cap = config.max_body_bytes;
             let log = journal.clone();
             let pending = tokio::task::spawn_blocking(move || {

@@ -18,6 +18,15 @@ pub fn render(p: &Value, tls: &Value) -> String {
             label(&tls["finding"])
         )
         .unwrap();
+        if let Some(revision) = tls["policy_revision"].as_u64() {
+            write!(
+                html,
+                "<p>Signed fleet policy revision {} · {}</p>",
+                revision,
+                label(&tls["policy_mode"])
+            )
+            .unwrap();
+        }
         for peer in tls["peers"]
             .as_object()
             .into_iter()
@@ -32,7 +41,36 @@ pub fn render(p: &Value, tls: &Value) -> String {
                 label(&peer["hndl"])
             )
             .unwrap();
+            if peer["target_kex_match"] == false {
+                html.push_str("<p>Negotiated group outside the signed policy target.</p>");
+            }
+            if let Some(revision) = peer["agent_revision"].as_u64() {
+                write!(html, "<p>Agent acknowledged revision {revision}</p>").unwrap();
+            }
         }
+    }
+    if p["services"]["partial"] == true {
+        html.push_str(
+            "<p>Partial process visibility. Some sockets or libraries could not be attributed.</p>",
+        );
+    }
+    for proc in p["services"]["processes"].as_array().into_iter().flatten() {
+        let join = |field: &str| {
+            proc[field]
+                .as_array()
+                .map(|a| a.iter().map(label).collect::<Vec<_>>().join(", "))
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| "unobserved".into())
+        };
+        write!(
+            html,
+            "<p>Service {} · PID {} · TCP {} · Mapped libraries {}</p>",
+            label(&proc["service"]),
+            num(&proc["pid"]),
+            join("listeners"),
+            join("libraries")
+        )
+        .unwrap();
     }
     for obs in p["listeners"].as_array().into_iter().flatten() {
         write!(
@@ -101,12 +139,13 @@ pub fn render(p: &Value, tls: &Value) -> String {
     }
     html.push_str("<p>The latest fleet exchange scores 100 for required hybrid KEX, 50 for negotiated hybrid and 0 for classical exchange. Declarations alone are unscored. This sample cannot establish fleet-wide protection or FIPS validation.</p>");
     if let Some(rows) = p["findings"].as_array().filter(|a| !a.is_empty()) {
-        html.push_str(r#"<div class="scroll"><table><thead><tr><th>Algorithm</th><th>Source</th><th>Standard</th><th>Finding</th><th>Next step</th></tr></thead><tbody>"#);
+        html.push_str(r#"<div class="scroll"><table><thead><tr><th>Algorithm</th><th>Service hint</th><th>Source</th><th>Standard</th><th>Finding</th><th>Next step</th></tr></thead><tbody>"#);
         for row in rows {
             write!(
                 html,
-                "<tr><td>{}</td><td>{}:{} · {}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+                "<tr><td>{}</td><td>{}</td><td>{}:{} · {}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
                 label(&row["algorithm"]),
+                label(&row["service"]),
                 label(&row["source"]),
                 num(&row["line"]),
                 label(&row["directive"]),
