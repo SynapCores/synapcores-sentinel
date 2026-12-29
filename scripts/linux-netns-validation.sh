@@ -118,7 +118,9 @@ else
 fi
 
 cat > "$work/health.py" <<'PY'
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
+# HTTPServer.server_bind performs reverse DNS in a namespace with no DNS route.
+from socketserver import TCPServer
 import socket
 import sys
 class Handler(BaseHTTPRequestHandler):
@@ -129,7 +131,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b"ok\n")
     def log_message(self, *args):
         pass
-class Server(HTTPServer):
+class Server(TCPServer):
+    allow_reuse_address = True
     address_family = socket.AF_INET6 if ":" in sys.argv[1] else socket.AF_INET
 Server((sys.argv[1], 18089), Handler).serve_forever()
 PY

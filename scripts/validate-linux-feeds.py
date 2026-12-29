@@ -102,7 +102,9 @@ def main():
                 run([executables['openssl'], 'pkeyutl', '-sign', '-inkey', str(key), '-rawin', '-in', str(feed), '-out', str(signature)])
                 (work / 'feed.sig').write_text(signature.read_bytes().hex())
                 service = work / 'services.py'
-                service.write_text('''from http.server import BaseHTTPRequestHandler,HTTPServer
+                service.write_text('''from http.server import BaseHTTPRequestHandler
+# HTTPServer.server_bind performs reverse DNS in a namespace with no DNS route.
+from socketserver import TCPServer
 from pathlib import Path
 import sys
 class Handler(BaseHTTPRequestHandler):
@@ -110,7 +112,7 @@ class Handler(BaseHTTPRequestHandler):
   body=Path(sys.argv[2],self.path.lstrip('/')).read_bytes() if sys.argv[1]=='feed' else b'ok\\n'
   self.send_response(200);self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
  def log_message(self,*args):pass
-HTTPServer(('127.0.0.1',18190) if sys.argv[1]=='feed' else ('198.19.0.1',18189),Handler).serve_forever()
+TCPServer(('127.0.0.1',18190) if sys.argv[1]=='feed' else ('198.19.0.1',18189),Handler).serve_forever()
 ''')
 
                 def spawn(name, namespace, command):
