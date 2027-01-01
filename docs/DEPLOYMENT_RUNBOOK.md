@@ -1,7 +1,7 @@
 # Deploy SynapCores Sentinel to protect a Linux server
 
 Clone or download from [synapcores.com/sentinel](https://synapcores.com/sentinel).
-Use the ready-to-run 0.3.0 package for Linux on Intel/AMD x86-64 or ARM64/aarch64. Supported
+Use the ready-to-run 0.4.0 package for Linux on Intel/AMD x86-64 or ARM64/aarch64. Supported
 customers do not need Rust or a compiler. Linux packages target the Ubuntu22.04 /
 glibc2.35 baseline; each archive includes exact binary requirements and validation.
 
@@ -35,14 +35,14 @@ uname -s
 uname -m
 ```
 
-Choose `sentineld-0.3.0-linux-x86_64.tar.gz` for Intel/AMD x86-64, or
-`sentineld-0.3.0-linux-aarch64.tar.gz` for ARM64. Download the archive and its
+Choose `sentineld-0.4.0-linux-x86_64.tar.gz` for Intel/AMD x86-64, or
+`sentineld-0.4.0-linux-aarch64.tar.gz` for ARM64. Download the archive and its
 matching `.tar.gz.sha256` file. For example, with the x86-64 pair in one directory:
 
 ```sh
-sha256sum --check sentineld-0.3.0-linux-x86_64.tar.gz.sha256
-tar -xzf sentineld-0.3.0-linux-x86_64.tar.gz
-cd sentineld-0.3.0-linux-x86_64
+sha256sum --check sentineld-0.4.0-linux-x86_64.tar.gz.sha256
+tar -xzf sentineld-0.4.0-linux-x86_64.tar.gz
+cd sentineld-0.4.0-linux-x86_64
 ```
 
 Confirm the selected archive reports `OK` before extracting. Substitute the
@@ -518,5 +518,5 @@ Use the supplied `config/sentineld.toml`, each program's `--help`, and the
 current feature guides for accepted settings. [Automatic triage](TRIAGE.md) and
 the [SynapCores integration](SYNAPCORES.md) explain the new managed AI settings.
 The older video configuration catalog predates these additions and is not an
-exhaustive reference for 0.3.0. The deployment workflow here follows the current
+exhaustive reference for 0.4.0. The deployment workflow here follows the current
 configuration types, service units, sensor parsers and enforcer authority checks.

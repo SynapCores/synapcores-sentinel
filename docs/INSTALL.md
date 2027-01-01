@@ -1,16 +1,16 @@
 # Install a Sentinel binary
 
 Clone or download from [synapcores.com/sentinel](https://synapcores.com/sentinel).
-The 0.3.0 Linux packages cover the database's two native CPU architectures:
+The 0.4.0 Linux packages cover the database's two native CPU architectures:
 
 | System | Package |
 | --- | --- |
-| Linux on Intel or AMD x86-64 | `sentineld-0.3.0-linux-x86_64.tar.gz` |
-| Linux on ARM64/aarch64 | `sentineld-0.3.0-linux-aarch64.tar.gz` |
+| Linux on Intel or AMD x86-64 | `sentineld-0.4.0-linux-x86_64.tar.gz` |
+| Linux on ARM64/aarch64 | `sentineld-0.4.0-linux-aarch64.tar.gz` |
 
 The earlier macOS Apple Silicon package is
 `sentineld-0.2.0-macos-arm64.tar.gz`. It is a separate, older release and does not
-establish 0.3.0 coverage. Do not relabel its binaries as 0.3.0.
+establish 0.4.0 coverage. Do not relabel its binaries as 0.4.0.
 
 Use the matching prebuilt package; supported users do not need Rust or a compiler.
 The Linux packages are built on Ubuntu22.04 with glibc2.35. Architecture and actual
@@ -26,9 +26,9 @@ release archive and its matching `.sha256` file. Verify the selected file before
 For example, for Linux x86-64, with both files in the current directory:
 
 ```sh
-sha256sum --check sentineld-0.3.0-linux-x86_64.tar.gz.sha256
-tar -xzf sentineld-0.3.0-linux-x86_64.tar.gz
-cd sentineld-0.3.0-linux-x86_64
+sha256sum --check sentineld-0.4.0-linux-x86_64.tar.gz.sha256
+tar -xzf sentineld-0.4.0-linux-x86_64.tar.gz
+cd sentineld-0.4.0-linux-x86_64
 ./bin/sentineld
 ```
 

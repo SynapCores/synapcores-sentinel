@@ -35,7 +35,7 @@ Download the package for your system from the
 | Linux, Intel/AMD x86-64 | `sentineld-<version>-linux-x86_64.tar.gz` |
 | Linux, ARM64 | `sentineld-<version>-linux-aarch64.tar.gz` |
 
-The 0.3.0 launch downloads target Linux. The older 0.2.0 macOS package is
+The 0.4.0 launch downloads target Linux. The older 0.2.0 macOS package is
 historical and does not include the new managed AI setup. Current source builds
 on macOS support monitoring and reports; firewall enforcement requires Linux.
 
@@ -275,12 +275,13 @@ Contributors: the validation suites are described in
 
 Apache License 2.0. See [LICENSE](LICENSE).
 
-## Post-quantum inventory (v0.4 preview, source builds)
+## Post-quantum inventory (v0.4.0)
 
-[Read the v0.4 preview release notes](docs/RELEASE_NOTES_0.4_PREVIEW.md).
+[Read the v0.4.0 release notes](docs/RELEASE_NOTES_0.4.md).
 
-Run these read-only commands from the repository after building the CLI.
-Each prints JSON to standard output. No daemon or network connection is needed.
+The v0.4.0 packages include these programs. Run these read-only commands after
+installing or building the CLI. Each prints JSON to standard output. No daemon
+or network connection is needed.
 
 ```sh
 cargo build --locked -p sentinelctl

@@ -1565,7 +1565,7 @@ checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
 
 [[package]]
 name = "sentinel-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "ipnet",
@@ -1580,7 +1580,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-crypto"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "aws-lc-rs",
@@ -1595,7 +1595,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-detect"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ipnet",
  "sentinel-core",
@@ -1603,7 +1603,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-discovery"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "hex",
@@ -1618,7 +1618,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-enforce"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1642,7 +1642,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-fleet"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "ed25519-dalek",
@@ -1668,7 +1668,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-honeypot"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "sentinel-core",
@@ -1680,7 +1680,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-intel"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -1700,7 +1700,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-pqc"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "hex",
@@ -1716,7 +1716,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-report"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "hex",
@@ -1731,7 +1731,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-sensors"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "libc",
@@ -1744,7 +1744,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-store"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "fs2",
@@ -1761,7 +1761,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-triage"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "fs2",
@@ -1779,7 +1779,7 @@ dependencies = [
 
 [[package]]
 name = "sentinelctl"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1808,7 +1808,7 @@ dependencies = [
 
 [[package]]
 name = "sentineld"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",

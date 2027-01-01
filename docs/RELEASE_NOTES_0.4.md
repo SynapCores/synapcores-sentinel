@@ -1,7 +1,9 @@
-# Sentinel v0.4 preview release notes
+# Sentinel v0.4.0 release notes
 
-The post-quantum inventory preview is available in source builds of
-`sentinelctl` and `sentineld`. The workspace version remains 0.3.0.
+The post-quantum inventory ships in the v0.4.0 `sentinelctl` and `sentineld`
+programs, in both the prebuilt Linux packages and source builds. The workspace
+version is 0.4.0. The inventory checks are read-only: they report declarations
+and do not change host cryptography or firewall policy.
 
 ## What's new
 
@@ -24,9 +26,10 @@ The post-quantum inventory preview is available in source builds of
   with algorithm declarations, certificates and providers. Optionally import
   the TLS observation from a trusted local report.
 
-## Try the preview
+## Try it
 
-From the repository root, run the following commands. The restrictive file
+The prebuilt packages include these programs in `bin/`. To build from source,
+run the following commands from the repository root. The restrictive file
 creation mask helps protect exports containing local paths and certificate names.
 
 ```sh
@@ -55,5 +58,5 @@ provider and handshake evidence. It cannot establish system-wide negotiated
 usage or FIPS validation. Certificate date checks do not verify trust chains
 or revocation. Provider results describe the OpenSSL CLI process only.
 
-See the [inventory guide](../README.md#post-quantum-inventory-v04-preview-source-builds)
+See the [inventory guide](../README.md#post-quantum-inventory-v040)
 for supported inputs, discovery limits and report import examples.
